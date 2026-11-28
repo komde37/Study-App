@@ -124,7 +124,8 @@ class HomeController extends ChangeNotifier {
   Future<void> _replanReminders() async {
     try {
       final planned = await planUpcomingReminders(study: study, subjects: _study.subjects, now: clock());
-      final off = planned.isNotEmpty && await reminders.enabled() == false;
+      // 켜졌는지 확인하다 실패해도 예약은 해요.
+      final off = planned.isNotEmpty && await reminders.enabled().catchError((Object _) => null) == false;
       if (off != _remindersOff) {
         _remindersOff = off;
         _rebuild();

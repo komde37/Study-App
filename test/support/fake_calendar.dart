@@ -62,8 +62,14 @@ class FakeReminders implements ReminderScheduler {
   @override
   Future<void> init() async {}
 
+  /// 켜졌는지 확인하다 실패하는 기기.
+  bool failEnabled = false;
+
   @override
-  Future<bool?> enabled() async => on;
+  Future<bool?> enabled() async {
+    if (failEnabled) throw StateError('알림 상태를 읽지 못함');
+    return on;
+  }
 
   @override
   Future<bool> requestPermission() async {

@@ -232,6 +232,13 @@ void main() {
     expect(c.data.remindersOff, isFalse);
   });
 
+  test('알림이 켜졌는지 확인하다 실패해도 예약은 해요', () async {
+    reminders.failEnabled = true;
+    await addReview();
+    expect(reminders.scheduled.single.title, '수업 복습');
+    expect(c.data.remindersOff, isFalse);
+  });
+
   test('알림이 켜졌는지 알 수 없으면 안내하지 않아요', () async {
     reminders.on = null;
     await addReview();
