@@ -173,17 +173,34 @@ class HomeController extends ChangeNotifier {
   Future<void> _reloadStudy() async {
     _study = await study.load(clock());
     _studyLoaded = true;
-    _syncMinuteTick();
     _rebuild();
   }
 
-  /// 타이머가 도는 동안 1분마다 과목 링과 주간 링을 새로 계산해요.
+  bool _onScreen = false;
+
+  /// 앱이 화면에 보이는지. 앱 화면이 켜고 꺼요.
+  ///
+  /// 보이는 동안 1분마다 "지금 할 일", 과목 링, 주간 링을 새로 계산하고,
+  /// 그사이 자정을 넘겼으면 새 날짜로 다시 읽어요. 안 보일 때는 쉬어요(돌아오면 다시 읽어요).
+  void setOnScreen(bool on) {
+    _onScreen = on;
+    _syncMinuteTick();
+  }
+
   void _syncMinuteTick() {
-    if (_study.running == null) {
+    if (!_onScreen) {
       _minuteTick?.cancel();
       _minuteTick = null;
     } else {
-      _minuteTick ??= Timer.periodic(const Duration(minutes: 1), (_) => _rebuild());
+      _minuteTick ??= Timer.periodic(const Duration(minutes: 1), (_) => _onMinute());
+    }
+  }
+
+  void _onMinute() {
+    if (_studyLoaded && _dayOf(clock()) != _data.today) {
+      refresh();
+    } else {
+      _rebuild();
     }
   }
 

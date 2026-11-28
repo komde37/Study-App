@@ -288,6 +288,40 @@ void main() {
     }
   });
 
+  testWidgets('앱을 켜 둔 채 시간이 지나면 지금 할 일이 바뀌고, 자정을 넘기면 새 날로 넘어가요', (tester) async {
+    setUpView(tester);
+    final db = memoryDb();
+    addTearDown(db.close);
+    final c = controllerWith(FakeHealthSource(), clock: () => now, db: db);
+    await tester.runAsync(() async {
+      final repo = StudyRepository(db);
+      final law = await repo.addSubject(name: '행정법');
+      await repo.addTask(subjectId: law.id, title: '판례 읽기', day: today, start: DateTime(2026, 11, 28, 14));
+      await repo.addTask(subjectId: law.id, title: '기출 풀기', day: today, start: DateTime(2026, 11, 28, 16));
+      await repo.addTask(
+        subjectId: law.id,
+        title: '일요일 모의고사',
+        day: DateTime(2026, 11, 29),
+        start: DateTime(2026, 11, 29, 9),
+      );
+      await c.refresh();
+    });
+    await open(tester, c);
+    expect(find.bySemanticsLabel(RegExp('^지금 할 일, .*판례 읽기')), findsOneWidget);
+
+    // 14시 할 일을 30분 넘기면 다음 할 일로 넘어가요.
+    now = DateTime(2026, 11, 28, 14, 45);
+    await tester.pump(const Duration(minutes: 1));
+    expect(find.bySemanticsLabel(RegExp('^지금 할 일, .*기출 풀기')), findsOneWidget);
+
+    // 자정을 넘기면 새 날짜로 다시 읽어요.
+    now = DateTime(2026, 11, 29, 0, 5);
+    await tester.pump(const Duration(minutes: 1));
+    await settle(tester);
+    expect(find.text('11월 29일 일요일'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^지금 할 일, .*일요일 모의고사')), findsOneWidget);
+  });
+
   testWidgets('건강 탭: 연결 끊기는 한 번 더 눌러야 하고, 끊으면 연결하기로 바뀌어요', (tester) async {
     setUpView(tester);
     final (c, source) = await seed(tester);

@@ -61,7 +61,13 @@ class _LiveHomeState extends State<_LiveHome> {
   void initState() {
     super.initState();
     // Health Connect 설치나 권한 화면에서 돌아오면 다시 확인해요. 날짜가 바뀌었어도, 캘린더가 바뀌었어도 새로 읽어요.
-    _lifecycle = AppLifecycleListener(onResume: widget.controller.refresh);
+    final c = widget.controller;
+    _lifecycle = AppLifecycleListener(
+      onResume: c.refresh,
+      onShow: () => c.setOnScreen(true),
+      onHide: () => c.setOnScreen(false),
+    );
+    c.setOnScreen(true);
     widget.controller.addListener(_maybeShowChanges);
     // 화면을 만들기 전에 이미 읽어 둔 변경이 있을 수 있어요.
     _maybeShowChanges();
@@ -75,6 +81,7 @@ class _LiveHomeState extends State<_LiveHome> {
   void dispose() {
     LaunchIntent.listen(null);
     widget.controller.removeListener(_maybeShowChanges);
+    widget.controller.setOnScreen(false);
     _lifecycle.dispose();
     super.dispose();
   }
