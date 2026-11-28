@@ -117,6 +117,7 @@ class TimerScreen extends StatelessWidget {
                           subject: s,
                           progress: data.progressOf(s.id),
                           selected: running?.subjectId == s.id,
+                          actionLabel: running?.subjectId == s.id ? '타이머 멈추기' : '타이머 시작',
                           onTap: () => running?.subjectId == s.id ? c.stopTimer() : c.startTimer(subjectId: s.id),
                         ),
                     ],

@@ -116,6 +116,7 @@ class SubjectTile extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.onLongPress,
+    this.actionLabel = '할 일 보기',
   });
 
   final double size;
@@ -126,6 +127,9 @@ class SubjectTile extends StatelessWidget {
 
   /// 길게 누르면 과목 고치기.
   final VoidCallback? onLongPress;
+
+  /// 화면 읽기 프로그램이 "누르면 무엇을 하는지"로 읽는 말.
+  final String actionLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -140,7 +144,7 @@ class SubjectTile extends StatelessWidget {
       onLongPress: onLongPress,
       selected: selected,
       borderColor: selected ? subject.palette.main : null,
-      semanticLabel: '${subject.name} 오늘 $pct%, 할 일 보기',
+      semanticLabel: '${subject.name} 오늘 $pct%, $actionLabel',
       child: ExcludeSemantics(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
