@@ -44,4 +44,20 @@ void main() {
     expect(weekStartOf(t(23, 0)), DateTime(2026, 11, 23)); // 월
     expect(weekStartOf(t(29, 23)), DateTime(2026, 11, 23)); // 일
   });
+
+  test('주간 달성률: 컨디션 제안으로 바꾼 날은 바꾼 목표로', () {
+    final sessions = [
+      s('law', t(23, 9), t(23, 10)), // 월 60분
+      s('law', t(24, 9), t(24, 10)), // 화 60분
+    ];
+    final p = weekProgress(
+      sessions,
+      DateTime(2026, 11, 23),
+      120,
+      t(24, 20),
+      adjustByDay: {DateTime(2026, 11, 24): -60, DateTime(2026, 11, 23): 30},
+    );
+    expect(p[0], 0.4); // 60 / 150
+    expect(p[1], 1.0); // 60 / 60
+  });
 }

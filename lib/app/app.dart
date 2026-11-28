@@ -8,6 +8,7 @@ import '../features/home/home_screen.dart';
 import '../features/home/home_state.dart';
 import '../features/setup/setup_screen.dart';
 import 'home_controller.dart';
+import 'main_shell.dart';
 
 class StudyPlannerApp extends StatelessWidget {
   const StudyPlannerApp({super.key, this.home, this.controller});
@@ -103,7 +104,7 @@ class _LiveHomeState extends State<_LiveHome> {
       builder: (context, _) {
         if (!c.loaded) return const Scaffold(backgroundColor: AppColors.background);
         if (c.needsSetup) return SetupScreen(today: c.clock(), onDone: c.finishSetup);
-        return HomeScreen(data: c.data, controller: c, onOpenChanges: _openChanges);
+        return MainShell(controller: c, onOpenChanges: _openChanges);
       },
     );
   }

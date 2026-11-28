@@ -35,15 +35,24 @@ List<int> focusMinutesByHour(List<StudySession> sessions, DateTime now, {int day
 }
 
 /// [weekStart](월요일)부터 7일, 날마다 공부 시간 / 하루 목표(0~1). 아직 오지 않은 날은 0.
-List<double> weekProgress(List<StudySession> sessions, DateTime weekStart, int dailyGoalMinutes, DateTime now) {
+///
+/// [adjustByDay]는 컨디션 제안을 받아들여 그날만 늘리거나 줄인 분이에요.
+List<double> weekProgress(
+  List<StudySession> sessions,
+  DateTime weekStart,
+  int dailyGoalMinutes,
+  DateTime now, {
+  Map<DateTime, int> adjustByDay = const {},
+}) {
   final start = _day(weekStart);
   return [
     for (var i = 0; i < 7; i++)
       () {
         final d = DateTime(start.year, start.month, start.day + i);
-        if (d.isAfter(now) || dailyGoalMinutes <= 0) return 0.0;
+        final goal = dailyGoalMinutes + (adjustByDay[d] ?? 0);
+        if (d.isAfter(now) || goal <= 0) return 0.0;
         final total = sessions.fold<double>(0, (sum, s) => sum + s.minutesWithin(d, _nextDay(d), now));
-        return (total / dailyGoalMinutes).clamp(0.0, 1.0);
+        return (total / goal).clamp(0.0, 1.0);
       }(),
   ];
 }

@@ -43,6 +43,15 @@ class FakeHealthSource implements HealthSource {
   @override
   Future<void> openInstall() async => installCount++;
 
+  int disconnectCount = 0;
+
+  @override
+  Future<bool> disconnect() async {
+    disconnectCount++;
+    state = HealthAccess.needsPermission;
+    return true;
+  }
+
   @override
   Future<List<HealthSample>> read(DateTime start, DateTime end) async {
     reads.add((start, end));
@@ -71,6 +80,23 @@ List<HealthSample> steadyLife({required DateTime lastDay, int days = 29}) {
     }
   }
   return out;
+}
+
+/// 평소처럼 살다가 어젯밤만 [sleepMinutes] 자고 아침 HRV가 [hrv]인 기록.
+List<HealthSample> lastNight(DateTime today, {required int sleepMinutes, required double hrv}) {
+  bool onToday(HealthSample s) => s.end.year == today.year && s.end.month == today.month && s.end.day == today.day;
+  final bed = DateTime(today.year, today.month, today.day - 1, 23);
+  return [
+    for (final s in steadyLife(lastDay: today))
+      if (!((s.kind == SampleKind.asleep || s.kind == SampleKind.hrv) && onToday(s))) s,
+    HealthSample(SampleKind.asleep, bed, bed.add(Duration(minutes: sleepMinutes))),
+    HealthSample(
+      SampleKind.hrv,
+      DateTime(today.year, today.month, today.day, 7),
+      DateTime(today.year, today.month, today.day, 7),
+      hrv,
+    ),
+  ];
 }
 
 /// 메모리 안 데이터베이스. 테스트가 끝나면 사라져요.

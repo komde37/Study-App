@@ -27,6 +27,9 @@ abstract interface class HealthSource {
   /// Health Connect 설치 화면(플레이 스토어)을 열어요. 안드로이드 13 이하에서만 뜻이 있어요.
   Future<void> openInstall();
 
+  /// 앱의 건강앱 읽기 권한을 끊어요. 안드로이드만 앱 안에서 끊을 수 있고, iOS는 false(설정 앱에서 끊어요).
+  Future<bool> disconnect();
+
   /// [start]부터 [end]까지의 수면, 운동, 심박 변이 기록과 시간별 걸음 수.
   Future<List<HealthSample>> read(DateTime start, DateTime end);
 }

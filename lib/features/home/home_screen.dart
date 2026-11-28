@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/home_controller.dart';
 import '../../design/tokens.dart';
 import '../../design/typography.dart';
+import '../../design/widgets/screen_parts.dart';
 import '../../design/widgets/sheet.dart';
-import '../../design/widgets/square_tile.dart';
 import '../../domain/format.dart';
 import '../../domain/models.dart';
 import '../edit/exam_sheet.dart';
@@ -26,6 +26,7 @@ class HomeScreen extends StatefulWidget {
     this.onOpenTimer,
     this.onOpenHealth,
     this.onOpenChanges,
+    this.tabBar,
   });
 
   final HomeViewData data;
@@ -35,6 +36,9 @@ class HomeScreen extends StatefulWidget {
 
   /// 머리의 "일정 변경" 알약을 눌렀을 때.
   final VoidCallback? onOpenChanges;
+
+  /// 아래 탭 바. 없으면 누를 수 없는 탭 바를 그려요(시안 비교용).
+  final Widget? tabBar;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -160,7 +164,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      bottomNavigationBar: const AppTabBar(current: AppTab.home),
+      bottomNavigationBar: widget.tabBar ?? const AppTabBar(current: AppTab.home),
       body: SafeArea(
         bottom: false,
         child: LayoutBuilder(
@@ -176,7 +180,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   onTap: () => _toggleSubject(s.id),
                   onLongPress: c == null ? null : () => _editSubject(s),
                 ),
-              if (c != null) _AddTile(size: grid.small, label: '과목 추가', onTap: _addSubject),
+              if (c != null) AddTile(size: grid.small, label: '과목 추가', onTap: _addSubject),
             ];
             final content = SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -201,7 +205,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     onSelect: (i) => setState(() => _selectedDay = i),
                   ),
                   const SizedBox(height: AppSpace.section),
-                  _Row(
+                  TileRow(
                     children: [
                       ConditionTile(
                         size: grid.big,
@@ -236,7 +240,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                   const SizedBox(height: AppSpace.gap),
-                  _Row(
+                  TileRow(
                     children: [
                       AgendaTile(
                         size: grid.big,
@@ -263,7 +267,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                   const SizedBox(height: AppSpace.gap),
-                  _Row(
+                  TileRow(
                     children: [
                       HealthTile(
                         size: grid.small,
@@ -298,7 +302,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   // 과목 타일은 4개씩 줄을 바꿔요. 마지막 줄은 왼쪽부터 채워요.
                   for (var i = 0; i < subjectTiles.length; i += 4) ...[
                     const SizedBox(height: AppSpace.gap),
-                    _Row(
+                    TileRow(
                       fill: 4,
                       slot: grid.small,
                       children: subjectTiles.sublist(i, (i + 4).clamp(0, subjectTiles.length)),
@@ -310,61 +314,6 @@ class _HomeScreenState extends State<HomeScreen> {
             if (c == null) return content;
             return RefreshIndicator(onRefresh: c.refresh, color: AppColors.strong, child: content);
           },
-        ),
-      ),
-    );
-  }
-}
-
-class _Row extends StatelessWidget {
-  const _Row({required this.children, this.fill, this.slot = 0});
-  final List<Widget> children;
-
-  /// 칸 수. 타일이 모자라면 [slot] 폭의 빈 칸으로 채워 왼쪽부터 놓여요.
-  final int? fill;
-  final double slot;
-
-  @override
-  Widget build(BuildContext context) {
-    final f = fill;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        ...children,
-        if (f != null)
-          for (var i = children.length; i < f; i++) SizedBox(width: slot),
-      ],
-    );
-  }
-}
-
-/// 점선 대신 옅은 회색 바탕에 +가 있는 작은 타일.
-class _AddTile extends StatelessWidget {
-  const _AddTile({required this.size, required this.label, required this.onTap});
-  final double size;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return SquareTile(
-      size: size,
-      color: AppColors.tile,
-      radius: AppRadius.smallTile,
-      padding: 6,
-      onTap: onTap,
-      semanticLabel: label,
-      child: ExcludeSemantics(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.add_rounded, size: 26, color: AppColors.ink),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: AppType.text(12, weight: FontWeight.w700, color: AppColors.inkMuted),
-            ),
-          ],
         ),
       ),
     );

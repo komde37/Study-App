@@ -5,6 +5,7 @@ import '../../data/study/study_repository.dart';
 import '../../design/tokens.dart';
 import '../../domain/condition_score.dart';
 import '../../domain/focus_window.dart';
+import '../../domain/goal_nudge.dart';
 import '../../domain/health_days.dart';
 import '../../domain/models.dart';
 import '../../domain/now_task.dart';
@@ -30,6 +31,8 @@ class HomeViewData {
     this.editable = false,
     this.calendarAccess,
     this.changeCount = 0,
+    this.todayGoalFactor = 1,
+    this.goalNudge,
   }) : focus = bestFocusWindow(focusMinutesByHour);
 
   factory HomeViewData.sample({SampleData? source, AccentColor accent = AccentColor.blue}) {
@@ -73,7 +76,13 @@ class HomeViewData {
       events: events,
       studiedMinutes: stats.studiedMinutesOn(today, study.sessions, now),
       focusMinutesByHour: stats.focusMinutesByHour(study.sessions, now),
-      weekProgress: stats.weekProgress(study.sessions, stats.weekStartOf(now), study.dailyGoalMinutes, now),
+      weekProgress: stats.weekProgress(
+        study.sessions,
+        stats.weekStartOf(now),
+        study.dailyGoalMinutes,
+        now,
+        adjustByDay: study.goalAdjust,
+      ),
       todayHealth: h.today,
       condition: h.condition,
       healthAccess: healthAccess,
@@ -82,6 +91,8 @@ class HomeViewData {
       editable: true,
       calendarAccess: calendarAccess,
       changeCount: changeCount,
+      todayGoalFactor: study.dailyGoalMinutes > 0 ? study.goalOn(today) / study.dailyGoalMinutes : 1,
+      goalNudge: study.suggestGoals && !study.answeredNudgeOn(today) ? goalNudgeFor(h.condition.score) : null,
     );
   }
 
@@ -112,6 +123,18 @@ class HomeViewData {
 
   /// 일정이 바뀌어서 옮길지 물어볼 할 일 수.
   final int changeCount;
+
+  /// 오늘 과목 목표에 곱할 값. 컨디션 제안으로 오늘 목표를 늘리거나 줄였으면 1이 아니에요.
+  final double todayGoalFactor;
+
+  /// 아직 답하지 않은 컨디션 제안(오늘 목표 30분 늘리기·줄이기).
+  final GoalNudge? goalNudge;
+
+  /// 과목의 오늘 목표(분). 컨디션 제안을 반영해 비율대로 나눠요.
+  int todayGoalOf(Subject s) => (s.dailyGoalMinutes * todayGoalFactor).round();
+
+  /// 오늘 하루 목표(분).
+  int get todayGoal => subjects.fold(0, (sum, s) => sum + todayGoalOf(s));
 
   /// "오늘 일정" 타일 아래에 보여 줄 캘린더 연결 안내. 연결됐거나 확인 중이면 null.
   String? get calendarPrompt => switch (calendarAccess) {
@@ -169,7 +192,7 @@ class HomeViewData {
 
   /// 과목별 오늘 진행률(0~1).
   double progressOf(String subjectId) {
-    final goal = subject(subjectId).dailyGoalMinutes;
+    final goal = todayGoalOf(subject(subjectId));
     if (goal <= 0) return 1;
     return ((studiedMinutes[subjectId] ?? 0) / goal).clamp(0.0, 1.0);
   }

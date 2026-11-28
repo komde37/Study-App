@@ -46,4 +46,7 @@ class HealthStore {
         ),
     ]);
   });
+
+  /// 건강앱 연결을 끊으면 저장해 둔 하루 요약도 지워요.
+  Future<void> clear() => _db.delete(_db.healthDays).go();
 }

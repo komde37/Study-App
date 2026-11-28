@@ -9,6 +9,7 @@ import '../data/health/health_source.dart';
 import '../data/health/health_sync.dart';
 import '../data/reminders/reminder_scheduler.dart';
 import '../data/study/study_repository.dart';
+import '../design/tokens.dart';
 import '../domain/health_days.dart';
 import '../domain/models.dart';
 import '../domain/reminders.dart';
@@ -54,6 +55,9 @@ class HomeController extends ChangeNotifier {
 
   HomeViewData get data => _data;
   HealthAccess? get access => _access;
+
+  /// 마지막으로 읽은 건강 기록(오늘 값과 지난 기록). 건강 화면의 "내 평소"에 써요.
+  HealthSnapshot? get healthSnapshot => _snapshot;
   CalendarAccess? get calendarAccess => _calendarAccess;
   StudyState get studyState => _study;
 
@@ -180,6 +184,22 @@ class HomeController extends ChangeNotifier {
     }
   }
 
+  /// 건강앱 연결 끊기. 저장해 둔 하루 요약도 지워요. iOS는 false라서 설정 앱으로 안내해요.
+  Future<bool> disconnectHealth() async {
+    var done = false;
+    try {
+      done = await health.source.disconnect();
+      if (done) {
+        await health.store.clear();
+        _snapshot = null;
+      }
+    } catch (e) {
+      debugPrint('건강앱 연결을 끊지 못했어요: $e');
+    }
+    await refresh();
+    return done;
+  }
+
   /// "캘린더 연결"을 눌렀을 때. 처음이면 권한 창, 거절했으면 설정 화면을 열어요.
   Future<void> connectCalendar() async {
     switch (_calendarAccess) {
@@ -292,6 +312,17 @@ class HomeController extends ChangeNotifier {
   });
 
   Future<void> saveExam(ExamInfo exam) => _change(() => study.setExam(exam.name, exam.date));
+
+  /// 컨디션 제안에 답해요. 받아들이면 오늘 하루 목표만 30분 늘리거나 줄여요.
+  Future<void> answerGoalNudge({required bool accept}) async {
+    final nudge = _data.goalNudge;
+    if (nudge == null) return;
+    await _change(() => study.setGoalAdjust(_data.today, accept ? nudge.minutes : 0));
+  }
+
+  Future<void> setSuggestGoals(bool on) => _change(() => study.setSuggestGoals(on));
+
+  Future<void> setAccent(AccentColor accent) => _change(() => study.setAccent(accent));
 
   Future<void> startTimer({required String subjectId, String? taskId}) =>
       _change(() => study.startTimer(subjectId: subjectId, taskId: taskId, now: clock()));

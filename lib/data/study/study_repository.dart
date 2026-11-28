@@ -15,6 +15,8 @@ class StudyState {
     this.subjects = const [],
     this.tasks = const [],
     this.sessions = const [],
+    this.goalAdjust = const {},
+    this.suggestGoals = true,
   });
 
   final ExamInfo? exam;
@@ -28,6 +30,22 @@ class StudyState {
 
   /// 최근 28일과 이번 주의 공부 기록.
   final List<StudySession> sessions;
+
+  /// 이번 주에 컨디션 제안에 답한 날과 그날 하루 목표에 더한 분(거절하면 0).
+  final Map<DateTime, int> goalAdjust;
+
+  /// 컨디션에 맞춰 하루 목표를 바꾸자고 제안할지.
+  final bool suggestGoals;
+
+  /// [day]의 하루 목표(컨디션 제안 반영).
+  int goalOn(DateTime day) {
+    final d = DateTime(day.year, day.month, day.day);
+    final g = dailyGoalMinutes + (goalAdjust[d] ?? 0);
+    return g < 0 ? 0 : g;
+  }
+
+  /// [day]에 컨디션 제안에 이미 답했는지.
+  bool answeredNudgeOn(DateTime day) => goalAdjust.containsKey(DateTime(day.year, day.month, day.day));
 
   StudySession? get running => sessions.where((s) => s.running).firstOrNull;
 
@@ -48,6 +66,8 @@ class StudyRepository {
   static const _examName = 'exam.name';
   static const _examDate = 'exam.date';
   static const _accent = 'accent';
+  static const _adjustPrefix = 'goal.adjust.';
+  static const _suggestGoals = 'goal.suggest';
 
   /// 너무 짧은 기록(실수로 눌렀다 끈 것)은 버려요.
   static const minSessionSeconds = 60;
@@ -95,6 +115,13 @@ class StudyRepository {
         for (final r in sessions)
           StudySession(id: r.id, subjectId: r.subjectId, taskId: r.taskId, start: r.start, end: r.end),
       ],
+      goalAdjust: {
+        for (var i = 0; i < 7; i++)
+          if (settings['$_adjustPrefix${dayKey(DateTime(weekStart.year, weekStart.month, weekStart.day + i))}']
+              case final v?)
+            DateTime(weekStart.year, weekStart.month, weekStart.day + i): int.tryParse(v) ?? 0,
+      },
+      suggestGoals: settings[_suggestGoals] != 'off',
     );
   }
 
@@ -140,6 +167,11 @@ class StudyRepository {
       SettingsCompanion.insert(key: _examDate, value: dayKey(date)),
     ]);
   });
+
+  /// 컨디션 제안에 답한 것: 그날 하루 목표에 [minutes]분을 더해요(거절은 0).
+  Future<void> setGoalAdjust(DateTime day, int minutes) => setSetting('$_adjustPrefix${dayKey(day)}', '$minutes');
+
+  Future<void> setSuggestGoals(bool on) => setSetting(_suggestGoals, on ? 'on' : 'off');
 
   Future<void> setAccent(AccentColor accent) =>
       _db.into(_db.settings).insertOnConflictUpdate(SettingsCompanion.insert(key: _accent, value: accent.name));

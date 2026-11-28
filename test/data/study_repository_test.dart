@@ -225,4 +225,29 @@ void main() {
     );
     expect((await r.load(t(28, 9))).tasks.single.link!.eventTitle, '수업');
   });
+
+  test('컨디션 제안 답과 제안 켜기를 저장하고, 이번 주 답만 읽어요', () async {
+    await repo.addSubject(name: '행정법', dailyGoalMinutes: 120);
+    var s = await repo.load(t(28, 9));
+    expect(s.suggestGoals, isTrue);
+    expect(s.answeredNudgeOn(DateTime(2026, 11, 28)), isFalse);
+
+    await repo.setGoalAdjust(DateTime(2026, 11, 28), 30);
+    await repo.setGoalAdjust(DateTime(2026, 11, 27), 0);
+    await repo.setGoalAdjust(DateTime(2026, 11, 20), -30); // 지난주
+    await repo.setSuggestGoals(false);
+    s = await repo.load(t(28, 9));
+    expect(s.goalAdjust, {DateTime(2026, 11, 28): 30, DateTime(2026, 11, 27): 0});
+    expect(s.goalOn(DateTime(2026, 11, 28)), 150);
+    expect(s.goalOn(DateTime(2026, 11, 27)), 120);
+    expect(s.answeredNudgeOn(DateTime(2026, 11, 27)), isTrue);
+    expect(s.suggestGoals, isFalse);
+  });
+
+  test('줄인 목표는 0분 아래로 내려가지 않아요', () async {
+    await repo.addSubject(name: '영어', dailyGoalMinutes: 20);
+    await repo.setGoalAdjust(DateTime(2026, 11, 28), -30);
+    final s = await repo.load(t(28, 9));
+    expect(s.goalOn(DateTime(2026, 11, 28)), 0);
+  });
 }

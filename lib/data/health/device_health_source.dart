@@ -73,6 +73,14 @@ class DeviceHealthSource implements HealthSource {
   }
 
   @override
+  Future<bool> disconnect() async {
+    if (!Platform.isAndroid) return false;
+    await _ready();
+    await _health.revokePermissions();
+    return true;
+  }
+
+  @override
   Future<List<HealthSample>> read(DateTime start, DateTime end) async {
     await _ready();
     final points = await _health.getHealthDataFromTypes(types: _rawTypes, startTime: start, endTime: end);
