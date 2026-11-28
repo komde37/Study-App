@@ -3,6 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../design/tokens.dart';
 import '../../design/typography.dart';
 
+/// GitHub Actions가 APK를 만들 때 넣는 빌드 번호(실행 번호-커밋 앞 7자리). 직접 빌드하면 비어 있어요.
+/// 휴대폰에서 문제가 생겼을 때 어느 빌드인지 알려 주는 데 써요.
+const appBuild = String.fromEnvironment('APP_BUILD');
+
 /// 개인정보 처리 안내. 건강 탭과 건강 동의 창에서 열고, 안드로이드 Health Connect 권한 화면의
 /// "개인정보 처리방침" 링크로도 열려요.
 class PrivacyScreen extends StatelessWidget {
@@ -75,7 +79,10 @@ class PrivacyScreen extends StatelessWidget {
               _Section(icon: icon, title: title, paragraphs: paragraphs),
             ],
             const SizedBox(height: AppSpace.section),
-            Text('2026년 11월 28일 기준', style: AppType.text(12, color: AppColors.inkMuted)),
+            Text(
+              appBuild.isEmpty ? '2026년 11월 28일 기준' : '2026년 11월 28일 기준 · 빌드 $appBuild',
+              style: AppType.text(12, color: AppColors.inkMuted),
+            ),
           ],
         ),
       ),
