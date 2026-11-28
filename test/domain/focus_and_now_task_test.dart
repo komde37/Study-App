@@ -61,6 +61,23 @@ void main() {
       expect(t?.id, 'b');
     });
 
+    test('며칠에 걸친 일정(캠프)은 종일 일정처럼 할 일을 막지 않아요', () {
+      final camp = CalendarEvent(
+        id: 'camp',
+        title: '기숙 캠프',
+        start: DateTime(2026, 11, 27, 9),
+        end: DateTime(2026, 11, 29, 18),
+      );
+      final t = pickNowTask(
+        tasks: [StudyTask(id: 'a', subjectId: 'x', title: 'A', start: at(15))],
+        events: [camp],
+        now: at(14),
+        focus: null,
+        progressBySubject: const {},
+      );
+      expect(t?.id, 'a');
+    });
+
     test('집중 시간대에는 가장 뒤처진 과목 먼저', () {
       final t = pickNowTask(
         tasks: [

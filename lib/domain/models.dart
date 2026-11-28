@@ -150,7 +150,10 @@ class CalendarEvent {
 
   String get seriesId => seriesIdOf(id);
 
-  bool contains(DateTime t) => !allDay && !t.isBefore(start) && t.isBefore(end);
+  /// [t]에 이 일정으로 바쁜지("지금 할 일"에서 겹치는 할 일을 뺄 때 써요).
+  /// 종일 일정과 24시간 넘게 이어지는 일정(여행, 캠프)은 바쁜 시간으로 보지 않아요.
+  bool contains(DateTime t) =>
+      !allDay && end.difference(start) < const Duration(hours: 24) && !t.isBefore(start) && t.isBefore(end);
 
   /// [day](0시)와 겹치는지.
   bool touches(DateTime day) {
