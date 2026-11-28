@@ -68,9 +68,17 @@ void main() {
     expect(find.text('건강 앱 연결'), findsOneWidget);
     expect(find.text('7:10'), findsNothing);
 
+    // 건강 기록은 민감정보라 권한을 묻기 전에 동의 창이 먼저 떠요.
     await tester.tap(find.bySemanticsLabel('컨디션, 건강 앱 연결'));
     await tester.pumpAndSettle();
+    expect(find.text('건강 기록 읽기 동의'), findsOneWidget);
+    expect(source.requestCount, 0);
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('동의하고 연결하기'));
+    await tester.tap(find.text('동의하고 연결하기'));
+    await tester.pumpAndSettle();
     expect(source.requestCount, 1);
+    expect(controller.healthConsent, isTrue);
     expect(find.text('건강 앱 연결'), findsNothing);
     expect(find.text('7:10'), findsOneWidget);
     expect(find.text('평소와 비슷해요'), findsOneWidget);

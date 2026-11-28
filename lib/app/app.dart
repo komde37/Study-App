@@ -4,10 +4,12 @@ import '../design/theme.dart';
 import '../design/tokens.dart';
 import '../domain/schedule_changes.dart';
 import '../features/calendar/schedule_change_screen.dart';
+import '../features/health/privacy_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/home/home_state.dart';
 import '../features/setup/setup_screen.dart';
 import 'home_controller.dart';
+import 'launch_intent.dart';
 import 'main_shell.dart';
 
 class StudyPlannerApp extends StatelessWidget {
@@ -57,13 +59,30 @@ class _LiveHomeState extends State<_LiveHome> {
     widget.controller.addListener(_maybeShowChanges);
     // 화면을 만들기 전에 이미 읽어 둔 변경이 있을 수 있어요.
     _maybeShowChanges();
+    // Health Connect 권한 화면의 "개인정보 처리방침"으로 열리면 안내를 바로 보여 줘요.
+    LaunchIntent.initial().then(_onLaunch);
+    LaunchIntent.listen(_onLaunch);
   }
 
   @override
   void dispose() {
+    LaunchIntent.listen(null);
     widget.controller.removeListener(_maybeShowChanges);
     _lifecycle.dispose();
     super.dispose();
+  }
+
+  bool _showingPrivacy = false;
+
+  /// 채널 응답이나 다시 열림 알림에서 불려요(그리는 중이 아니라서 바로 띄워도 돼요).
+  Future<void> _onLaunch(String? action) async {
+    if (!mounted || _showingPrivacy || !LaunchIntent.privacyActions.contains(action)) return;
+    _showingPrivacy = true;
+    try {
+      await PrivacyScreen.open(context);
+    } finally {
+      _showingPrivacy = false;
+    }
   }
 
   /// 앱을 열었을 때 바뀐 일정이 있으면 "일정 변경" 화면을 띄워요.

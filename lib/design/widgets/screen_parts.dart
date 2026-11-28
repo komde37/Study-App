@@ -122,7 +122,13 @@ class NoteTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(icon, size: 20, color: AppColors.ink),
+                  Row(
+                    children: [
+                      Icon(icon, size: 20, color: AppColors.ink),
+                      const Spacer(),
+                      if (onTap != null) const Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.inkMuted),
+                    ],
+                  ),
                   const SizedBox(height: 8),
                   Text(title, style: AppType.text(14, weight: FontWeight.w800), maxLines: 2),
                   const SizedBox(height: 4),

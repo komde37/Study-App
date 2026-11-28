@@ -9,6 +9,7 @@ import 'health_store.dart';
 ///   30일 전까지 읽을 수 있어서, 처음 연결한 날에도 평소 기준을 바로 만들 수 있어요.
 /// - 그 뒤에는 아직 다 정해지지 않은 날(이틀 뒤 0시 전에 읽은 날)과 빠진 날만 다시 읽어요.
 ///   워치 기록이 늦게 넘어와도 이틀 안이면 반영돼요.
+/// - 평소 기준에 쓰지 않는 오래된 요약(오늘 포함 29일보다 전)은 지워요.
 class HealthSync {
   HealthSync({required this.source, required this.store});
 
@@ -42,6 +43,7 @@ class HealthSync {
         records[r.day] = r;
       }
     }
+    await store.deleteBefore(days.first);
     return _snapshot(days, records, now);
   }
 

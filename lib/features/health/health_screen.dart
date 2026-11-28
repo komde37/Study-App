@@ -12,6 +12,8 @@ import '../../domain/condition_score.dart';
 import '../../domain/format.dart';
 import '../home/widgets/big_tiles.dart';
 import '../home/widgets/small_tiles.dart';
+import 'health_consent.dart';
+import 'privacy_screen.dart';
 
 /// 건강 탭: 건강앱 연결 상태, 오늘 값, 내 평소(최근 4주), 개인정보 안내, 연결 끊기.
 class HealthScreen extends StatefulWidget {
@@ -52,7 +54,7 @@ class _HealthScreenState extends State<HealthScreen> {
     final snapshot = c.healthSnapshot;
     final base = snapshot == null ? null : Baseline.from(snapshot.history);
     final days = snapshot?.history.length ?? 0;
-    final onHealthTap = data.healthPromptTappable ? c.connect : null;
+    final VoidCallback? onHealthTap = data.healthPromptTappable ? () => connectHealth(context, c) : null;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -178,6 +180,7 @@ class _HealthScreenState extends State<HealthScreen> {
                           icon: Icons.lock_outline_rounded,
                           title: '기록은 폰 안에서만',
                           body: '건강 기록은 이 휴대폰 안에서만 계산하고 밖으로 보내지 않아요. 진단이나 의료 판단은 하지 않아요.',
+                          onTap: () => PrivacyScreen.open(context),
                         ),
                       ],
                     ),

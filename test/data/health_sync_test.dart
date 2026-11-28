@@ -90,4 +90,14 @@ void main() {
     final snap = await sync.sync(t(30, 21));
     expect(snap.today.workoutMinutes, 0);
   });
+
+  test('평소 기준에 쓰지 않는 오래된 요약은 지워요(오늘 포함 29일만 남겨요)', () async {
+    final store = HealthStore(db);
+    await store.save([DayRecord(day: DateTime(2026, 10, 1), sleepMinutes: 400)], t(1, 9));
+    await store.save([DayRecord(day: DateTime(2026, 10, 30), sleepMinutes: 400)], t(1, 9));
+    await syncWith(source, db).sync(t(28, 9));
+    final all = await store.load(DateTime(2026, 1, 1), d28);
+    expect(all.keys.reduce((a, b) => a.isBefore(b) ? a : b), DateTime(2026, 10, 31));
+    expect(all.length, 29);
+  });
 }

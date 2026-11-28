@@ -184,13 +184,24 @@ class HomeController extends ChangeNotifier {
     }
   }
 
-  /// 건강앱 연결 끊기. 저장해 둔 하루 요약도 지워요. iOS는 false라서 설정 앱으로 안내해요.
+  /// 건강 기록 읽기에 동의했는지. 아직이면 권한을 묻기 전에 동의 창을 먼저 보여 줘요.
+  bool get healthConsent => _study.healthConsent;
+
+  /// 동의 창에서 "동의하고 연결하기"를 눌렀을 때. 동의한 날을 저장하고 연결해요.
+  Future<void> agreeToHealthAndConnect() async {
+    await study.setHealthConsent(clock());
+    await _reloadStudy();
+    await connect();
+  }
+
+  /// 건강앱 연결 끊기. 저장해 둔 하루 요약과 동의도 지워요. iOS는 false라서 설정 앱으로 안내해요.
   Future<bool> disconnectHealth() async {
     var done = false;
     try {
       done = await health.source.disconnect();
       if (done) {
         await health.store.clear();
+        await study.setHealthConsent(null);
         _snapshot = null;
       }
     } catch (e) {

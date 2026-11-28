@@ -111,4 +111,20 @@ void main() {
     expect(await c.health.cached(now), isNull);
     expect(c.data.healthPrompt, '건강 앱 연결');
   });
+
+  test('건강 동의: 동의하면 권한을 묻고 기억해요, 연결을 끊으면 동의도 지워서 다시 물어봐요', () async {
+    final source = FakeHealthSource(samples: steadyLife(lastDay: today));
+    final c = controllerWith(source, clock: () => now, db: db);
+    await c.refresh();
+    expect(c.healthConsent, isFalse);
+
+    await c.agreeToHealthAndConnect();
+    expect(c.healthConsent, isTrue);
+    expect(source.requestCount, 1);
+    expect(c.access, HealthAccess.granted);
+    expect(await StudyRepository(db).setting('health.consent'), '2026-11-28');
+
+    await c.disconnectHealth();
+    expect(c.healthConsent, isFalse);
+  });
 }

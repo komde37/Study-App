@@ -17,6 +17,7 @@ class StudyState {
     this.sessions = const [],
     this.goalAdjust = const {},
     this.suggestGoals = true,
+    this.healthConsent = false,
   });
 
   final ExamInfo? exam;
@@ -36,6 +37,9 @@ class StudyState {
 
   /// 컨디션에 맞춰 하루 목표를 바꾸자고 제안할지.
   final bool suggestGoals;
+
+  /// 건강 기록 읽기에 동의했는지(민감정보 별도 동의). 연결을 끊으면 다시 물어봐요.
+  final bool healthConsent;
 
   /// [day]의 하루 목표(컨디션 제안 반영).
   int goalOn(DateTime day) {
@@ -68,6 +72,7 @@ class StudyRepository {
   static const _accent = 'accent';
   static const _adjustPrefix = 'goal.adjust.';
   static const _suggestGoals = 'goal.suggest';
+  static const _healthConsent = 'health.consent';
 
   /// 너무 짧은 기록(실수로 눌렀다 끈 것)은 버려요.
   static const minSessionSeconds = 60;
@@ -122,6 +127,7 @@ class StudyRepository {
             DateTime(weekStart.year, weekStart.month, weekStart.day + i): int.tryParse(v) ?? 0,
       },
       suggestGoals: settings[_suggestGoals] != 'off',
+      healthConsent: settings[_healthConsent] != null,
     );
   }
 
@@ -172,6 +178,11 @@ class StudyRepository {
   Future<void> setGoalAdjust(DateTime day, int minutes) => setSetting('$_adjustPrefix${dayKey(day)}', '$minutes');
 
   Future<void> setSuggestGoals(bool on) => setSetting(_suggestGoals, on ? 'on' : 'off');
+
+  /// 건강 기록 읽기 동의. 동의한 날을 남기고, 철회하면 지워요.
+  Future<void> setHealthConsent(DateTime? on) => on == null
+      ? (_db.delete(_db.settings)..where((t) => t.key.equals(_healthConsent))).go()
+      : setSetting(_healthConsent, dayKey(on));
 
   Future<void> setAccent(AccentColor accent) =>
       _db.into(_db.settings).insertOnConflictUpdate(SettingsCompanion.insert(key: _accent, value: accent.name));

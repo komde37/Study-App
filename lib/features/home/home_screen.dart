@@ -10,6 +10,7 @@ import '../../domain/models.dart';
 import '../edit/exam_sheet.dart';
 import '../edit/subject_sheet.dart';
 import '../edit/task_sheet.dart';
+import '../health/health_consent.dart';
 import 'home_state.dart';
 import 'widgets/app_tab_bar.dart';
 import 'widgets/big_tiles.dart';
@@ -158,7 +159,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final doneCount = visibleTasks.where((t) => t.done).length;
     final dayName = Fmt.dayName(selectedDate, today);
     final healthPrompt = data.healthPrompt;
-    final onHealthTap = healthPrompt == null ? widget.onOpenHealth : (data.healthPromptTappable ? c?.connect : null);
+    final onHealthTap = healthPrompt == null
+        ? widget.onOpenHealth
+        : (data.healthPromptTappable && c != null ? () => connectHealth(context, c) : null);
     final running = data.running;
     final exam = data.exam;
 

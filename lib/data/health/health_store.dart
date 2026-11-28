@@ -47,6 +47,10 @@ class HealthStore {
     ]);
   });
 
+  /// [day]보다 오래된 요약을 지워요. 평소 기준에 쓰는 날만 남겨요.
+  Future<void> deleteBefore(DateTime day) =>
+      (_db.delete(_db.healthDays)..where((t) => t.day.isSmallerThanValue(dayKey(day)))).go();
+
   /// 건강앱 연결을 끊으면 저장해 둔 하루 요약도 지워요.
   Future<void> clear() => _db.delete(_db.healthDays).go();
 }
