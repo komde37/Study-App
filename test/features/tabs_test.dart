@@ -180,6 +180,39 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('캘린더 탭: 다음 주로 넘겨 일정을 보고 할 일을 더해요', (tester) async {
+    setUpView(tester);
+    final (c, _) = await seed(tester);
+    (c.calendar as FakeCalendarSource).events = [
+      CalendarEvent(id: 'ev2', title: '모의고사', start: DateTime(2026, 12, 1, 9), end: DateTime(2026, 12, 1, 12)),
+    ];
+    await tester.runAsync(c.refresh);
+    await open(tester, c);
+    await goTo(tester, '캘린더');
+
+    await tester.tap(find.bySemanticsLabel('다음 주 보기'));
+    await tester.pumpAndSettle();
+    expect(find.text('11월 30일 시간표'), findsOneWidget, reason: '다음 주 월요일을 골라요');
+    await tester.tap(find.bySemanticsLabel(RegExp('^12월 1일 화요일')));
+    await tester.pumpAndSettle();
+    expect(find.text('모의고사'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('할 일 추가'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '오답 정리');
+    await tester.pump();
+    await tester.ensureVisible(find.text('저장'));
+    await tester.tap(find.text('저장'));
+    await settle(tester);
+    expect(c.data.tasks.singleWhere((t) => t.title == '오답 정리').onDay, DateTime(2026, 12, 1));
+    expect(find.text('오답 정리'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('이번 주 보기'));
+    await tester.pumpAndSettle();
+    expect(find.text('오늘 시간표'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('캘린더 탭: 일정이 바뀌면 빨간 타일과 탭 점으로 알려요', (tester) async {
     setUpView(tester);
     final db = memoryDb();

@@ -55,8 +55,9 @@ void main() {
     expect(c.data.calendarPrompt, isNull);
     expect(c.data.eventsOn(today).single.title, '학원 수업');
     expect(c.data.eventsOn(DateTime(2026, 11, 29)), isEmpty);
-    // 이번 주 월요일부터 오늘+7일 전까지 읽어요.
-    expect(calendar.reads.last, (DateTime(2026, 11, 23), DateTime(2026, 12, 5)));
+    // 이번 주 월요일부터 다음 주 일요일까지 읽어요(변경 확인 범위 오늘+7일도 이 안이에요).
+    expect(calendar.reads.last, (DateTime(2026, 11, 23), DateTime(2026, 12, 7)));
+    expect(c.data.eventsOn(DateTime(2026, 12, 6)), isEmpty);
   });
 
   test('아직 묻지 않았으면 안내를 보이고, 누르면 권한을 묻고 바로 읽어요', () async {

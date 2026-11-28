@@ -32,6 +32,7 @@ void main() {
     await repo.addTask(subjectId: law.id, title: '기출 2회독', day: DateTime(2026, 11, 28), start: t(28, 14));
     await repo.addTask(subjectId: eng.id, title: '단어', day: DateTime(2026, 11, 29));
     await repo.addTask(subjectId: eng.id, title: '다음 주', day: DateTime(2026, 11, 30));
+    await repo.addTask(subjectId: eng.id, title: '다다음 주', day: DateTime(2026, 12, 7));
 
     final s = await repo.load(t(28, 9));
     expect(s.exam!.name, '9급 공무원');
@@ -39,8 +40,8 @@ void main() {
     expect(s.subjects.map((x) => x.name), ['행정법', '영어']);
     expect(s.subjects.map((x) => x.paletteIndex), [0, 1]);
     expect(s.dailyGoalMinutes, 180);
-    // 이번 주(23~29일) 할 일만.
-    expect(s.tasks.map((x) => x.title), ['기출 2회독', '단어']);
+    // 이번 주와 다음 주(11월 23일~12월 6일) 할 일만.
+    expect(s.tasks.map((x) => x.title), ['기출 2회독', '단어', '다음 주']);
     expect(s.tasks.first.start, t(28, 14));
   });
 
@@ -161,7 +162,7 @@ void main() {
     expect((await repo.load(t(28, 9))).tasks.single.link, isNull);
   });
 
-  test('주를 넘어 할 일을 읽고, 숨긴 과목의 할 일은 빼요', () async {
+  test('주를 넘어 할 일을 읽고, 숨긴 과목의 할 일은 빼요(앱은 다음 주까지)', () async {
     final law = await repo.addSubject(name: '행정법');
     final eng = await repo.addSubject(name: '영어');
     // 11월 28일은 토요일. 이번 주는 11월 23일~29일이에요.
@@ -174,7 +175,8 @@ void main() {
 
     final tasks = await repo.tasksBetween(DateTime(2026, 11, 28), DateTime(2026, 12, 4));
     expect([for (final x in tasks) x.title], ['이번 주', '다음 주']);
-    expect((await repo.load(t(28, 9))).tasks.map((x) => x.title), ['이번 주']);
+    // 앱은 이번 주와 다음 주(11월 23일~12월 6일) 할 일을 읽어요.
+    expect((await repo.load(t(28, 9))).tasks.map((x) => x.title), ['이번 주', '다음 주']);
   });
 
   test('설정 값을 저장하고 읽어요', () async {

@@ -18,7 +18,7 @@ const reminderWindowDays = 3;
 class ScheduleScan {
   const ScheduleScan({required this.events, required this.changes});
 
-  /// 이번 주 월요일부터 오늘+7일 전까지의 일정. 홈의 주간 날짜를 눌러도 보이게 넓게 읽어요.
+  /// 이번 주 월요일부터 다음 주 일요일까지의 일정. 홈과 캘린더 탭에서 날짜를 눌러도 보이게 넓게 읽어요.
   final List<CalendarEvent> events;
 
   /// 일정에 붙은 할 일 중 일정이 바뀐 것.
@@ -37,7 +37,8 @@ Future<ScheduleScan> scanSchedule({
   final today = DateTime(now.year, now.month, now.day);
   final windowEnd = DateTime(today.year, today.month, today.day + scheduleWindowDays);
   final weekStart = weekStartOf(now);
-  final events = await calendar.read(weekStart.isBefore(today) ? weekStart : today, windowEnd);
+  // 홈과 캘린더 탭에 보여 줄 이번 주와 다음 주 일정. 변경 확인 범위(오늘+7일)도 이 안에 들어가요.
+  final events = await calendar.read(weekStart, DateTime(weekStart.year, weekStart.month, weekStart.day + plannedDays));
 
   final linked = [
     for (final t in await study.tasksBetween(today, DateTime(windowEnd.year, windowEnd.month, windowEnd.day - 1)))

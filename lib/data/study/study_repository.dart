@@ -26,7 +26,7 @@ class StudyState {
   /// 숨기지 않은 과목, 정한 순서대로.
   final List<Subject> subjects;
 
-  /// 이번 주(월~일) 할 일.
+  /// 이번 주와 다음 주(월~다음 주 일) 할 일.
   final List<StudyTask> tasks;
 
   /// 최근 28일과 이번 주의 공부 기록.
@@ -60,6 +60,9 @@ class StudyState {
   int get dailyGoalMinutes => subjects.fold(0, (sum, s) => sum + s.dailyGoalMinutes);
 }
 
+/// 앱이 읽는 할 일 범위: 이번 주 월요일부터 이만큼(이번 주와 다음 주).
+const plannedDays = 14;
+
 /// 과목, 할 일, 타이머 기록, 시험 날짜를 휴대폰 안 데이터베이스에 저장해요.
 class StudyRepository {
   StudyRepository(this._db, {Random? random}) : _random = random ?? Random();
@@ -89,7 +92,8 @@ class StudyRepository {
             .get();
 
     final weekStart = weekStartOf(now);
-    final weekEnd = DateTime(weekStart.year, weekStart.month, weekStart.day + 6);
+    // 할 일은 이번 주와 다음 주를 읽어요. 캘린더 탭에서 다음 주까지 계획할 수 있어요.
+    final weekEnd = DateTime(weekStart.year, weekStart.month, weekStart.day + plannedDays - 1);
     final tasks =
         await (_db.select(_db.tasks)
               ..where((t) => t.day.isBetweenValues(dayKey(weekStart), dayKey(weekEnd)))

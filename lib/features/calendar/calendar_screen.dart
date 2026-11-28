@@ -31,12 +31,21 @@ class CalendarScreen extends StatefulWidget {
 class _CalendarScreenState extends State<CalendarScreen> {
   late int _selectedDay = widget.controller.data.now.weekday - 1;
 
+  /// 0이면 이번 주, 1이면 다음 주.
+  int _week = 0;
+
   HomeController get _c => widget.controller;
 
   DateTime get _weekStart {
     final now = _c.data.now;
-    return DateTime(now.year, now.month, now.day - (now.weekday - 1));
+    return DateTime(now.year, now.month, now.day - (now.weekday - 1) + 7 * _week);
   }
+
+  /// 다음 주로 가면 월요일을, 이번 주로 돌아오면 오늘을 골라요.
+  void _switchWeek() => setState(() {
+    _week = 1 - _week;
+    _selectedDay = _week == 0 ? _c.data.now.weekday - 1 : 0;
+  });
 
   DateTime get _selectedDate => DateTime(_weekStart.year, _weekStart.month, _weekStart.day + _selectedDay);
 
@@ -87,6 +96,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
         if (t.start == null) _Entry.task(t),
     ];
     final onChanges = data.changeCount > 0 ? widget.onOpenChanges : null;
+    // 다음 주는 아직 공부 기록이 없어서 링이 비어 있어요.
+    final progress = _week == 0 ? data.weekProgress : List.filled(7, 0.0);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -113,11 +124,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const ScreenTitle('캘린더'),
+                    ScreenTitle(
+                      '캘린더',
+                      trailing: _WeekSwitch(next: _week == 0, onTap: _switchWeek),
+                    ),
                     const SizedBox(height: AppSpace.section),
                     WeekStrip(
                       weekStart: _weekStart,
-                      progress: data.weekProgress,
+                      progress: progress,
                       selectedIndex: _selectedDay,
                       accent: data.accent.color,
                       onSelect: (i) => setState(() => _selectedDay = i),
@@ -132,7 +146,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           done: tasks.where((t) => t.done).length,
                           total: tasks.length,
                           events: events.length,
-                          progress: _selectedDay < data.weekProgress.length ? data.weekProgress[_selectedDay] : 0,
+                          progress: _selectedDay < progress.length ? progress[_selectedDay] : 0,
                           accent: data.accent.color,
                         ),
                         _CalendarLinkTile(
@@ -159,6 +173,44 @@ class _CalendarScreenState extends State<CalendarScreen> {
               ),
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+/// 머리 오른쪽의 "다음 주 ›" / "‹ 이번 주" 알약.
+class _WeekSwitch extends StatelessWidget {
+  const _WeekSwitch({required this.next, required this.onTap});
+
+  /// true면 다음 주로 가는 알약이에요.
+  final bool next;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = next ? '다음 주' : '이번 주';
+    return Semantics(
+      button: true,
+      label: '$label 보기',
+      excludeSemantics: true,
+      child: Material(
+        color: AppColors.tile,
+        shape: const StadiumBorder(),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!next) const Icon(Icons.chevron_left_rounded, size: 18, color: AppColors.ink),
+                Text(label, style: AppType.text(13, weight: FontWeight.w700)),
+                if (next) const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.ink),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -209,7 +261,8 @@ class _DayTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              name,
+              // "오늘 토요일"처럼 가까운 날은 이름을 붙이고, 아니면 요일만(날짜는 아래에 크게 있어요).
+              name.contains('월 ') ? Fmt.weekday(date) : '$name ${Fmt.weekday(date)}',
               style: AppType.text(13, weight: FontWeight.w700, color: AppColors.inkMuted),
             ),
             Text('${date.month}월 ${date.day}일', style: AppType.text(17, weight: FontWeight.w800), maxLines: 1),

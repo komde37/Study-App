@@ -5,6 +5,9 @@ abstract final class Fmt {
   /// 11월 28일 토요일
   static String dateLong(DateTime d) => '${d.month}월 ${d.day}일 ${_weekdays[d.weekday - 1]}';
 
+  /// 월요일
+  static String weekday(DateTime d) => _weekdays[d.weekday - 1];
+
   /// 14:00
   static String time(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
