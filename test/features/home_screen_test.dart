@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:study_planner/app/app.dart';
+import 'package:study_planner/app/home_controller.dart';
+
+import '../support/fake_health_source.dart';
 
 /// 실제 폰 크기에서 화면이 넘치지 않는지(오버플로가 나면 테스트가 실패해요)와
 /// 주요 동작을 확인해요.
@@ -49,6 +52,29 @@ void main() {
     await tester.tap(find.bySemanticsLabel(RegExp('^영어 오늘')));
     await tester.pumpAndSettle();
     expect(find.text('오늘 일정'), findsOneWidget);
+  });
+
+  testWidgets('건강 앱을 연결하면 컨디션과 건강 타일에 내 값이 들어가요', (tester) async {
+    final source = FakeHealthSource(samples: steadyLife(lastDay: DateTime(2026, 11, 28)));
+    final controller = HomeController(health: source, clock: () => DateTime(2026, 11, 28, 14, 10));
+    await controller.refresh();
+    tester.view.physicalSize = const Size(360, 780) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(StudyPlannerApp(controller: controller));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('건강 앱 연결'), findsOneWidget);
+    expect(find.text('7:10'), findsNothing);
+
+    await tester.tap(find.bySemanticsLabel('컨디션, 건강 앱 연결'));
+    await tester.pumpAndSettle();
+    expect(source.requestCount, 1);
+    expect(find.text('건강 앱 연결'), findsNothing);
+    expect(find.text('7:10'), findsOneWidget);
+    expect(find.text('평소와 비슷해요'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('할 일을 체크하면 완료 수가 올라가요', (tester) async {

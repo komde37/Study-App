@@ -1,0 +1,71 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:study_planner/app/home_controller.dart';
+import 'package:study_planner/data/health/health_source.dart';
+
+import '../support/fake_health_source.dart';
+
+void main() {
+  final now = DateTime(2026, 11, 28, 14, 10);
+  final lastDay = DateTime(2026, 11, 28);
+
+  HomeController make(FakeHealthSource source) => HomeController(health: source, clock: () => now);
+
+  test('처음에는 확인하는 중, 권한이 없으면 연결 안내', () async {
+    final c = make(FakeHealthSource());
+    expect(c.data.healthPrompt, '확인하는 중');
+    await c.refresh();
+    expect(c.data.healthPrompt, '건강 앱 연결');
+    expect(c.data.healthPromptTappable, isTrue);
+    expect(c.data.todayHealth.sleepMinutes, isNull);
+  });
+
+  test('연결하면 권한을 묻고 바로 읽어 와요', () async {
+    final source = FakeHealthSource(samples: steadyLife(lastDay: lastDay));
+    final c = make(source);
+    await c.refresh();
+    await c.connect();
+    expect(source.requestCount, 1);
+    expect(c.access, HealthAccess.granted);
+    expect(c.data.healthPrompt, isNull);
+    expect(c.data.todayHealth.sleepMinutes, 430);
+    expect(c.data.condition.score, isNotNull);
+  });
+
+  test('Health Connect가 없으면 설치 화면을 열어요', () async {
+    final source = FakeHealthSource(state: HealthAccess.needsInstall);
+    final c = make(source);
+    await c.refresh();
+    expect(c.data.healthPrompt, 'Health Connect 설치');
+    await c.connect();
+    expect(source.installCount, 1);
+    expect(source.requestCount, 0);
+  });
+
+  test('쓸 수 없는 기기에서는 눌러도 아무것도 안 해요', () async {
+    final source = FakeHealthSource(state: HealthAccess.unsupported);
+    final c = make(source);
+    await c.refresh();
+    expect(c.data.healthPrompt, '건강 앱 없음');
+    expect(c.data.healthPromptTappable, isFalse);
+    await c.connect();
+    expect(source.requestCount + source.installCount, 0);
+  });
+
+  test('읽다가 실패하면 다시 불러오기, 전에 읽은 값이 있으면 그대로 둬요', () async {
+    final source = FakeHealthSource(state: HealthAccess.granted)..readError = StateError('rate limit');
+    final c = make(source);
+    await c.refresh();
+    expect(c.data.healthPrompt, '다시 불러오기');
+
+    source
+      ..readError = null
+      ..samples = steadyLife(lastDay: lastDay);
+    await c.refresh();
+    expect(c.data.todayHealth.sleepMinutes, 430);
+
+    source.readError = StateError('rate limit');
+    await c.refresh();
+    expect(c.data.healthPrompt, isNull);
+    expect(c.data.todayHealth.sleepMinutes, 430);
+  });
+}

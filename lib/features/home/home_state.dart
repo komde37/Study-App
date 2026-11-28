@@ -1,7 +1,9 @@
+import '../../data/health/health_source.dart';
 import '../../data/sample_data.dart';
 import '../../design/tokens.dart';
 import '../../domain/condition_score.dart';
 import '../../domain/focus_window.dart';
+import '../../domain/health_days.dart';
 import '../../domain/models.dart';
 import '../../domain/now_task.dart';
 
@@ -19,6 +21,8 @@ class HomeViewData {
     required this.weekProgress,
     required this.todayHealth,
     required this.condition,
+    this.healthAccess = HealthAccess.granted,
+    this.healthFailed = false,
   }) : focus = bestFocusWindow(focusMinutesByHour);
 
   factory HomeViewData.sample({SampleData? source, AccentColor accent = AccentColor.blue}) {
@@ -38,6 +42,35 @@ class HomeViewData {
     );
   }
 
+  /// 실제 앱. 건강 값은 건강앱에서, 공부 쪽은 아직 예시 값이에요(4단계에서 바꿔요).
+  ///
+  /// [healthAccess]가 null이면 아직 확인 중이에요.
+  factory HomeViewData.live({
+    required DateTime now,
+    required HealthAccess? healthAccess,
+    bool healthFailed = false,
+    HealthSnapshot? health,
+    AccentColor accent = AccentColor.blue,
+  }) {
+    final s = SampleData(today: now);
+    final h = health ?? const HealthSnapshot(today: DailyHealth(), history: []);
+    return HomeViewData(
+      now: now,
+      examDate: s.examDate,
+      accent: accent,
+      subjects: s.subjects,
+      tasks: s.tasks,
+      events: s.events,
+      studiedMinutes: s.studiedMinutes,
+      focusMinutesByHour: s.focusMinutesByHour,
+      weekProgress: s.weekProgress,
+      todayHealth: h.today,
+      condition: h.condition,
+      healthAccess: healthAccess,
+      healthFailed: healthFailed && health == null,
+    );
+  }
+
   final DateTime now;
   final DateTime examDate;
   final AccentColor accent;
@@ -50,6 +83,26 @@ class HomeViewData {
   final DailyHealth todayHealth;
   final ConditionResult condition;
   final FocusWindow? focus;
+  final HealthAccess? healthAccess;
+
+  /// 건강 기록을 읽다가 실패했고 보여 줄 값도 없어요.
+  final bool healthFailed;
+
+  /// 건강 값 대신 보여 줄 안내. null이면 값을 그대로 보여 줘요.
+  String? get healthPrompt {
+    if (healthFailed) return '다시 불러오기';
+    return switch (healthAccess) {
+      HealthAccess.granted => null,
+      HealthAccess.needsPermission => '건강 앱 연결',
+      HealthAccess.needsInstall => 'Health Connect 설치',
+      HealthAccess.unsupported => '건강 앱 없음',
+      null => '확인하는 중',
+    };
+  }
+
+  /// 안내를 눌러서 할 수 있는 일이 있는지.
+  bool get healthPromptTappable =>
+      healthFailed || healthAccess == HealthAccess.needsPermission || healthAccess == HealthAccess.needsInstall;
 
   Subject subject(String id) => subjects.firstWhere((s) => s.id == id);
 

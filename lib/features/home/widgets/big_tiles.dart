@@ -12,16 +12,28 @@ import '../home_state.dart';
 
 /// 컨디션: 검은 타일, 점수 링.
 class ConditionTile extends StatelessWidget {
-  const ConditionTile({super.key, required this.size, required this.condition, required this.accent, this.onTap});
+  const ConditionTile({
+    super.key,
+    required this.size,
+    required this.condition,
+    required this.accent,
+    this.prompt,
+    this.onTap,
+  });
 
   final double size;
   final ConditionResult condition;
   final Color accent;
+
+  /// 건강앱을 아직 쓸 수 없을 때 점수 대신 보여 줄 말(예: "건강 앱 연결").
+  final String? prompt;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final score = condition.score;
+    final prompt = this.prompt;
+    final score = prompt == null ? condition.score : null;
+    final summary = prompt ?? condition.summary;
     final ring = (size * 0.48).clamp(64.0, 96.0);
     return SquareTile(
       size: size,
@@ -29,7 +41,7 @@ class ConditionTile extends StatelessWidget {
       radius: AppRadius.bigTile,
       padding: AppSpace.bigTilePadding,
       onTap: onTap,
-      semanticLabel: score == null ? '컨디션, ${condition.summary}' : '컨디션 $score점, ${condition.summary}',
+      semanticLabel: score == null ? '컨디션, $summary' : '컨디션 $score점, $summary',
       child: ExcludeSemantics(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -49,11 +61,13 @@ class ConditionTile extends StatelessWidget {
                 strokeWidth: ring * 0.095,
                 color: accent,
                 trackColor: AppColors.trackOnStrong,
-                child: Text(score?.toString() ?? '—', style: AppType.number(ring * 0.36, color: AppColors.onStrong)),
+                child: prompt != null
+                    ? Icon(Icons.add_link_rounded, size: ring * 0.36, color: AppColors.onStrong)
+                    : Text(score?.toString() ?? '—', style: AppType.number(ring * 0.36, color: AppColors.onStrong)),
               ),
             ),
             Text(
-              condition.summary,
+              summary,
               style: AppType.text(14, weight: FontWeight.w700, color: AppColors.onStrong),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

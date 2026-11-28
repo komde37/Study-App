@@ -23,11 +23,12 @@ class Baseline {
   final double? hrv;
 
   /// 최근 [baselineDays]일 평균. 값이 없는 날은 빼고 평균해요.
+  /// 한 항목의 기록이 [minHistoryDays]일보다 적으면 그 항목은 기준이 없어요.
   factory Baseline.from(List<DailyHealth> history) {
     final recent = history.length > baselineDays ? history.sublist(history.length - baselineDays) : history;
     double? avg(double? Function(DailyHealth) pick) {
       final values = recent.map(pick).whereType<double>().toList();
-      if (values.isEmpty) return null;
+      if (values.length < minHistoryDays) return null;
       return values.reduce((a, b) => a + b) / values.length;
     }
 

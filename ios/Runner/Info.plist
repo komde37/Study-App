@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Study Planner</string>
+	<string>수험 플래너</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -66,5 +66,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSHealthShareUsageDescription</key>
+	<string>수면, 운동, 걸음, 심박 변이 기록을 내 평소와 비교해서 오늘 공부량과 할 일을 맞춰 드려요.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>이 앱은 건강 기록을 쓰지 않고 읽기만 해요.</string>
 </dict>
 </plist>

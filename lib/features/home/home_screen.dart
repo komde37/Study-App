@@ -11,11 +11,24 @@ import 'widgets/small_tiles.dart';
 import 'widgets/week_strip.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.data, this.onOpenTimer, this.onOpenHealth});
+  const HomeScreen({
+    super.key,
+    required this.data,
+    this.onOpenTimer,
+    this.onOpenHealth,
+    this.onConnectHealth,
+    this.onRefresh,
+  });
 
   final HomeViewData data;
   final VoidCallback? onOpenTimer;
   final VoidCallback? onOpenHealth;
+
+  /// 건강앱이 아직 연결되지 않았을 때 건강 타일을 누르면 불러요.
+  final VoidCallback? onConnectHealth;
+
+  /// 아래로 당겨 새로고침.
+  final Future<void> Function()? onRefresh;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -45,6 +58,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final selected = _selectedSubject == null ? null : data.subject(_selectedSubject!);
     final visibleTasks = selected == null ? _tasks : _tasks.where((t) => t.subjectId == selected.id).toList();
     final doneCount = visibleTasks.where((t) => t.done).length;
+    final healthPrompt = data.healthPrompt;
+    final onHealthTap = healthPrompt == null
+        ? widget.onOpenHealth
+        : (data.healthPromptTappable ? widget.onConnectHealth : null);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -54,7 +71,8 @@ class _HomeScreenState extends State<HomeScreen> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final grid = TileGrid(constraints.maxWidth);
-            return SingleChildScrollView(
+            final content = SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(AppSpace.screenX, 12, AppSpace.screenX, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -75,7 +93,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         size: grid.big,
                         condition: data.condition,
                         accent: accent,
-                        onTap: widget.onOpenHealth,
+                        prompt: healthPrompt,
+                        onTap: onHealthTap,
                       ),
                       NowTile(
                         size: grid.big,
@@ -116,28 +135,28 @@ class _HomeScreenState extends State<HomeScreen> {
                         kind: HealthKind.sleep,
                         value: data.todayHealth.sleepMinutes,
                         trend: data.condition.sleepTrend,
-                        onTap: widget.onOpenHealth,
+                        onTap: onHealthTap,
                       ),
                       HealthTile(
                         size: grid.small,
                         kind: HealthKind.workout,
                         value: data.todayHealth.workoutMinutes,
                         trend: data.condition.workoutTrend,
-                        onTap: widget.onOpenHealth,
+                        onTap: onHealthTap,
                       ),
                       HealthTile(
                         size: grid.small,
                         kind: HealthKind.steps,
                         value: data.todayHealth.steps,
                         trend: data.condition.stepsTrend,
-                        onTap: widget.onOpenHealth,
+                        onTap: onHealthTap,
                       ),
                       HealthTile(
                         size: grid.small,
                         kind: HealthKind.recovery,
                         value: data.todayHealth.hrv,
                         trend: data.condition.recoveryTrend,
-                        onTap: widget.onOpenHealth,
+                        onTap: onHealthTap,
                       ),
                     ],
                   ),
@@ -157,6 +176,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             );
+            final refresh = widget.onRefresh;
+            if (refresh == null) return content;
+            return RefreshIndicator(onRefresh: refresh, color: AppColors.strong, child: content);
           },
         ),
       ),

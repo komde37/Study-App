@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "kr.komde.study_planner"
-    compileSdk = flutter.compileSdkVersion
+    // health 패키지(Health Connect 1.2)가 API 37로 빌드해야 해요.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -15,11 +16,12 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        // 앱 이름이 정해지면 바꿔요. 스토어에 올린 뒤에는 바꿀 수 없어요.
         applicationId = "kr.komde.study_planner"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // health 패키지 최소 버전. Health Connect 자체는 안드로이드 9(API 28)부터예요.
+        minSdk = 26
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
