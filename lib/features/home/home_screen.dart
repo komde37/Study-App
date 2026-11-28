@@ -170,7 +170,12 @@ class _HomeScreenState extends State<HomeScreen> {
         if (t.onDay == selectedDate) t,
     ];
     final selected = _selectedSubject == null ? null : data.subjectOrNull(_selectedSubject!);
-    final agenda = buildAgenda(tasks: dayTasks, events: data.eventsOn(selectedDate), subjectId: selected?.id);
+    final agenda = buildAgenda(
+      tasks: dayTasks,
+      events: data.eventsOn(selectedDate),
+      subjectId: selected?.id,
+      now: selectedDate == today ? data.now : null,
+    );
     final visibleTasks = selected == null ? dayTasks : dayTasks.where((t) => t.subjectId == selected.id).toList();
     final doneCount = visibleTasks.where((t) => t.done).length;
     final dayName = Fmt.dayName(selectedDate, today);

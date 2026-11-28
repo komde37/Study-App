@@ -224,10 +224,13 @@ class AgendaEntry {
 }
 
 /// 남은 할 일과 캘린더 일정을 시간순으로. 과목을 고르면 그 과목 할 일만(완료 포함).
+///
+/// [now]를 주면(오늘을 볼 때) 이미 끝난 일정은 빼요. 남은 것부터 보이게요.
 List<AgendaEntry> buildAgenda({
   required List<StudyTask> tasks,
   required List<CalendarEvent> events,
   String? subjectId,
+  DateTime? now,
 }) {
   final List<AgendaEntry> entries;
   if (subjectId != null) {
@@ -239,7 +242,8 @@ List<AgendaEntry> buildAgenda({
     entries = [
       for (final t in tasks)
         if (!t.done) AgendaEntry.task(t),
-      for (final e in events) AgendaEntry.event(e),
+      for (final e in events)
+        if (now == null || e.end.isAfter(now)) AgendaEntry.event(e),
     ];
   }
   entries.sort((a, b) {

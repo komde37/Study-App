@@ -327,6 +327,31 @@ void main() {
     expect(find.text('오늘 시간표'), findsOneWidget);
   });
 
+  testWidgets('홈의 오늘 일정은 끝난 일정을 빼고 남은 것만, 캘린더 탭은 하루 전체를 보여요', (tester) async {
+    setUpView(tester);
+    final db = memoryDb();
+    addTearDown(db.close);
+    final calendar = FakeCalendarSource(
+      events: [
+        CalendarEvent(id: 'am', title: '아침 스터디', start: DateTime(2026, 11, 28, 9), end: DateTime(2026, 11, 28, 11)),
+        CalendarEvent(id: 'pm', title: '학원 수업', start: DateTime(2026, 11, 28, 18), end: DateTime(2026, 11, 28, 20)),
+      ],
+    );
+    final c = controllerWith(FakeHealthSource(), clock: () => now, db: db, calendar: calendar);
+    await tester.runAsync(() async {
+      await StudyRepository(db).addSubject(name: '행정법');
+      await c.refresh();
+    });
+    await open(tester, c);
+    expect(find.text('학원 수업 18–20시'), findsOneWidget);
+    expect(find.text('아침 스터디 9–11시'), findsNothing);
+
+    // 캘린더 탭은 그날 시간표라 끝난 일정도 보여요.
+    await goTo(tester, '캘린더');
+    expect(find.text('아침 스터디'), findsOneWidget);
+    expect(find.text('학원 수업'), findsOneWidget);
+  });
+
   testWidgets('건강 탭: 연결 끊기는 한 번 더 눌러야 하고, 끊으면 연결하기로 바뀌어요', (tester) async {
     setUpView(tester);
     final (c, source) = await seed(tester);
