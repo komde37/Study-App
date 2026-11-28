@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -388,12 +389,14 @@ class _LogTile extends StatelessWidget {
       semanticLabel: onTap == null ? null : '오늘 기록 ${sessions.length}개, 보고 고치기',
       child: LayoutBuilder(
         builder: (context, box) {
-          final fit = ((box.maxHeight - 26) / _rowHeight).floor().clamp(0, 6);
+          // 제목 줄은 20, 큰 글씨면 글 높이만큼(잘리지 않게). 남은 칸에 들어가는 만큼만 줄을 보여요.
+          final header = math.max(20.0, MediaQuery.textScalerOf(context).scale(13) * 1.25);
+          final fit = ((box.maxHeight - header - 6) / _rowHeight).floor().clamp(0, 6);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
-                height: 20,
+                height: header,
                 child: Row(
                   children: [
                     Text('오늘 기록', style: AppType.text(13, weight: FontWeight.w700)),

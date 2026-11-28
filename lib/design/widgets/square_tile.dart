@@ -88,3 +88,21 @@ class ScaleDownBox extends StatelessWidget {
     );
   }
 }
+
+/// 남은 칸에 글을 채워요. 큰 글씨 설정에서 칸이 모자라면 끝이 잘리지 않게 통째로 줄여요.
+class FitParagraph extends StatelessWidget {
+  const FitParagraph(this.text, {super.key, required this.style});
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) => ScaleDownBox(
+        width: box.maxWidth,
+        alignment: Alignment.topLeft,
+        child: Text(text, style: style),
+      ),
+    );
+  }
+}

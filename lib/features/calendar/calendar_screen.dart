@@ -460,41 +460,51 @@ class _EntryTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      when,
-                      style: t != null && t.start == null
-                          ? AppType.text(12, weight: FontWeight.w700, color: main)
-                          : AppType.number(13, color: e != null ? AppColors.inkMuted : main),
+            // 시각 줄 높이를 정해 둬서, 긴 시각("10–11시")이 줄어도 아래 제목 크기는 타일마다 같아요.
+            SizedBox(
+              height: MediaQuery.textScalerOf(context).scale(13) * 1.25,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        when,
+                        style: t != null && t.start == null
+                            ? AppType.text(12, weight: FontWeight.w700, color: main)
+                            : AppType.number(13, color: e != null ? AppColors.inkMuted : main),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 3),
-                if (e != null)
-                  const Icon(Icons.calendar_today_outlined, size: 13, color: AppColors.inkFaint)
-                else if (done)
-                  const Icon(Icons.check_circle_rounded, size: 15, color: AppColors.inkFaint)
-                else if (t?.link != null)
-                  Icon(Icons.link_rounded, size: 15, color: main),
-              ],
+                  const SizedBox(width: 3),
+                  if (e != null)
+                    const Icon(Icons.calendar_today_outlined, size: 13, color: AppColors.inkFaint)
+                  else if (done)
+                    const Icon(Icons.check_circle_rounded, size: 15, color: AppColors.inkFaint)
+                  else if (t?.link != null)
+                    Icon(Icons.link_rounded, size: 15, color: main),
+                ],
+              ),
             ),
-            const Spacer(),
-            Flexible(
-              flex: 4,
-              child: Text(
-                title,
-                style: AppType.text(
-                  12,
-                  weight: FontWeight.w700,
-                  color: done ? AppColors.inkFaint : AppColors.ink,
-                ).copyWith(height: 1.3, decoration: done ? TextDecoration.lineThrough : null),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+            const SizedBox(height: 4),
+            // 두 줄까지 보여 줘요. 큰 글씨에서 두 줄이 안 들어가면 줄 중간이 잘리지 않게 통째로 조금 줄여요.
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, box) => ScaleDownBox(
+                  width: box.maxWidth,
+                  alignment: Alignment.topLeft,
+                  child: Text(
+                    title,
+                    style: AppType.text(
+                      12,
+                      weight: FontWeight.w700,
+                      color: done ? AppColors.inkFaint : AppColors.ink,
+                    ).copyWith(height: 1.3, decoration: done ? TextDecoration.lineThrough : null),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ),
             ),
           ],

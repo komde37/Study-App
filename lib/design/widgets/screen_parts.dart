@@ -12,8 +12,9 @@ class ScreenTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 32,
+    // 높이는 32 이상으로 두고, 큰 글씨에서는 제목 아래가 잘리지 않게 늘어나요.
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 32),
       child: Row(
         children: [
           Expanded(
@@ -137,11 +138,7 @@ class NoteTile extends StatelessWidget {
                   Text(title, style: AppType.text(14, weight: FontWeight.w800), maxLines: 2),
                   const SizedBox(height: 4),
                   Expanded(
-                    child: Text(
-                      body,
-                      style: AppType.text(12, color: AppColors.inkMuted).copyWith(height: 1.4),
-                      overflow: TextOverflow.fade,
-                    ),
+                    child: FitParagraph(body, style: AppType.text(12, color: AppColors.inkMuted).copyWith(height: 1.4)),
                   ),
                 ],
               ),

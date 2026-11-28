@@ -308,7 +308,14 @@ class _NudgeTile extends StatelessWidget {
                       children: [
                         Icon(Icons.monitor_heart_outlined, size: 18, color: n == null ? AppColors.ink : accent),
                         const SizedBox(width: 6),
-                        Text(_title, style: AppType.text(13, weight: FontWeight.w700)),
+                        Flexible(
+                          child: Text(
+                            _title,
+                            style: AppType.text(13, weight: FontWeight.w700),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -429,10 +436,9 @@ class _SuggestTile extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Expanded(
-                child: Text(
+                child: FitParagraph(
                   '80점 이상이면 +30분, 50점 아래면 −30분. 바꾸기 전에 꼭 물어봐요.',
                   style: AppType.text(12, color: AppColors.inkMuted).copyWith(height: 1.4),
-                  overflow: TextOverflow.fade,
                 ),
               ),
               Text(

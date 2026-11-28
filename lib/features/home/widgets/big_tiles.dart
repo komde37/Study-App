@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -367,7 +368,9 @@ class AgendaTile extends StatelessWidget {
       padding: AppSpace.bigTilePadding,
       child: LayoutBuilder(
         builder: (context, c) {
-          final fit = ((c.maxHeight - _headerHeight - 6) / _rowHeight).floor().clamp(0, 6);
+          // 제목 줄은 20, 큰 글씨면 글 높이만큼(잘리지 않게).
+          final header = math.max(_headerHeight, MediaQuery.textScalerOf(context).scale(13) * 1.25);
+          final fit = ((c.maxHeight - header - 6) / _rowHeight).floor().clamp(0, 6);
           final prompt = calendarPrompt;
           final showPrompt = prompt != null && entries.length < fit;
           final shown = entries.take(fit).toList();
@@ -375,7 +378,7 @@ class AgendaTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
-                height: _headerHeight,
+                height: header,
                 child: Row(
                   children: [
                     Expanded(
