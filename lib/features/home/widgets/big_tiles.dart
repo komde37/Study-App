@@ -126,10 +126,14 @@ class NowTile extends StatelessWidget {
                 const Icon(Icons.add_circle_rounded, size: 32, color: AppColors.ink),
                 const SizedBox(height: 8),
               ],
-              Text(
-                emptyText,
-                textAlign: TextAlign.center,
-                style: AppType.text(17, weight: FontWeight.w700),
+              // 줄은 문구의 줄바꿈대로 두고, 큰 글씨에서 칸이 모자라면 통째로 줄여요.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  emptyText,
+                  textAlign: TextAlign.center,
+                  style: AppType.text(17, weight: FontWeight.w700),
+                ),
               ),
             ],
           ),
