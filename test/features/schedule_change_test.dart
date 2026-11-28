@@ -150,7 +150,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '수업 예습');
     await tester.pump();
     expect(find.text('캘린더 일정에 붙이기'), findsOneWidget);
-    await tester.tap(find.text('학원 수업 14:00'));
+    await tester.tap(find.text('14:00 학원 수업'));
     await tester.pump();
     expect(find.text('일정이 옮겨지면 이 할 일도 옮길지 물어봐요'), findsOneWidget);
     expect(find.text('14:00'), findsOneWidget);
@@ -161,6 +161,32 @@ void main() {
     final task = c.data.tasks.single;
     expect(task.start, t(28, 14));
     expect(task.link!.eventId, 'ev1');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('일정 이름이 길어도 할 일 창이 넘치지 않아요', (tester) async {
+    await setUpView(tester, const Size(360, 740));
+    final db = memoryDb();
+    addTearDown(db.close);
+    const long = '2026년 국가직 9급 공무원 공개경쟁채용 필기시험 대비 전 과목 실전 모의고사 (강남 본원 3층 대강의실)';
+    final calendar = FakeCalendarSource(
+      events: [CalendarEvent(id: 'ev9', title: long, start: t(28, 14), end: t(28, 16))],
+    );
+    final c = controllerWith(FakeHealthSource(), clock: () => now, db: db, calendar: calendar);
+    await tester.runAsync(() async {
+      await StudyRepository(db).addSubject(name: '행정법');
+      await c.refresh();
+    });
+    await tester.pumpWidget(StudyPlannerApp(controller: c));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel('할 일 추가'));
+    await tester.pumpAndSettle();
+    expect(find.text('캘린더 일정에 붙이기'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('14:00 $long'));
+    await tester.pump();
+    expect(find.text('일정이 옮겨지면 이 할 일도 옮길지 물어봐요'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

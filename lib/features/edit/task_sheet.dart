@@ -162,7 +162,8 @@ class _TaskFormState extends State<_TaskForm> {
             children: [
               for (final e in _eventChoices)
                 PillChoice(
-                  label: '${e.title} ${Fmt.time(e.start)}',
+                  // 시각을 앞에 둬서 이름이 길어 말줄임돼도 시각은 보여요.
+                  label: '${Fmt.time(e.start)} ${e.title}',
                   icon: Icons.event_rounded,
                   selected: _link?.eventId == e.id,
                   onTap: () => _toggleEvent(e),

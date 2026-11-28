@@ -146,9 +146,14 @@ class PillChoice extends StatelessWidget {
                   Icon(icon, size: 16, color: selected ? AppColors.onStrong : color),
                   const SizedBox(width: 4),
                 ],
-                Text(
-                  label,
-                  style: AppType.text(14, weight: FontWeight.w700, color: selected ? AppColors.onStrong : color),
+                // 캘린더 일정 이름처럼 긴 글자는 한 줄에서 말줄임해요(창 너비를 넘지 않게).
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.text(14, weight: FontWeight.w700, color: selected ? AppColors.onStrong : color),
+                  ),
                 ),
               ],
             ),
