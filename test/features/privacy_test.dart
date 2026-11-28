@@ -84,10 +84,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('개인정보 처리 안내'), findsOneWidget);
 
-    // 닫으면 홈이에요. 앱이 켜진 채로 다시 열려도 보여 줘요.
+    // 안내만 보려고 열린 거라 닫으면 앱도 닫아서 Health Connect로 돌아가요.
+    final platformCalls = <String>[];
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      platformCalls.add(call.method);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
     await tester.tap(find.byTooltip('닫기'));
     await tester.pumpAndSettle();
     expect(find.text('개인정보 처리 안내'), findsNothing);
+    expect(platformCalls, contains('SystemNavigator.pop'));
+
+    // 앱이 켜진 채로 다시 열리면 안내만 보여 주고, 닫아도 앱은 그대로예요.
+    platformCalls.clear();
     await messenger.handlePlatformMessage(
       LaunchIntent.channel.name,
       LaunchIntent.channel.codec.encodeMethodCall(
@@ -97,5 +107,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('개인정보 처리 안내'), findsOneWidget);
+    await tester.tap(find.byTooltip('닫기'));
+    await tester.pumpAndSettle();
+    expect(platformCalls, isNot(contains('SystemNavigator.pop')));
   });
 }

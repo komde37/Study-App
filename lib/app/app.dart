@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:material_ui/material_ui.dart';
 
 import '../design/theme.dart';
@@ -65,7 +66,8 @@ class _LiveHomeState extends State<_LiveHome> {
     // 화면을 만들기 전에 이미 읽어 둔 변경이 있을 수 있어요.
     _maybeShowChanges();
     // Health Connect 권한 화면의 "개인정보 처리방침"으로 열리면 안내를 바로 보여 줘요.
-    LaunchIntent.initial().then(_onLaunch);
+    // 그렇게 처음 열렸으면 안내를 닫을 때 앱도 닫아서 Health Connect(또는 설정)로 돌아가요.
+    LaunchIntent.initial().then((action) => _onLaunch(action, leaveAfter: true));
     LaunchIntent.listen(_onLaunch);
   }
 
@@ -80,7 +82,7 @@ class _LiveHomeState extends State<_LiveHome> {
   bool _showingPrivacy = false;
 
   /// 채널 응답이나 다시 열림 알림에서 불려요(그리는 중이 아니라서 바로 띄워도 돼요).
-  Future<void> _onLaunch(String? action) async {
+  Future<void> _onLaunch(String? action, {bool leaveAfter = false}) async {
     if (!mounted || _showingPrivacy || !LaunchIntent.privacyActions.contains(action)) return;
     _showingPrivacy = true;
     try {
@@ -88,6 +90,7 @@ class _LiveHomeState extends State<_LiveHome> {
     } finally {
       _showingPrivacy = false;
     }
+    if (leaveAfter) await SystemNavigator.pop();
   }
 
   /// 앱을 열었을 때 바뀐 일정이 있으면 "일정 변경" 화면을 띄워요.
