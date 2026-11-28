@@ -154,13 +154,14 @@ class PillChoice extends StatelessWidget {
   }
 }
 
-/// 검은 큰 버튼. [danger]면 빨간 글씨의 회색 버튼이에요.
+/// 검은 큰 버튼. [danger]면 빨간 글씨의 회색 버튼, [quiet]면 검은 글씨의 회색 버튼이에요.
 class AppButton extends StatelessWidget {
-  const AppButton({super.key, required this.label, required this.onPressed, this.danger = false});
+  const AppButton({super.key, required this.label, required this.onPressed, this.danger = false, this.quiet = false});
 
   final String label;
   final VoidCallback? onPressed;
   final bool danger;
+  final bool quiet;
 
   @override
   Widget build(BuildContext context) {
@@ -168,7 +169,7 @@ class AppButton extends StatelessWidget {
     return SizedBox(
       height: 52,
       child: Material(
-        color: danger ? AppColors.tile : (enabled ? AppColors.strong : AppColors.barIdle),
+        color: danger || quiet ? AppColors.tile : (enabled ? AppColors.strong : AppColors.barIdle),
         borderRadius: BorderRadius.circular(AppRadius.smallTile),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.smallTile),
@@ -176,7 +177,11 @@ class AppButton extends StatelessWidget {
           child: Center(
             child: Text(
               label,
-              style: AppType.text(17, weight: FontWeight.w800, color: danger ? AppColors.sunday : AppColors.onStrong),
+              style: AppType.text(
+                17,
+                weight: FontWeight.w800,
+                color: danger ? AppColors.sunday : (quiet ? AppColors.ink : AppColors.onStrong),
+              ),
             ),
           ),
         ),

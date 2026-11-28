@@ -9,6 +9,7 @@ import '../features/health/privacy_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/home/home_state.dart';
 import '../features/setup/setup_screen.dart';
+import '../features/timer/long_timer_sheet.dart';
 import 'home_controller.dart';
 import 'launch_intent.dart';
 import 'main_shell.dart';
@@ -68,9 +69,12 @@ class _LiveHomeState extends State<_LiveHome> {
       onHide: () => c.setOnScreen(false),
     );
     c.setOnScreen(true);
-    widget.controller.addListener(_maybeShowChanges);
+    widget.controller
+      ..addListener(_maybeShowChanges)
+      ..addListener(_maybeAskLongTimer);
     // 화면을 만들기 전에 이미 읽어 둔 변경이 있을 수 있어요.
     _maybeShowChanges();
+    _maybeAskLongTimer();
     // Health Connect 권한 화면의 "개인정보 처리방침"으로 열리면 안내를 바로 보여 줘요.
     // 그렇게 처음 열렸으면 안내를 닫을 때 앱도 닫아서 Health Connect(또는 설정)로 돌아가요.
     LaunchIntent.initial().then((action) => _onLaunch(action, leaveAfter: true));
@@ -80,7 +84,9 @@ class _LiveHomeState extends State<_LiveHome> {
   @override
   void dispose() {
     LaunchIntent.listen(null);
-    widget.controller.removeListener(_maybeShowChanges);
+    widget.controller
+      ..removeListener(_maybeShowChanges)
+      ..removeListener(_maybeAskLongTimer);
     widget.controller.setOnScreen(false);
     _lifecycle.dispose();
     super.dispose();
@@ -98,6 +104,23 @@ class _LiveHomeState extends State<_LiveHome> {
       _showingPrivacy = false;
     }
     if (leaveAfter) await SystemNavigator.pop();
+  }
+
+  bool _askingTimer = false;
+
+  /// 타이머가 오래 켜져 있으면 깜빡한 건 아닌지 물어요. 다른 창이 떠 있으면 닫힌 뒤(다음 1분)에 물어요.
+  void _maybeAskLongTimer() {
+    if (_askingTimer || widget.controller.longRunningTimer == null) return;
+    _askingTimer = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        final route = mounted ? ModalRoute.of(context) : null;
+        if (route == null || !route.isCurrent || _showingChanges || _showingPrivacy) return;
+        await askAboutLongTimer(context, widget.controller);
+      } finally {
+        _askingTimer = false;
+      }
+    });
   }
 
   /// 앱을 열었을 때 바뀐 일정이 있으면 "일정 변경" 화면을 띄워요.

@@ -39,6 +39,12 @@ class HomeController extends ChangeNotifier {
   /// 할 일에 시각을 처음 정할 때 알림 권한을 한 번만 물어봐요.
   static const notifyAskedKey = 'notify.asked';
 
+  /// 타이머가 이만큼 넘게 돌면 깜빡하고 안 끈 건 아닌지 물어봐요.
+  static const longTimer = Duration(hours: 3);
+
+  /// "계속 재기"로 답한 타이머와 그 시각("세션번호|시각"). 그 뒤로 [longTimer]가 더 지나면 다시 물어요.
+  static const timerKeptKey = 'timer.kept';
+
   HealthAccess? _access;
   HealthSnapshot? _snapshot;
   bool _failed = false;
@@ -172,8 +178,41 @@ class HomeController extends ChangeNotifier {
 
   Future<void> _reloadStudy() async {
     _study = await study.load(clock());
+    _timerKept = _study.running == null ? null : _parseKept(await study.setting(timerKeptKey));
     _studyLoaded = true;
     _rebuild();
+  }
+
+  (int, DateTime)? _timerKept;
+
+  static (int, DateTime)? _parseKept(String? v) {
+    final parts = v?.split('|');
+    if (parts == null || parts.length != 2) return null;
+    final id = int.tryParse(parts[0]), at = DateTime.tryParse(parts[1]);
+    return id == null || at == null ? null : (id, at);
+  }
+
+  /// [longTimer] 넘게 돌고 있는 타이머. "계속 재기"로 답했으면 그때부터 다시 세요. 물을 게 없으면 null.
+  StudySession? get longRunningTimer {
+    final r = _study.running;
+    if (r == null) return null;
+    final kept = _timerKept;
+    final since = kept != null && kept.$1 == r.id ? kept.$2 : r.start;
+    return clock().difference(since) >= longTimer ? r : null;
+  }
+
+  /// 오래 켜진 타이머를 그대로 계속 재요. [longTimer]가 더 지나면 다시 물어요.
+  Future<void> keepTimer() async {
+    final r = _study.running;
+    if (r == null) return;
+    await study.setSetting(timerKeptKey, '${r.id}|${clock().toIso8601String()}');
+    await _reloadStudy();
+  }
+
+  /// 깜빡하고 안 끈 타이머를 [end]에 멈춘 걸로 기록해요. 지금보다 뒤면 지금 멈춰요.
+  Future<void> stopTimerAt(DateTime end) {
+    final now = clock();
+    return _change(() => study.stopTimer(end.isAfter(now) ? now : end));
   }
 
   bool _onScreen = false;
