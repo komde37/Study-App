@@ -35,8 +35,9 @@ abstract final class Fmt {
 
   /// 시험까지 남은 날. 시험 당일은 D-day.
   static String dday(DateTime today, DateTime exam) {
-    final a = DateTime(today.year, today.month, today.day);
-    final b = DateTime(exam.year, exam.month, exam.day);
+    // 일광 절약 시간이 있는 곳에서도 하루가 23시간으로 세지지 않게 UTC 날짜로 빼요.
+    final a = DateTime.utc(today.year, today.month, today.day);
+    final b = DateTime.utc(exam.year, exam.month, exam.day);
     final diff = b.difference(a).inDays;
     if (diff == 0) return 'D-day';
     return diff > 0 ? 'D-$diff' : 'D+${-diff}';
