@@ -10,6 +10,7 @@ class SquareTile extends StatelessWidget {
     required this.padding,
     required this.child,
     this.onTap,
+    this.onLongPress,
     this.borderColor,
     this.semanticLabel,
     this.selected,
@@ -21,6 +22,9 @@ class SquareTile extends StatelessWidget {
   final double padding;
   final Widget child;
   final VoidCallback? onTap;
+
+  /// 길게 누르기(예: 과목 고치기).
+  final VoidCallback? onLongPress;
   final Color? borderColor;
   final String? semanticLabel;
   final bool? selected;
@@ -35,8 +39,9 @@ class SquareTile extends StatelessWidget {
       dimension: size,
       child: Padding(padding: EdgeInsets.all(padding), child: child),
     );
+    final interactive = onTap != null || onLongPress != null;
     return Semantics(
-      button: onTap != null,
+      button: interactive,
       selected: selected,
       label: semanticLabel,
       container: true,
@@ -44,7 +49,7 @@ class SquareTile extends StatelessWidget {
         color: color,
         shape: shape,
         clipBehavior: Clip.antiAlias,
-        child: onTap == null ? body : InkWell(onTap: onTap, child: body),
+        child: interactive ? InkWell(onTap: onTap, onLongPress: onLongPress, child: body) : body,
       ),
     );
   }

@@ -120,6 +120,7 @@ class SubjectTile extends StatelessWidget {
     required this.progress,
     required this.selected,
     required this.onTap,
+    this.onLongPress,
   });
 
   final double size;
@@ -127,6 +128,9 @@ class SubjectTile extends StatelessWidget {
   final double progress;
   final bool selected;
   final VoidCallback onTap;
+
+  /// 길게 누르면 과목 고치기.
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -138,6 +142,7 @@ class SubjectTile extends StatelessWidget {
       radius: AppRadius.smallTile,
       padding: 6,
       onTap: onTap,
+      onLongPress: onLongPress,
       selected: selected,
       borderColor: selected ? subject.palette.main : null,
       semanticLabel: '${subject.name} 오늘 $pct%, 할 일 보기',

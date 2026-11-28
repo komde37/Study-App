@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../design/tokens.dart';
@@ -88,13 +90,21 @@ class NowTile extends StatelessWidget {
     required this.subject,
     required this.isFocusTime,
     this.onTap,
+    this.emptyText = '오늘 할 일을\n다 했어요',
+    this.onEmptyTap,
   });
 
   final double size;
   final StudyTask? task;
   final Subject? subject;
   final bool isFocusTime;
+
+  /// 할 일이 있을 때 누르면(타이머 시작).
   final VoidCallback? onTap;
+
+  /// 할 일이 없을 때 보여 줄 말과, 누르면 할 일(예: 할 일 추가).
+  final String emptyText;
+  final VoidCallback? onEmptyTap;
 
   @override
   Widget build(BuildContext context) {
@@ -106,12 +116,22 @@ class NowTile extends StatelessWidget {
         color: AppColors.tile,
         radius: AppRadius.bigTile,
         padding: AppSpace.bigTilePadding,
-        semanticLabel: '지금 할 일 없음',
-        child: Center(
-          child: Text(
-            '오늘 할 일을\n다 했어요',
-            textAlign: TextAlign.center,
-            style: AppType.text(17, weight: FontWeight.w700),
+        onTap: onEmptyTap,
+        semanticLabel: '지금 할 일 없음, ${emptyText.replaceAll('\n', ' ')}',
+        child: ExcludeSemantics(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (onEmptyTap != null) ...[
+                const Icon(Icons.add_circle_rounded, size: 32, color: AppColors.ink),
+                const SizedBox(height: 8),
+              ],
+              Text(
+                emptyText,
+                textAlign: TextAlign.center,
+                style: AppType.text(17, weight: FontWeight.w700),
+              ),
+            ],
           ),
         ),
       );
@@ -191,6 +211,102 @@ class NowTile extends StatelessWidget {
   }
 }
 
+/// 타이머가 도는 중: 과목 색 타일에 지난 시간이 1초마다 바뀌어요. 누르면 멈춰요.
+class RunningTile extends StatefulWidget {
+  const RunningTile({
+    super.key,
+    required this.size,
+    required this.session,
+    required this.subject,
+    required this.taskTitle,
+    required this.clock,
+    required this.onStop,
+  });
+
+  final double size;
+  final StudySession session;
+  final Subject? subject;
+  final String? taskTitle;
+  final DateTime Function() clock;
+  final VoidCallback onStop;
+
+  @override
+  State<RunningTile> createState() => _RunningTileState();
+}
+
+class _RunningTileState extends State<RunningTile> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.subject;
+    final main = s?.palette.main ?? AppColors.strong;
+    final elapsed = widget.clock().difference(widget.session.start);
+    final text = Fmt.elapsed(elapsed);
+    return SquareTile(
+      size: widget.size,
+      color: main,
+      radius: AppRadius.bigTile,
+      padding: AppSpace.bigTilePadding,
+      onTap: widget.onStop,
+      semanticLabel: '${s?.name ?? '공부'} 타이머 $text, 누르면 멈춰요',
+      child: ExcludeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+              decoration: BoxDecoration(color: AppColors.onStrong, borderRadius: BorderRadius.circular(AppRadius.pill)),
+              child: Text(
+                '공부 중',
+                style: AppType.text(12, weight: FontWeight.w700, color: main),
+              ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.taskTitle ?? s?.name ?? '',
+                  style: AppType.text(13, color: AppColors.onStrong.withValues(alpha: 0.85)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(text, style: AppType.number(30, color: AppColors.onStrong)),
+                ),
+              ],
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(color: AppColors.onStrong, shape: BoxShape.circle),
+                child: Icon(Icons.stop_rounded, color: main, size: 22),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// 오늘 일정: 남은 할 일과 캘린더 일정. 과목을 고르면 그 과목 할 일.
 class AgendaTile extends StatelessWidget {
   const AgendaTile({
@@ -202,6 +318,9 @@ class AgendaTile extends StatelessWidget {
     required this.entries,
     required this.subjectOf,
     required this.onToggle,
+    this.onAdd,
+    this.onEdit,
+    this.emptyText = '남은 일정이 없어요',
   });
 
   final double size;
@@ -209,8 +328,15 @@ class AgendaTile extends StatelessWidget {
   final int doneCount;
   final int totalCount;
   final List<AgendaEntry> entries;
-  final Subject Function(String id) subjectOf;
+  final Subject? Function(String id) subjectOf;
   final ValueChanged<String> onToggle;
+
+  /// 머리의 + 버튼. 없으면 버튼을 숨겨요.
+  final VoidCallback? onAdd;
+
+  /// 할 일을 길게 누르면 고치기.
+  final ValueChanged<String>? onEdit;
+  final String emptyText;
 
   static const _rowHeight = 26.0;
   static const _headerHeight = 20.0;
@@ -249,6 +375,20 @@ class AgendaTile extends StatelessWidget {
                         style: AppType.number(13, weight: FontWeight.w500, color: AppColors.inkMuted),
                       ),
                     ),
+                    if (onAdd != null) ...[
+                      const SizedBox(width: 6),
+                      Semantics(
+                        container: true,
+                        button: true,
+                        label: '할 일 추가',
+                        excludeSemantics: true,
+                        child: InkResponse(
+                          onTap: onAdd,
+                          radius: 18,
+                          child: const Icon(Icons.add_circle_rounded, size: 20, color: AppColors.ink),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -256,13 +396,17 @@ class AgendaTile extends StatelessWidget {
               if (shown.isEmpty)
                 Expanded(
                   child: Center(
-                    child: Text('남은 일정이 없어요', style: AppType.text(13, color: AppColors.inkMuted)),
+                    child: Text(
+                      emptyText,
+                      textAlign: TextAlign.center,
+                      style: AppType.text(13, color: AppColors.inkMuted),
+                    ),
                   ),
                 ),
               for (final e in shown)
                 SizedBox(
                   height: _rowHeight,
-                  child: _AgendaRow(entry: e, subjectOf: subjectOf, onToggle: onToggle),
+                  child: _AgendaRow(entry: e, subjectOf: subjectOf, onToggle: onToggle, onEdit: onEdit),
                 ),
             ],
           );
@@ -273,11 +417,12 @@ class AgendaTile extends StatelessWidget {
 }
 
 class _AgendaRow extends StatelessWidget {
-  const _AgendaRow({required this.entry, required this.subjectOf, required this.onToggle});
+  const _AgendaRow({required this.entry, required this.subjectOf, required this.onToggle, this.onEdit});
 
   final AgendaEntry entry;
-  final Subject Function(String id) subjectOf;
+  final Subject? Function(String id) subjectOf;
   final ValueChanged<String> onToggle;
+  final ValueChanged<String>? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -303,14 +448,17 @@ class _AgendaRow extends StatelessWidget {
       );
     }
     final task = entry.task!;
-    final color = subjectOf(task.subjectId).palette.main;
+    final color = subjectOf(task.subjectId)?.palette.main ?? AppColors.inkMuted;
+    final edit = onEdit;
     return Semantics(
       checked: task.done,
       label: task.title,
       excludeSemantics: true,
       onTap: () => onToggle(task.id),
+      onLongPress: edit == null ? null : () => edit(task.id),
       child: InkWell(
         onTap: () => onToggle(task.id),
+        onLongPress: edit == null ? null : () => edit(task.id),
         borderRadius: BorderRadius.circular(6),
         child: Row(
           children: [

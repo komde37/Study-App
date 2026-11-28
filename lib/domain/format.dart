@@ -38,4 +38,27 @@ abstract final class Fmt {
     if (diff == 0) return 'D-day';
     return diff > 0 ? 'D-$diff' : 'D+${-diff}';
   }
+
+  /// 타이머: "12:05"(분:초) 또는 "1:02:05"(시:분:초).
+  static String elapsed(Duration d) {
+    final total = d.isNegative ? 0 : d.inSeconds;
+    final h = total ~/ 3600, m = (total % 3600) ~/ 60, s = total % 60;
+    String two(int v) => v.toString().padLeft(2, '0');
+    return h > 0 ? '$h:${two(m)}:${two(s)}' : '${two(m)}:${two(s)}';
+  }
+
+  /// "오늘 일정", "내일 일정", "11월 30일 일정"에 쓰는 날 이름.
+  static String dayName(DateTime day, DateTime today) {
+    final d = DateTime.utc(
+      day.year,
+      day.month,
+      day.day,
+    ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
+    return switch (d) {
+      0 => '오늘',
+      1 => '내일',
+      -1 => '어제',
+      _ => '${day.month}월 ${day.day}일',
+    };
+  }
 }

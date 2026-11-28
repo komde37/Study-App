@@ -1,17 +1,19 @@
 import '../../data/health/health_source.dart';
 import '../../data/sample_data.dart';
+import '../../data/study/study_repository.dart';
 import '../../design/tokens.dart';
 import '../../domain/condition_score.dart';
 import '../../domain/focus_window.dart';
 import '../../domain/health_days.dart';
 import '../../domain/models.dart';
 import '../../domain/now_task.dart';
+import '../../domain/study_stats.dart' as stats;
 
 /// 홈 화면이 그리는 데 필요한 값 묶음. 화면은 계산하지 않고 이것만 읽어요.
 class HomeViewData {
   HomeViewData({
     required this.now,
-    required this.examDate,
+    required this.exam,
     required this.accent,
     required this.subjects,
     required this.tasks,
@@ -23,13 +25,15 @@ class HomeViewData {
     required this.condition,
     this.healthAccess = HealthAccess.granted,
     this.healthFailed = false,
+    this.running,
+    this.editable = false,
   }) : focus = bestFocusWindow(focusMinutesByHour);
 
   factory HomeViewData.sample({SampleData? source, AccentColor accent = AccentColor.blue}) {
     final s = source ?? SampleData();
     return HomeViewData(
       now: s.today,
-      examDate: s.examDate,
+      exam: ExamInfo(name: s.examName, date: s.examDate),
       accent: accent,
       subjects: s.subjects,
       tasks: s.tasks,
@@ -42,37 +46,42 @@ class HomeViewData {
     );
   }
 
-  /// 실제 앱. 건강 값은 건강앱에서, 공부 쪽은 아직 예시 값이에요(4단계에서 바꿔요).
+  /// 실제 앱. 공부 쪽은 휴대폰 안 데이터베이스에서, 건강 값은 건강앱에서 와요.
   ///
-  /// [healthAccess]가 null이면 아직 확인 중이에요.
+  /// [healthAccess]가 null이면 아직 확인 중이에요. 캘린더 일정은 5단계에서 붙여요.
   factory HomeViewData.live({
     required DateTime now,
+    required StudyState study,
     required HealthAccess? healthAccess,
     bool healthFailed = false,
     HealthSnapshot? health,
-    AccentColor accent = AccentColor.blue,
+    List<CalendarEvent> events = const [],
   }) {
-    final s = SampleData(today: now);
     final h = health ?? const HealthSnapshot(today: DailyHealth(), history: []);
+    final today = DateTime(now.year, now.month, now.day);
     return HomeViewData(
       now: now,
-      examDate: s.examDate,
-      accent: accent,
-      subjects: s.subjects,
-      tasks: s.tasks,
-      events: s.events,
-      studiedMinutes: s.studiedMinutes,
-      focusMinutesByHour: s.focusMinutesByHour,
-      weekProgress: s.weekProgress,
+      exam: study.exam,
+      accent: study.accent,
+      subjects: study.subjects,
+      tasks: study.tasks,
+      events: events,
+      studiedMinutes: stats.studiedMinutesOn(today, study.sessions, now),
+      focusMinutesByHour: stats.focusMinutesByHour(study.sessions, now),
+      weekProgress: stats.weekProgress(study.sessions, stats.weekStartOf(now), study.dailyGoalMinutes, now),
       todayHealth: h.today,
       condition: h.condition,
       healthAccess: healthAccess,
       healthFailed: healthFailed && health == null,
+      running: study.running,
+      editable: true,
     );
   }
 
   final DateTime now;
-  final DateTime examDate;
+
+  /// 시험을 아직 정하지 않았으면 null.
+  final ExamInfo? exam;
   final AccentColor accent;
   final List<Subject> subjects;
   final List<StudyTask> tasks;
@@ -84,6 +93,26 @@ class HomeViewData {
   final ConditionResult condition;
   final FocusWindow? focus;
   final HealthAccess? healthAccess;
+
+  /// 지금 재고 있는 타이머.
+  final StudySession? running;
+
+  /// 할 일, 과목, 시험을 고칠 수 있는지. 시안 비교용 예시 데이터는 고칠 수 없어요.
+  final bool editable;
+
+  DateTime get today => DateTime(now.year, now.month, now.day);
+
+  /// [day]의 할 일. 데이터에는 이번 주 할 일이 다 들어 있어요.
+  List<StudyTask> tasksOn(DateTime day) {
+    final d = DateTime(day.year, day.month, day.day);
+    return [
+      for (final t in tasks)
+        if (t.onDay == d) t,
+    ];
+  }
+
+  /// 숨긴 과목의 할 일처럼 과목을 못 찾으면 null.
+  Subject? subjectOrNull(String id) => subjects.where((s) => s.id == id).firstOrNull;
 
   /// 건강 기록을 읽다가 실패했고 보여 줄 값도 없어요.
   final bool healthFailed;

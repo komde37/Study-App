@@ -6,11 +6,14 @@ import 'data/db/database.dart';
 import 'data/health/device_health_source.dart';
 import 'data/health/health_store.dart';
 import 'data/health/health_sync.dart';
+import 'data/study/study_repository.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final db = AppDatabase();
-  final health = HealthSync(source: DeviceHealthSource(), store: HealthStore(db));
-  final controller = HomeController(health: health)..refresh();
+  final controller = HomeController(
+    health: HealthSync(source: DeviceHealthSource(), store: HealthStore(db)),
+    study: StudyRepository(db),
+  )..refresh();
   runApp(StudyPlannerApp(controller: controller));
 }

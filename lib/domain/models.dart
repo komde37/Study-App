@@ -3,12 +3,52 @@ import '../design/tokens.dart';
 enum Trend { up, flat, down }
 
 class Subject {
-  const Subject({required this.id, required this.name, required this.palette, required this.dailyGoalMinutes});
+  const Subject({required this.id, required this.name, required this.paletteIndex, required this.dailyGoalMinutes});
 
   final String id;
   final String name;
-  final SubjectPalette palette;
+
+  /// 과목 색 목록([SubjectPalettes.all])의 순서. 과목이 많으면 돌려 써요.
+  final int paletteIndex;
   final int dailyGoalMinutes;
+
+  SubjectPalette get palette => SubjectPalettes.all[paletteIndex % SubjectPalettes.all.length];
+
+  Subject copyWith({String? name, int? paletteIndex, int? dailyGoalMinutes}) => Subject(
+    id: id,
+    name: name ?? this.name,
+    paletteIndex: paletteIndex ?? this.paletteIndex,
+    dailyGoalMinutes: dailyGoalMinutes ?? this.dailyGoalMinutes,
+  );
+}
+
+/// 준비하는 시험.
+class ExamInfo {
+  const ExamInfo({required this.name, required this.date});
+  final String name;
+  final DateTime date;
+}
+
+/// 타이머로 공부한 구간. [end]가 null이면 지금 재는 중이에요.
+class StudySession {
+  const StudySession({required this.id, required this.subjectId, this.taskId, required this.start, this.end});
+
+  final int id;
+  final String subjectId;
+  final String? taskId;
+  final DateTime start;
+  final DateTime? end;
+
+  bool get running => end == null;
+
+  /// [from]~[to]와 겹치는 분. 재는 중이면 [now]까지로 봐요.
+  double minutesWithin(DateTime from, DateTime to, DateTime now) {
+    final e = end ?? now;
+    final s0 = start.isAfter(from) ? start : from;
+    final e0 = e.isBefore(to) ? e : to;
+    if (!e0.isAfter(s0)) return 0;
+    return e0.difference(s0).inSeconds / 60;
+  }
 }
 
 class StudyTask {
@@ -16,6 +56,7 @@ class StudyTask {
     required this.id,
     required this.subjectId,
     required this.title,
+    this.day,
     this.start,
     this.done = false,
     this.linkedEventId,
@@ -25,6 +66,9 @@ class StudyTask {
   final String subjectId;
   final String title;
 
+  /// 할 일이 속한 날(0시). 없으면 [start]의 날이에요.
+  final DateTime? day;
+
   /// 시작 시각. 없으면 시간 정하지 않은 할 일.
   final DateTime? start;
   final bool done;
@@ -32,14 +76,21 @@ class StudyTask {
   /// 캘린더 일정에 붙은 할 일이면 그 일정의 ID.
   final String? linkedEventId;
 
-  StudyTask copyWith({bool? done}) => StudyTask(
-    id: id,
-    subjectId: subjectId,
-    title: title,
-    start: start,
-    done: done ?? this.done,
-    linkedEventId: linkedEventId,
-  );
+  DateTime? get onDay {
+    final d = day ?? start;
+    return d == null ? null : DateTime(d.year, d.month, d.day);
+  }
+
+  StudyTask copyWith({bool? done, String? title, String? subjectId, DateTime? start, bool clearStart = false}) =>
+      StudyTask(
+        id: id,
+        subjectId: subjectId ?? this.subjectId,
+        title: title ?? this.title,
+        day: day,
+        start: clearStart ? null : (start ?? this.start),
+        done: done ?? this.done,
+        linkedEventId: linkedEventId,
+      );
 }
 
 class CalendarEvent {

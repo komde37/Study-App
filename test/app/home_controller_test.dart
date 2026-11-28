@@ -8,7 +8,7 @@ void main() {
   final now = DateTime(2026, 11, 28, 14, 10);
   final lastDay = DateTime(2026, 11, 28);
 
-  HomeController make(FakeHealthSource source) => HomeController(health: syncWith(source), clock: () => now);
+  HomeController make(FakeHealthSource source) => controllerWith(source, clock: () => now);
 
   test('처음에는 확인하는 중, 권한이 없으면 연결 안내', () async {
     final c = make(FakeHealthSource());

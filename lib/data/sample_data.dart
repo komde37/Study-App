@@ -1,4 +1,3 @@
-import '../design/tokens.dart';
 import '../domain/models.dart';
 
 /// 1단계용 가짜 데이터. 실제 건강앱·캘린더 연결은 2·5단계에서 바꿔 끼워요.
@@ -14,10 +13,10 @@ class SampleData {
   DateTime get examDate => DateTime(2027, 3, 20);
 
   late final subjects = const [
-    Subject(id: 'law', name: '행정법', palette: SubjectPalettes.purple, dailyGoalMinutes: 120),
-    Subject(id: 'eng', name: '영어', palette: SubjectPalettes.blue, dailyGoalMinutes: 90),
-    Subject(id: 'kor', name: '국어', palette: SubjectPalettes.red, dailyGoalMinutes: 60),
-    Subject(id: 'his', name: '한국사', palette: SubjectPalettes.mono, dailyGoalMinutes: 60),
+    Subject(id: 'law', name: '행정법', paletteIndex: 0, dailyGoalMinutes: 120),
+    Subject(id: 'eng', name: '영어', paletteIndex: 1, dailyGoalMinutes: 90),
+    Subject(id: 'kor', name: '국어', paletteIndex: 2, dailyGoalMinutes: 60),
+    Subject(id: 'his', name: '한국사', paletteIndex: 3, dailyGoalMinutes: 60),
   ];
 
   late final tasks = [
