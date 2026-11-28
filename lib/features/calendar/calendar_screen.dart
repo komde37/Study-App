@@ -453,8 +453,14 @@ class _EntryTile extends StatelessWidget {
       when = subject?.name ?? '할 일';
     }
     final title = t?.title ?? e!.title;
+    // 화면의 "~18시", "23시~"는 읽어 줄 때 "18시까지", "23시부터"로.
+    final heard = when.startsWith('~')
+        ? '${when.substring(1)}까지'
+        : when.endsWith('~')
+        ? '${when.substring(0, when.length - 1)}부터'
+        : when;
     final spoken = e != null
-        ? '캘린더 일정 ${e.title}, $when'
+        ? '캘린더 일정 ${e.title}, $heard'
         : '${subject?.name ?? ''} 할 일 ${t!.title}, ${t.start == null ? '시간 없음' : when}${done ? ', 완료' : ''}';
     return SquareTile(
       size: size,

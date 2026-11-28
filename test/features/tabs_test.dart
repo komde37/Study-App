@@ -375,9 +375,11 @@ void main() {
     await goTo(tester, '캘린더');
     expect(find.text('종일'), findsOneWidget);
     expect(find.text('23시~'), findsOneWidget);
+    expect(find.bySemanticsLabel('캘린더 일정 야간 자습, 23시부터'), findsOneWidget);
     await tester.tap(find.text('29'));
     await tester.pumpAndSettle();
     expect(find.text('~18시'), findsOneWidget);
+    expect(find.bySemanticsLabel('캘린더 일정 기숙 캠프, 18시까지'), findsOneWidget);
     expect(find.text('~1시'), findsOneWidget);
 
     // 할 일은 그날 시작하는 일정에만 붙여요(전날부터 이어지는 일정은 빼요).
