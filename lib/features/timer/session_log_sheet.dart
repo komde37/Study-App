@@ -7,12 +7,12 @@ import '../../design/widgets/sheet.dart';
 import '../../domain/format.dart';
 import '../../domain/models.dart';
 
-/// 오늘 잰 기록(끝난 것만), 최근 것부터.
+/// 오늘 잰 기록(끝난 것만), 최근 것부터. 어제 밤에 시작해서 자정을 넘겨 끝난 기록도 넣어요.
 List<StudySession> todaySessionsOf(HomeController c) {
   final today = c.data.today;
   return [
     for (final s in c.studyState.sessions)
-      if (!s.start.isBefore(today) && !s.running) s,
+      if (!s.running && s.end!.isAfter(today)) s,
   ]..sort((a, b) => b.start.compareTo(a.start));
 }
 
@@ -52,7 +52,10 @@ class _SessionLogState extends State<_SessionLog> {
             ),
           );
         }
-        final total = sessions.fold<double>(0, (sum, s) => sum + s.minutesWithin(s.start, s.end!, s.end!));
+        // 합계는 오늘 몫만 세요(자정 앞부분은 어제 공부라서). 타이머 화면의 "오늘 공부"와 맞아요.
+        final today = c.data.today;
+        final tomorrow = DateTime(today.year, today.month, today.day + 1);
+        final total = sessions.fold<double>(0, (sum, s) => sum + s.minutesWithin(today, tomorrow, s.end!));
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -61,6 +64,7 @@ class _SessionLogState extends State<_SessionLog> {
             for (final s in sessions) ...[
               _SessionRow(
                 session: s,
+                today: today,
                 subject: c.data.subjectOrNull(s.subjectId),
                 confirming: _confirm == s.id,
                 onDelete: () async {
@@ -82,9 +86,16 @@ class _SessionLogState extends State<_SessionLog> {
 }
 
 class _SessionRow extends StatelessWidget {
-  const _SessionRow({required this.session, required this.subject, required this.confirming, required this.onDelete});
+  const _SessionRow({
+    required this.session,
+    required this.today,
+    required this.subject,
+    required this.confirming,
+    required this.onDelete,
+  });
 
   final StudySession session;
+  final DateTime today;
   final Subject? subject;
   final bool confirming;
   final VoidCallback onDelete;
@@ -94,7 +105,9 @@ class _SessionRow extends StatelessWidget {
     final end = session.end!;
     final minutes = session.minutesWithin(session.start, end, end);
     final name = subject?.name ?? '지운 과목';
-    final span = '${Fmt.time(session.start)}–${Fmt.time(end)}';
+    // 어제 시작한 기록은 "어제 23:10–01:20"처럼 날을 붙여요.
+    final from = session.start.isBefore(today) ? '${Fmt.dayName(session.start, today)} ' : '';
+    final span = '$from${Fmt.time(session.start)}–${Fmt.time(end)}';
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
       decoration: BoxDecoration(color: AppColors.tile, borderRadius: BorderRadius.circular(AppRadius.smallTile)),
@@ -137,7 +150,7 @@ class _SessionRow extends StatelessWidget {
             )
           else
             IconButton(
-              tooltip: '$name ${Fmt.time(session.start)} 기록 지우기',
+              tooltip: '$name $from${Fmt.time(session.start)} 기록 지우기',
               onPressed: onDelete,
               icon: const Icon(Icons.delete_outline_rounded, color: AppColors.inkMuted),
             ),

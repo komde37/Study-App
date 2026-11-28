@@ -405,6 +405,28 @@ void main() {
     expect(c.data.studiedMinutes[c.studyState.subjects.firstWhere((s) => s.name == '영어').id], isNull);
   });
 
+  testWidgets('타이머 탭: 자정을 넘겨 잰 기록도 오늘 기록에 보이고, 합계는 오늘 몫만 세요', (tester) async {
+    setUpView(tester);
+    final (c, _) = await seed(tester);
+    await tester.runAsync(() async {
+      final law = c.studyState.subjects.firstWhere((s) => s.name == '행정법');
+      await c.study.startTimer(subjectId: law.id, now: DateTime(2026, 11, 27, 20));
+      await c.study.stopTimer(DateTime(2026, 11, 27, 21));
+      await c.study.startTimer(subjectId: law.id, now: DateTime(2026, 11, 27, 23, 10));
+      await c.study.stopTimer(DateTime(2026, 11, 28, 0, 40));
+      await c.refresh();
+    });
+    await open(tester, c);
+    await goTo(tester, '타이머');
+    await tester.ensureVisible(find.bySemanticsLabel(RegExp('^오늘 기록 1개, 보고 고치기')));
+    await tester.tap(find.bySemanticsLabel(RegExp('^오늘 기록 1개, 보고 고치기')));
+    await tester.pumpAndSettle();
+    expect(find.text('어제 23:10–00:40 · 1시간 30분'), findsOneWidget);
+    expect(find.text('합계 40분 · 잘못 잰 기록은 지울 수 있어요.'), findsOneWidget);
+    expect(find.byTooltip('행정법 어제 23:10 기록 지우기'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('타이머 탭: 과목을 눌러 재고, 멈추면 오늘 기록에 남아요', (tester) async {
     setUpView(tester);
     final (c, _) = await seed(tester);
