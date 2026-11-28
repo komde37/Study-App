@@ -1,0 +1,43 @@
+/// 화면에 보이는 숫자·날짜 형식. intl 없이 한국어 고정이에요.
+abstract final class Fmt {
+  static const _weekdays = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'];
+
+  /// 11월 28일 토요일
+  static String dateLong(DateTime d) =>
+      '${d.month}월 ${d.day}일 ${_weekdays[d.weekday - 1]}';
+
+  /// 14:00
+  static String time(DateTime d) =>
+      '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+  /// 수면 430분 → 7:10
+  static String hoursMinutes(double minutes) {
+    final m = minutes.round();
+    return '${m ~/ 60}:${(m % 60).toString().padLeft(2, '0')}';
+  }
+
+  /// 운동 35분 → 35분, 95분 → 1시간 35분
+  static String duration(double minutes) {
+    final m = minutes.round();
+    if (m < 60) return '$m분';
+    final rest = m % 60;
+    return rest == 0 ? '${m ~/ 60}시간' : '${m ~/ 60}시간 $rest분';
+  }
+
+  /// 걸음 6240 → 6.2k, 860 → 860
+  static String steps(double steps) {
+    final s = steps.round();
+    if (s < 1000) return '$s';
+    final k = s / 1000;
+    return '${k >= 10 ? k.round() : (k * 10).round() / 10}k';
+  }
+
+  /// 시험까지 남은 날. 시험 당일은 D-day.
+  static String dday(DateTime today, DateTime exam) {
+    final a = DateTime(today.year, today.month, today.day);
+    final b = DateTime(exam.year, exam.month, exam.day);
+    final diff = b.difference(a).inDays;
+    if (diff == 0) return 'D-day';
+    return diff > 0 ? 'D-$diff' : 'D+${-diff}';
+  }
+}

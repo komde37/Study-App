@@ -1,0 +1,159 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../design/tokens.dart';
+import '../../../design/typography.dart';
+import '../../../design/widgets/progress_ring.dart';
+import '../../../design/widgets/square_tile.dart';
+import '../../../domain/format.dart';
+import '../../../domain/models.dart';
+
+enum HealthKind {
+  sleep('수면', Icons.bedtime_outlined),
+  workout('운동', Icons.local_fire_department_outlined),
+  steps('걸음', Icons.directions_walk),
+  recovery('회복', Icons.favorite_border);
+
+  const HealthKind(this.label, this.icon);
+  final String label;
+  final IconData icon;
+}
+
+/// 건강 작은 타일: 아이콘, 평소 대비 화살표, 값, 이름.
+class HealthTile extends StatelessWidget {
+  const HealthTile({
+    super.key,
+    required this.size,
+    required this.kind,
+    required this.value,
+    required this.trend,
+    this.onTap,
+  });
+
+  final double size;
+  final HealthKind kind;
+  final double? value;
+  final Trend? trend;
+  final VoidCallback? onTap;
+
+  String get _valueText {
+    final v = value;
+    if (v == null) return '—';
+    return switch (kind) {
+      HealthKind.sleep => Fmt.hoursMinutes(v),
+      HealthKind.workout => Fmt.duration(v),
+      HealthKind.steps => Fmt.steps(v),
+      // HRV 숫자는 사람마다 기준이 달라 의미가 적어서, 평소 대비 말로 보여 줘요.
+      HealthKind.recovery => switch (trend) {
+          Trend.up => '좋음',
+          Trend.flat => '보통',
+          Trend.down => '낮음',
+          null => '—',
+        },
+    };
+  }
+
+  String get _trendWords => switch (trend) {
+        Trend.up => '평소보다 높음',
+        Trend.flat => '평소와 비슷',
+        Trend.down => '평소보다 낮음',
+        null => '평소 기준 없음',
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final trendIcon = switch (trend) {
+      Trend.up => Icons.arrow_upward_rounded,
+      Trend.down => Icons.arrow_downward_rounded,
+      Trend.flat => Icons.remove_rounded,
+      null => null,
+    };
+    return SquareTile(
+      size: size,
+      color: AppColors.tile,
+      radius: AppRadius.smallTile,
+      padding: AppSpace.smallTilePadding,
+      onTap: onTap,
+      semanticLabel: '${kind.label} $_valueText, $_trendWords',
+      child: ExcludeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(children: [
+              Icon(kind.icon, size: 18, color: AppColors.ink),
+              const Spacer(),
+              if (trendIcon != null)
+                Icon(trendIcon, size: 14, color: trend == Trend.flat ? AppColors.inkFaint : AppColors.ink),
+            ]),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(_valueText, style: AppType.number(17)),
+                ),
+                Text(kind.label, style: AppType.text(12, color: AppColors.inkMuted)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 과목 작은 타일: 과목 색 바탕, 오늘 진행 링. 누르면 "오늘 일정"을 그 과목으로 거르기.
+class SubjectTile extends StatelessWidget {
+  const SubjectTile({
+    super.key,
+    required this.size,
+    required this.subject,
+    required this.progress,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final double size;
+  final Subject subject;
+  final double progress;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final pct = (progress * 100).round();
+    final ring = (size * 0.52).clamp(36.0, 48.0);
+    return SquareTile(
+      size: size,
+      color: subject.palette.tint,
+      radius: AppRadius.smallTile,
+      padding: 6,
+      onTap: onTap,
+      selected: selected,
+      borderColor: selected ? subject.palette.main : null,
+      semanticLabel: '${subject.name} 오늘 $pct%, 할 일 보기',
+      child: ExcludeSemantics(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            ProgressRing(
+              size: ring,
+              value: progress,
+              strokeWidth: 5,
+              color: subject.palette.main,
+              trackColor: AppColors.background,
+              child: Text('$pct', style: AppType.number(12)),
+            ),
+            Text(
+              subject.name,
+              style: AppType.text(12, weight: FontWeight.w700, color: subject.palette.main),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
