@@ -113,7 +113,9 @@ void main() {
       expect(snap.today.steps, 3250);
       expect(snap.history.length, 28);
       expect(snap.history.last.steps, 3250);
-      expect(snap.history.last.workoutMinutes, 0);
+      // 운동은 하루 전체끼리: 어제 35분, 지난 날들도 35분.
+      expect(snap.today.workoutMinutes, 35);
+      expect(snap.history.last.workoutMinutes, 35);
       expect(snap.today.sleepMinutes, 430);
 
       final c = snap.condition;

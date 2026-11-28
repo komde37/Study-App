@@ -9,13 +9,19 @@ import '../../../domain/models.dart';
 
 enum HealthKind {
   sleep('수면', Icons.bedtime_outlined),
-  workout('운동', Icons.local_fire_department_outlined),
+  // 좁은 타일에서 두 줄이 되지 않게 화면에는 "운동"만, 읽어 주기는 "어제 운동"으로 해요.
+  workout('운동', Icons.local_fire_department_outlined, spoken: '어제 운동'),
   steps('걸음', Icons.directions_walk),
   recovery('회복', Icons.favorite_border);
 
-  const HealthKind(this.label, this.icon);
+  const HealthKind(this.label, this.icon, {this.spoken});
   final String label;
   final IconData icon;
+
+  /// 화면 읽기 프로그램이 읽는 이름. 없으면 [label].
+  final String? spoken;
+
+  String get spokenLabel => spoken ?? label;
 }
 
 /// 건강 작은 타일: 아이콘, 평소 대비 화살표, 값, 이름.
@@ -73,7 +79,7 @@ class HealthTile extends StatelessWidget {
       radius: AppRadius.smallTile,
       padding: AppSpace.smallTilePadding,
       onTap: onTap,
-      semanticLabel: '${kind.label} $_valueText, $_trendWords',
+      semanticLabel: '${kind.spokenLabel} $_valueText, $_trendWords',
       child: ExcludeSemantics(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

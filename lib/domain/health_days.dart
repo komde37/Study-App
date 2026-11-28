@@ -203,17 +203,30 @@ double _coveredMinutes(List<HealthSample> samples, DateTime from, DateTime to) =
 class HealthSnapshot {
   const HealthSnapshot({required this.today, required this.history});
 
-  /// [records]의 마지막 날이 오늘이에요. 지난 날의 활동은 지금 시각까지만 세서
-  /// 오늘과 같은 조건으로 비교해요. 기록이 하나도 없는 날은 기준에서 빼요.
+  /// [records]의 마지막 날이 오늘이에요(개발 준비서의 타일 표 기준).
+  ///
+  /// - 수면과 회복은 어젯밤 값이에요.
+  /// - 걸음은 오늘 지금까지의 값을, 지난 날들의 같은 시각까지 값과 비교해요.
+  /// - 운동은 어제 하루 운동을, 지난 날들의 하루 운동과 비교해요.
+  ///   오늘 운동은 하루가 끝나야 정해지고, 어제 운동이 오늘 컨디션에 영향을 주기 때문이에요.
+  /// - 기록이 하나도 없는 날은 기준에서 빼요.
   factory HealthSnapshot.fromRecords(List<DayRecord> records, DateTime now) {
     if (records.isEmpty) return const HealthSnapshot(today: DailyHealth(), history: []);
     final minute = now.hour * 60 + now.minute;
-    final past = records.sublist(0, records.length - 1);
+    final last = records.last;
+    final yesterday = records.length >= 2 ? records[records.length - 2] : null;
+    DailyHealth comparable(DayRecord r, {required double? workout}) =>
+        DailyHealth(sleepMinutes: r.sleepMinutes, hrv: r.hrv, steps: r.upTo(minute).steps, workoutMinutes: workout);
     return HealthSnapshot(
-      today: records.last.whole,
+      today: DailyHealth(
+        sleepMinutes: last.sleepMinutes,
+        hrv: last.hrv,
+        steps: last.whole.steps,
+        workoutMinutes: yesterday?.whole.workoutMinutes,
+      ),
       history: [
-        for (final r in past)
-          if (r.hasAnyData) r.upTo(minute),
+        for (final r in records.sublist(0, records.length - 1))
+          if (r.hasAnyData) comparable(r, workout: r.whole.workoutMinutes),
       ],
     );
   }
