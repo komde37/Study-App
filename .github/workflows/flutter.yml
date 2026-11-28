@@ -52,8 +52,12 @@ jobs:
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
-      - name: Android SDK 37 설치
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" > /dev/null
+      # health 패키지가 API 37로 빌드해야 해요. 러너에 없으면 Gradle이 받아 오도록 라이선스만 미리 동의해요.
+      - name: Android SDK 라이선스 동의
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" --list 2>/dev/null | grep -E "platforms;android-3[6-9]" | sort -u || true
       - run: flutter pub get
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
