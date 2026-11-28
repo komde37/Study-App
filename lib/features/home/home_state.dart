@@ -1,3 +1,4 @@
+import '../../data/calendar/calendar_source.dart';
 import '../../data/health/health_source.dart';
 import '../../data/sample_data.dart';
 import '../../data/study/study_repository.dart';
@@ -27,6 +28,8 @@ class HomeViewData {
     this.healthFailed = false,
     this.running,
     this.editable = false,
+    this.calendarAccess,
+    this.changeCount = 0,
   }) : focus = bestFocusWindow(focusMinutesByHour);
 
   factory HomeViewData.sample({SampleData? source, AccentColor accent = AccentColor.blue}) {
@@ -48,7 +51,7 @@ class HomeViewData {
 
   /// 실제 앱. 공부 쪽은 휴대폰 안 데이터베이스에서, 건강 값은 건강앱에서 와요.
   ///
-  /// [healthAccess]가 null이면 아직 확인 중이에요. 캘린더 일정은 5단계에서 붙여요.
+  /// [healthAccess], [calendarAccess]가 null이면 아직 확인 중이에요.
   factory HomeViewData.live({
     required DateTime now,
     required StudyState study,
@@ -56,6 +59,8 @@ class HomeViewData {
     bool healthFailed = false,
     HealthSnapshot? health,
     List<CalendarEvent> events = const [],
+    CalendarAccess? calendarAccess,
+    int changeCount = 0,
   }) {
     final h = health ?? const HealthSnapshot(today: DailyHealth(), history: []);
     final today = DateTime(now.year, now.month, now.day);
@@ -75,6 +80,8 @@ class HomeViewData {
       healthFailed: healthFailed && health == null,
       running: study.running,
       editable: true,
+      calendarAccess: calendarAccess,
+      changeCount: changeCount,
     );
   }
 
@@ -99,6 +106,31 @@ class HomeViewData {
 
   /// 할 일, 과목, 시험을 고칠 수 있는지. 시안 비교용 예시 데이터는 고칠 수 없어요.
   final bool editable;
+
+  /// 휴대폰 캘린더를 읽을 수 있는지. 예시 데이터는 null이에요.
+  final CalendarAccess? calendarAccess;
+
+  /// 일정이 바뀌어서 옮길지 물어볼 할 일 수.
+  final int changeCount;
+
+  /// "오늘 일정" 타일 아래에 보여 줄 캘린더 연결 안내. 연결됐거나 확인 중이면 null.
+  String? get calendarPrompt => switch (calendarAccess) {
+    CalendarAccess.notAsked => '캘린더 일정 불러오기',
+    CalendarAccess.denied => '캘린더 권한 켜기',
+    CalendarAccess.granted || null => null,
+  };
+
+  /// [day]와 겹치는 캘린더 일정.
+  List<CalendarEvent> eventsOn(DateTime day) => [
+    for (final e in events)
+      if (e.touches(day)) e,
+  ];
+
+  /// [day]에 할 일을 붙일 수 있는 일정(종일 일정 빼고).
+  List<CalendarEvent> linkableEventsOn(DateTime day) => [
+    for (final e in eventsOn(day))
+      if (!e.allDay) e,
+  ];
 
   DateTime get today => DateTime(now.year, now.month, now.day);
 

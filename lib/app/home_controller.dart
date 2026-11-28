@@ -1,30 +1,50 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
+import '../data/calendar/calendar_source.dart';
+import '../data/calendar/schedule_scan.dart';
 import '../data/health/health_source.dart';
 import '../data/health/health_sync.dart';
+import '../data/reminders/reminder_scheduler.dart';
 import '../data/study/study_repository.dart';
 import '../domain/health_days.dart';
 import '../domain/models.dart';
+import '../domain/reminders.dart';
+import '../domain/schedule_changes.dart';
 import '../features/edit/subject_sheet.dart';
 import '../features/edit/task_sheet.dart';
 import '../features/home/home_state.dart';
 
-/// 홈 화면에 보여 줄 값을 모으고, 건강앱 연결과 할 일·과목·타이머 저장을 맡아요.
+/// 홈 화면에 보여 줄 값을 모으고, 건강앱·캘린더 연결과 할 일·과목·타이머 저장, 알림 예약을 맡아요.
 class HomeController extends ChangeNotifier {
-  HomeController({required this.health, required this.study, DateTime Function()? clock})
-    : clock = clock ?? DateTime.now {
+  HomeController({
+    required this.health,
+    required this.study,
+    required this.calendar,
+    required this.reminders,
+    DateTime Function()? clock,
+  }) : clock = clock ?? DateTime.now {
     _rebuild();
   }
 
   final HealthSync health;
   final StudyRepository study;
+  final CalendarSource calendar;
+  final ReminderScheduler reminders;
   final DateTime Function() clock;
+
+  /// 할 일에 시각을 처음 정할 때 알림 권한을 한 번만 물어봐요.
+  static const notifyAskedKey = 'notify.asked';
 
   HealthAccess? _access;
   HealthSnapshot? _snapshot;
   bool _failed = false;
+  CalendarAccess? _calendarAccess;
+  List<CalendarEvent> _events = const [];
+  List<ScheduleChange> _changes = const [];
+  List<PlannedReminder>? _planned;
   StudyState _study = const StudyState();
   bool _studyLoaded = false;
   Future<void>? _running;
@@ -34,7 +54,11 @@ class HomeController extends ChangeNotifier {
 
   HomeViewData get data => _data;
   HealthAccess? get access => _access;
+  CalendarAccess? get calendarAccess => _calendarAccess;
   StudyState get studyState => _study;
+
+  /// 일정이 바뀌어서 어떻게 할지 물어볼 할 일.
+  List<ScheduleChange> get changes => _changes;
 
   /// 데이터베이스를 읽은 뒤에야 처음인지 알 수 있어요.
   bool get loaded => _studyLoaded;
@@ -58,8 +82,42 @@ class HomeController extends ChangeNotifier {
     do {
       _again = false;
       await _reloadStudy();
+      await _refreshCalendar();
+      await _replanReminders();
       await _refreshHealth();
     } while (_again);
+  }
+
+  Future<void> _refreshCalendar() async {
+    try {
+      _calendarAccess = await calendar.access();
+      if (_calendarAccess == CalendarAccess.granted) {
+        final scan = await scanSchedule(calendar: calendar, study: study, now: clock(), focus: _data.focus);
+        _events = scan.events;
+        _changes = scan.changes;
+      } else {
+        _events = const [];
+        _changes = const [];
+      }
+    } catch (e, st) {
+      // 읽지 못하면 마지막으로 읽은 일정을 그대로 보여 줘요.
+      debugPrint('캘린더를 읽지 못했어요: $e\n$st');
+    } finally {
+      _rebuild();
+    }
+  }
+
+  /// 가까운 3일치 할 일 알림을 다시 잡아요. 계획이 그대로면 건드리지 않아요.
+  Future<void> _replanReminders() async {
+    try {
+      final planned = await planUpcomingReminders(study: study, subjects: _study.subjects, now: clock());
+      final last = _planned;
+      if (last != null && listEquals(last, planned)) return;
+      await reminders.replaceAll(planned);
+      _planned = planned;
+    } catch (e, st) {
+      debugPrint('알림을 예약하지 못했어요: $e\n$st');
+    }
   }
 
   Future<void> _refreshHealth() async {
@@ -122,26 +180,95 @@ class HomeController extends ChangeNotifier {
     }
   }
 
+  /// "캘린더 연결"을 눌렀을 때. 처음이면 권한 창, 거절했으면 설정 화면을 열어요.
+  Future<void> connectCalendar() async {
+    switch (_calendarAccess) {
+      case CalendarAccess.notAsked:
+        try {
+          _calendarAccess = await calendar.requestAccess();
+        } catch (e) {
+          debugPrint('캘린더 권한을 요청하지 못했어요: $e');
+        }
+        await refresh();
+      case CalendarAccess.denied:
+        // 설정에서 돌아오면 앱이 다시 열리면서 새로 읽어요.
+        await calendar.openSettings();
+      case CalendarAccess.granted:
+      case null:
+        await refresh();
+    }
+  }
+
+  /// 일정 변경 화면에서 고른 대로 바꿔요. [choices]에 없는 할 일은 기본으로 골라 둔 것을 따라요.
+  Future<void> applyChanges(Map<String, ChangeChoice> choices) async {
+    for (final c in _changes) {
+      final choice = choices[c.task.id] ?? c.choices.first;
+      final t = c.task;
+      switch ((c, choice)) {
+        case (EventMoved(:final event, :final followStart), ChangeChoice.follow):
+          await study.updateTask(t.copyWith(start: followStart, day: _dayOf(followStart), link: EventLink.to(event)));
+        case (EventMoved(:final nextDayStart?), ChangeChoice.nextDay):
+          await study.updateTask(t.copyWith(start: nextDayStart, day: _dayOf(nextDayStart), clearLink: true));
+        case (EventMoved(:final event), ChangeChoice.keep):
+          // 시각은 그대로, 옮겨진 일정에 다시 붙여요. 다음부터는 새 시각 기준으로 비교해요.
+          await study.updateTask(t.copyWith(link: EventLink.to(event)));
+        case (EventGone(), ChangeChoice.delete):
+          await study.deleteTask(t.id);
+        case (EventGone(), _):
+          await study.updateTask(t.copyWith(clearLink: true));
+        case (EventMoved(), _):
+          break;
+      }
+    }
+    _changes = const [];
+    await refresh();
+  }
+
+  static DateTime _dayOf(DateTime t) => DateTime(t.year, t.month, t.day);
+
   // 공부 데이터 고치기. 저장한 뒤 다시 읽어서 화면에 반영해요.
 
   Future<void> _change(Future<void> Function() action) async {
     await action();
     await _reloadStudy();
+    await _replanReminders();
   }
 
   Future<void> setTaskDone(String id, bool done) => _change(() => study.setTaskDone(id, done));
 
-  Future<void> saveTask({StudyTask? existing, required DateTime day, required TaskDraft draft}) => _change(() async {
+  Future<void> saveTask({StudyTask? existing, required DateTime day, required TaskDraft draft}) async {
     final time = draft.time;
     final start = time == null ? null : DateTime(day.year, day.month, day.day, time.hour, time.minute);
-    if (existing == null) {
-      await study.addTask(subjectId: draft.subjectId, title: draft.title, day: day, start: start);
-    } else {
-      await study.updateTask(
-        existing.copyWith(title: draft.title, subjectId: draft.subjectId, start: start, clearStart: start == null),
-      );
+    // 일정 연결은 시작 시각과의 차이로 따라가서, 시각이 없으면 연결도 없어요.
+    final link = start == null ? null : draft.link;
+    await _change(() async {
+      if (existing == null) {
+        await study.addTask(subjectId: draft.subjectId, title: draft.title, day: day, start: start, link: link);
+      } else {
+        await study.updateTask(
+          existing.copyWith(
+            title: draft.title,
+            subjectId: draft.subjectId,
+            start: start,
+            clearStart: start == null,
+            link: link,
+            clearLink: link == null,
+          ),
+        );
+      }
+    });
+    if (start != null) await _askNotifyOnce();
+  }
+
+  Future<void> _askNotifyOnce() async {
+    try {
+      if (await study.setting(notifyAskedKey) != null) return;
+      await study.setSetting(notifyAskedKey, '1');
+      await reminders.requestPermission();
+    } catch (e) {
+      debugPrint('알림 권한을 묻지 못했어요: $e');
     }
-  });
+  }
 
   Future<void> deleteTask(String id) => _change(() => study.deleteTask(id));
 
@@ -186,6 +313,9 @@ class HomeController extends ChangeNotifier {
       healthAccess: _access,
       healthFailed: _failed,
       health: _snapshot,
+      events: _events,
+      calendarAccess: _calendarAccess,
+      changeCount: _changes.length,
     );
     notifyListeners();
   }

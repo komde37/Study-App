@@ -955,6 +955,24 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskRow> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _linkedEventStartMeta = const VerificationMeta('linkedEventStart');
+  @override
+  late final GeneratedColumn<DateTime> linkedEventStart = GeneratedColumn<DateTime>(
+    'linked_event_start',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _linkedEventTitleMeta = const VerificationMeta('linkedEventTitle');
+  @override
+  late final GeneratedColumn<String> linkedEventTitle = GeneratedColumn<String>(
+    'linked_event_title',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta('createdAt');
   @override
   late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
@@ -965,7 +983,18 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskRow> {
     requiredDuringInsert: true,
   );
   @override
-  List<GeneratedColumn> get $columns => [id, subjectId, title, day, start, done, linkedEventId, createdAt];
+  List<GeneratedColumn> get $columns => [
+    id,
+    subjectId,
+    title,
+    day,
+    start,
+    done,
+    linkedEventId,
+    linkedEventStart,
+    linkedEventTitle,
+    createdAt,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1007,6 +1036,18 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskRow> {
         linkedEventId.isAcceptableOrUnknown(data['linked_event_id']!, _linkedEventIdMeta),
       );
     }
+    if (data.containsKey('linked_event_start')) {
+      context.handle(
+        _linkedEventStartMeta,
+        linkedEventStart.isAcceptableOrUnknown(data['linked_event_start']!, _linkedEventStartMeta),
+      );
+    }
+    if (data.containsKey('linked_event_title')) {
+      context.handle(
+        _linkedEventTitleMeta,
+        linkedEventTitle.isAcceptableOrUnknown(data['linked_event_title']!, _linkedEventTitleMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(_createdAtMeta, createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
     } else if (isInserting) {
@@ -1028,6 +1069,14 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskRow> {
       start: attachedDatabase.typeMapping.read(DriftSqlType.dateTime, data['${effectivePrefix}start']),
       done: attachedDatabase.typeMapping.read(DriftSqlType.bool, data['${effectivePrefix}done'])!,
       linkedEventId: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}linked_event_id']),
+      linkedEventStart: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}linked_event_start'],
+      ),
+      linkedEventTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}linked_event_title'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
     );
   }
@@ -1048,8 +1097,10 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
   final DateTime? start;
   final bool done;
 
-  /// 캘린더 일정에 붙은 할 일이면 그 일정 ID(5단계).
+  /// 캘린더 일정에 붙은 할 일이면 그 일정(회차) ID, 마지막으로 본 시작 시각, 제목.
   final String? linkedEventId;
+  final DateTime? linkedEventStart;
+  final String? linkedEventTitle;
   final DateTime createdAt;
   const TaskRow({
     required this.id,
@@ -1059,6 +1110,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     this.start,
     required this.done,
     this.linkedEventId,
+    this.linkedEventStart,
+    this.linkedEventTitle,
     required this.createdAt,
   });
   @override
@@ -1075,6 +1128,12 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     if (!nullToAbsent || linkedEventId != null) {
       map['linked_event_id'] = Variable<String>(linkedEventId);
     }
+    if (!nullToAbsent || linkedEventStart != null) {
+      map['linked_event_start'] = Variable<DateTime>(linkedEventStart);
+    }
+    if (!nullToAbsent || linkedEventTitle != null) {
+      map['linked_event_title'] = Variable<String>(linkedEventTitle);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     return map;
   }
@@ -1088,6 +1147,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       start: start == null && nullToAbsent ? const Value.absent() : Value(start),
       done: Value(done),
       linkedEventId: linkedEventId == null && nullToAbsent ? const Value.absent() : Value(linkedEventId),
+      linkedEventStart: linkedEventStart == null && nullToAbsent ? const Value.absent() : Value(linkedEventStart),
+      linkedEventTitle: linkedEventTitle == null && nullToAbsent ? const Value.absent() : Value(linkedEventTitle),
       createdAt: Value(createdAt),
     );
   }
@@ -1102,6 +1163,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       start: serializer.fromJson<DateTime?>(json['start']),
       done: serializer.fromJson<bool>(json['done']),
       linkedEventId: serializer.fromJson<String?>(json['linkedEventId']),
+      linkedEventStart: serializer.fromJson<DateTime?>(json['linkedEventStart']),
+      linkedEventTitle: serializer.fromJson<String?>(json['linkedEventTitle']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
   }
@@ -1116,6 +1179,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       'start': serializer.toJson<DateTime?>(start),
       'done': serializer.toJson<bool>(done),
       'linkedEventId': serializer.toJson<String?>(linkedEventId),
+      'linkedEventStart': serializer.toJson<DateTime?>(linkedEventStart),
+      'linkedEventTitle': serializer.toJson<String?>(linkedEventTitle),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
   }
@@ -1128,6 +1193,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     Value<DateTime?> start = const Value.absent(),
     bool? done,
     Value<String?> linkedEventId = const Value.absent(),
+    Value<DateTime?> linkedEventStart = const Value.absent(),
+    Value<String?> linkedEventTitle = const Value.absent(),
     DateTime? createdAt,
   }) => TaskRow(
     id: id ?? this.id,
@@ -1137,6 +1204,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     start: start.present ? start.value : this.start,
     done: done ?? this.done,
     linkedEventId: linkedEventId.present ? linkedEventId.value : this.linkedEventId,
+    linkedEventStart: linkedEventStart.present ? linkedEventStart.value : this.linkedEventStart,
+    linkedEventTitle: linkedEventTitle.present ? linkedEventTitle.value : this.linkedEventTitle,
     createdAt: createdAt ?? this.createdAt,
   );
   TaskRow copyWithCompanion(TasksCompanion data) {
@@ -1148,6 +1217,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       start: data.start.present ? data.start.value : this.start,
       done: data.done.present ? data.done.value : this.done,
       linkedEventId: data.linkedEventId.present ? data.linkedEventId.value : this.linkedEventId,
+      linkedEventStart: data.linkedEventStart.present ? data.linkedEventStart.value : this.linkedEventStart,
+      linkedEventTitle: data.linkedEventTitle.present ? data.linkedEventTitle.value : this.linkedEventTitle,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
@@ -1162,13 +1233,16 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
           ..write('start: $start, ')
           ..write('done: $done, ')
           ..write('linkedEventId: $linkedEventId, ')
+          ..write('linkedEventStart: $linkedEventStart, ')
+          ..write('linkedEventTitle: $linkedEventTitle, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, subjectId, title, day, start, done, linkedEventId, createdAt);
+  int get hashCode =>
+      Object.hash(id, subjectId, title, day, start, done, linkedEventId, linkedEventStart, linkedEventTitle, createdAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1180,6 +1254,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
           other.start == this.start &&
           other.done == this.done &&
           other.linkedEventId == this.linkedEventId &&
+          other.linkedEventStart == this.linkedEventStart &&
+          other.linkedEventTitle == this.linkedEventTitle &&
           other.createdAt == this.createdAt);
 }
 
@@ -1191,6 +1267,8 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
   final Value<DateTime?> start;
   final Value<bool> done;
   final Value<String?> linkedEventId;
+  final Value<DateTime?> linkedEventStart;
+  final Value<String?> linkedEventTitle;
   final Value<DateTime> createdAt;
   final Value<int> rowid;
   const TasksCompanion({
@@ -1201,6 +1279,8 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     this.start = const Value.absent(),
     this.done = const Value.absent(),
     this.linkedEventId = const Value.absent(),
+    this.linkedEventStart = const Value.absent(),
+    this.linkedEventTitle = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -1212,6 +1292,8 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     this.start = const Value.absent(),
     this.done = const Value.absent(),
     this.linkedEventId = const Value.absent(),
+    this.linkedEventStart = const Value.absent(),
+    this.linkedEventTitle = const Value.absent(),
     required DateTime createdAt,
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -1227,6 +1309,8 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     Expression<DateTime>? start,
     Expression<bool>? done,
     Expression<String>? linkedEventId,
+    Expression<DateTime>? linkedEventStart,
+    Expression<String>? linkedEventTitle,
     Expression<DateTime>? createdAt,
     Expression<int>? rowid,
   }) {
@@ -1238,6 +1322,8 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
       if (start != null) 'start': start,
       if (done != null) 'done': done,
       if (linkedEventId != null) 'linked_event_id': linkedEventId,
+      if (linkedEventStart != null) 'linked_event_start': linkedEventStart,
+      if (linkedEventTitle != null) 'linked_event_title': linkedEventTitle,
       if (createdAt != null) 'created_at': createdAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -1251,6 +1337,8 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     Value<DateTime?>? start,
     Value<bool>? done,
     Value<String?>? linkedEventId,
+    Value<DateTime?>? linkedEventStart,
+    Value<String?>? linkedEventTitle,
     Value<DateTime>? createdAt,
     Value<int>? rowid,
   }) {
@@ -1262,6 +1350,8 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
       start: start ?? this.start,
       done: done ?? this.done,
       linkedEventId: linkedEventId ?? this.linkedEventId,
+      linkedEventStart: linkedEventStart ?? this.linkedEventStart,
+      linkedEventTitle: linkedEventTitle ?? this.linkedEventTitle,
       createdAt: createdAt ?? this.createdAt,
       rowid: rowid ?? this.rowid,
     );
@@ -1291,6 +1381,12 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     if (linkedEventId.present) {
       map['linked_event_id'] = Variable<String>(linkedEventId.value);
     }
+    if (linkedEventStart.present) {
+      map['linked_event_start'] = Variable<DateTime>(linkedEventStart.value);
+    }
+    if (linkedEventTitle.present) {
+      map['linked_event_title'] = Variable<String>(linkedEventTitle.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -1310,6 +1406,8 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
           ..write('start: $start, ')
           ..write('done: $done, ')
           ..write('linkedEventId: $linkedEventId, ')
+          ..write('linkedEventStart: $linkedEventStart, ')
+          ..write('linkedEventTitle: $linkedEventTitle, ')
           ..write('createdAt: $createdAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -2233,6 +2331,8 @@ typedef $$TasksTableCreateCompanionBuilder = TasksCompanion Function({
   Value<DateTime?> start,
   Value<bool> done,
   Value<String?> linkedEventId,
+  Value<DateTime?> linkedEventStart,
+  Value<String?> linkedEventTitle,
   required DateTime createdAt,
   Value<int> rowid,
 });
@@ -2244,6 +2344,8 @@ typedef $$TasksTableUpdateCompanionBuilder = TasksCompanion Function({
   Value<DateTime?> start,
   Value<bool> done,
   Value<String?> linkedEventId,
+  Value<DateTime?> linkedEventStart,
+  Value<String?> linkedEventTitle,
   Value<DateTime> createdAt,
   Value<int> rowid,
 });
@@ -2285,6 +2387,12 @@ class $$TasksTableFilterComposer extends Composer<_$AppDatabase, $TasksTable> {
 
   ColumnFilters<String> get linkedEventId =>
       $composableBuilder(column: $table.linkedEventId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get linkedEventStart =>
+      $composableBuilder(column: $table.linkedEventStart, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get linkedEventTitle =>
+      $composableBuilder(column: $table.linkedEventTitle, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => ColumnFilters(column));
@@ -2333,6 +2441,12 @@ class $$TasksTableOrderingComposer extends Composer<_$AppDatabase, $TasksTable> 
   ColumnOrderings<String> get linkedEventId =>
       $composableBuilder(column: $table.linkedEventId, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<DateTime> get linkedEventStart =>
+      $composableBuilder(column: $table.linkedEventStart, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get linkedEventTitle =>
+      $composableBuilder(column: $table.linkedEventTitle, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 
@@ -2375,6 +2489,12 @@ class $$TasksTableAnnotationComposer extends Composer<_$AppDatabase, $TasksTable
 
   GeneratedColumn<String> get linkedEventId =>
       $composableBuilder(column: $table.linkedEventId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get linkedEventStart =>
+      $composableBuilder(column: $table.linkedEventStart, builder: (column) => column);
+
+  GeneratedColumn<String> get linkedEventTitle =>
+      $composableBuilder(column: $table.linkedEventTitle, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt => $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -2429,6 +2549,8 @@ class $$TasksTableTableManager
                 Value<DateTime?> start = const Value.absent(),
                 Value<bool> done = const Value.absent(),
                 Value<String?> linkedEventId = const Value.absent(),
+                Value<DateTime?> linkedEventStart = const Value.absent(),
+                Value<String?> linkedEventTitle = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TasksCompanion(
@@ -2439,6 +2561,8 @@ class $$TasksTableTableManager
                 start: start,
                 done: done,
                 linkedEventId: linkedEventId,
+                linkedEventStart: linkedEventStart,
+                linkedEventTitle: linkedEventTitle,
                 createdAt: createdAt,
                 rowid: rowid,
               ),
@@ -2451,6 +2575,8 @@ class $$TasksTableTableManager
                 Value<DateTime?> start = const Value.absent(),
                 Value<bool> done = const Value.absent(),
                 Value<String?> linkedEventId = const Value.absent(),
+                Value<DateTime?> linkedEventStart = const Value.absent(),
+                Value<String?> linkedEventTitle = const Value.absent(),
                 required DateTime createdAt,
                 Value<int> rowid = const Value.absent(),
               }) => TasksCompanion.insert(
@@ -2461,6 +2587,8 @@ class $$TasksTableTableManager
                 start: start,
                 done: done,
                 linkedEventId: linkedEventId,
+                linkedEventStart: linkedEventStart,
+                linkedEventTitle: linkedEventTitle,
                 createdAt: createdAt,
                 rowid: rowid,
               ),

@@ -16,6 +16,9 @@ abstract final class AppColors {
   static const barIdle = Color(0xFFD4D4D8);
   static const divider = Color(0xFFF0F0F0);
   static const sunday = Color(0xFFB4232A);
+
+  /// 바로 봐야 하는 안내(일정 변경 알약 등). 국어 과목 색과 같은 진한 빨강이에요.
+  static const alert = Color(0xFFB4232A);
 }
 
 /// 사용자가 고르는 포인트 색.

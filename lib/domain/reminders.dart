@@ -1,0 +1,64 @@
+import 'format.dart';
+import 'models.dart';
+
+/// 휴대폰에 예약해 둘 알림 하나.
+class PlannedReminder {
+  const PlannedReminder({required this.id, required this.at, required this.title, required this.body});
+
+  final int id;
+  final DateTime at;
+  final String title;
+  final String body;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PlannedReminder && other.id == id && other.at == at && other.title == title && other.body == body;
+
+  @override
+  int get hashCode => Object.hash(id, at, title, body);
+
+  @override
+  String toString() => 'PlannedReminder($id, $at, $title, $body)';
+}
+
+/// "일정이 바뀌었어요" 알림의 번호. 할 일 알림은 이 번호를 쓰지 않아요.
+const scheduleChangedNotificationId = 1;
+
+/// iOS는 앱 하나가 예약해 둘 수 있는 알림이 64개라 여유를 두고 줄여요.
+const maxPlannedReminders = 60;
+
+/// 가까운 [days]일 동안 시작할, 아직 안 한 할 일마다 시작 시각에 알림 하나.
+///
+/// iOS 예약 수 제한 때문에 가까운 3일치만 잡고, 앱을 열 때와 백그라운드 작업 때 다시 채워요.
+List<PlannedReminder> planReminders({
+  required List<StudyTask> tasks,
+  required Subject? Function(String id) subjectOf,
+  required DateTime now,
+  int days = 3,
+}) {
+  final until = now.add(Duration(days: days));
+  final upcoming = [
+    for (final t in tasks)
+      if (!t.done && t.start != null && t.start!.isAfter(now) && t.start!.isBefore(until)) t,
+  ]..sort((a, b) => a.start!.compareTo(b.start!));
+  return [
+    for (final t in upcoming.take(maxPlannedReminders))
+      PlannedReminder(
+        id: reminderIdOf(t.id),
+        at: t.start!,
+        title: t.title,
+        body: [?subjectOf(t.subjectId)?.name, '${Fmt.time(t.start!)}에 시작해요'].join(' · '),
+      ),
+  ];
+}
+
+/// 할 일 ID로 늘 같은 알림 번호를 만들어요(FNV-1a, 31비트). 0과 1은 피해요.
+int reminderIdOf(String taskId) {
+  var h = 0x811c9dc5;
+  for (final unit in taskId.codeUnits) {
+    h ^= unit;
+    h = (h * 0x01000193) & 0xffffffff;
+  }
+  final id = h & 0x7fffffff;
+  return id <= scheduleChangedNotificationId ? id + 2 : id;
+}

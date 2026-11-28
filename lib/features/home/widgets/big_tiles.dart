@@ -321,6 +321,8 @@ class AgendaTile extends StatelessWidget {
     this.onAdd,
     this.onEdit,
     this.emptyText = '남은 일정이 없어요',
+    this.calendarPrompt,
+    this.onCalendarTap,
   });
 
   final double size;
@@ -338,6 +340,10 @@ class AgendaTile extends StatelessWidget {
   final ValueChanged<String>? onEdit;
   final String emptyText;
 
+  /// 캘린더를 아직 못 읽을 때 맨 아래 줄에 보여 줄 안내. 줄이 남을 때만 보여요.
+  final String? calendarPrompt;
+  final VoidCallback? onCalendarTap;
+
   static const _rowHeight = 26.0;
   static const _headerHeight = 20.0;
 
@@ -351,6 +357,8 @@ class AgendaTile extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, c) {
           final fit = ((c.maxHeight - _headerHeight - 6) / _rowHeight).floor().clamp(0, 6);
+          final prompt = calendarPrompt;
+          final showPrompt = prompt != null && entries.length < fit;
           final shown = entries.take(fit).toList();
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -408,6 +416,13 @@ class AgendaTile extends StatelessWidget {
                   height: _rowHeight,
                   child: _AgendaRow(entry: e, subjectOf: subjectOf, onToggle: onToggle, onEdit: onEdit),
                 ),
+              if (showPrompt) ...[
+                if (shown.isNotEmpty) const Spacer(),
+                SizedBox(
+                  height: _rowHeight,
+                  child: _PromptRow(label: prompt, onTap: onCalendarTap),
+                ),
+              ],
             ],
           );
         },
@@ -429,7 +444,9 @@ class _AgendaRow extends StatelessWidget {
     final event = entry.event;
     if (event != null) {
       return Semantics(
-        label: '캘린더 일정 ${event.title}, ${Fmt.time(event.start)}부터 ${Fmt.time(event.end)}까지',
+        label: event.allDay
+            ? '캘린더 일정 ${event.title}, 종일'
+            : '캘린더 일정 ${event.title}, ${Fmt.time(event.start)}부터 ${Fmt.time(event.end)}까지',
         excludeSemantics: true,
         child: Row(
           children: [
@@ -437,7 +454,7 @@ class _AgendaRow extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                '${event.title} ${event.start.hour}–${event.end.hour}시',
+                '${event.title} ${Fmt.span(event.start, event.end, allDay: event.allDay)}',
                 style: AppType.text(13, color: AppColors.inkMuted),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -481,6 +498,41 @@ class _AgendaRow extends StatelessWidget {
                   13,
                   color: task.done ? AppColors.inkFaint : AppColors.ink,
                 ).copyWith(decoration: task.done ? TextDecoration.lineThrough : null),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "캘린더 일정 불러오기" 같은 안내 한 줄.
+class _PromptRow extends StatelessWidget {
+  const _PromptRow({required this.label, this.onTap});
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(6),
+        child: Row(
+          children: [
+            const Icon(Icons.event_available_rounded, size: 16, color: AppColors.ink),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                label,
+                style: AppType.text(13, weight: FontWeight.w700),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),

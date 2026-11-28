@@ -19,12 +19,22 @@ import 'widgets/week_strip.dart';
 /// 홈. [controller]가 있으면 실제 앱이라 할 일·과목·시험·타이머를 고칠 수 있고,
 /// 없으면 [data]만 그려요(테스트와 시안 비교용).
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.data, this.controller, this.onOpenTimer, this.onOpenHealth});
+  const HomeScreen({
+    super.key,
+    required this.data,
+    this.controller,
+    this.onOpenTimer,
+    this.onOpenHealth,
+    this.onOpenChanges,
+  });
 
   final HomeViewData data;
   final HomeController? controller;
   final VoidCallback? onOpenTimer;
   final VoidCallback? onOpenHealth;
+
+  /// 머리의 "일정 변경" 알약을 눌렀을 때.
+  final VoidCallback? onOpenChanges;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -62,18 +72,30 @@ class _HomeScreenState extends State<HomeScreen> {
     final c = _c;
     if (c == null) return;
     if (widget.data.subjects.isEmpty) return _addSubject();
-    final r = await showTaskSheet(context, subjects: widget.data.subjects, subjectId: _selectedSubject);
-    if (r is Saved<TaskDraft>) await c.saveTask(day: _selectedDate, draft: r.value);
+    final day = _selectedDate;
+    final r = await showTaskSheet(
+      context,
+      subjects: widget.data.subjects,
+      subjectId: _selectedSubject,
+      events: widget.data.linkableEventsOn(day),
+    );
+    if (r is Saved<TaskDraft>) await c.saveTask(day: day, draft: r.value);
   }
 
   Future<void> _editTask(String id) async {
     final c = _c;
     if (c == null) return;
     final task = _tasks.firstWhere((t) => t.id == id);
-    final r = await showTaskSheet(context, subjects: widget.data.subjects, initial: task);
+    final day = task.onDay ?? _selectedDate;
+    final r = await showTaskSheet(
+      context,
+      subjects: widget.data.subjects,
+      initial: task,
+      events: widget.data.linkableEventsOn(day),
+    );
     switch (r) {
       case Saved(:final value):
-        await c.saveTask(existing: task, day: task.onDay ?? _selectedDate, draft: value);
+        await c.saveTask(existing: task, day: day, draft: value);
       case Deleted():
         await c.deleteTask(id);
       case null:
@@ -122,12 +144,11 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
     final nowTask = data.nowTask(todayTasks);
     final selectedDate = _selectedDate;
-    final isToday = selectedDate == today;
     final dayTasks = [
       for (final t in _tasks)
         if (t.onDay == selectedDate) t,
     ];
-    final agenda = buildAgenda(tasks: dayTasks, events: isToday ? data.events : const [], subjectId: _selectedSubject);
+    final agenda = buildAgenda(tasks: dayTasks, events: data.eventsOn(selectedDate), subjectId: _selectedSubject);
     final selected = _selectedSubject == null ? null : data.subjectOrNull(_selectedSubject!);
     final visibleTasks = selected == null ? dayTasks : dayTasks.where((t) => t.subjectId == selected.id).toList();
     final doneCount = visibleTasks.where((t) => t.done).length;
@@ -168,6 +189,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     pill: exam == null ? '시험 날짜' : Fmt.dday(data.now, exam.date),
                     pillLabel: exam == null ? '시험 날짜 정하기' : '${exam.name} ${Fmt.dday(data.now, exam.date)}',
                     onPill: c == null ? null : _editExam,
+                    changeCount: data.changeCount,
+                    onChanges: widget.onOpenChanges,
                   ),
                   const SizedBox(height: AppSpace.section),
                   WeekStrip(
@@ -226,6 +249,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         onAdd: c == null ? null : _addTask,
                         onEdit: c == null ? null : _editTask,
                         emptyText: c != null && visibleTasks.isEmpty ? '+를 눌러\n할 일을 추가해요' : '남은 일정이 없어요',
+                        calendarPrompt: c == null || selected != null ? null : data.calendarPrompt,
+                        onCalendarTap: c?.connectCalendar,
                       ),
                       FocusTile(
                         size: grid.big,
@@ -347,11 +372,20 @@ class _AddTile extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.date, required this.pill, required this.pillLabel, this.onPill});
+  const _Header({
+    required this.date,
+    required this.pill,
+    required this.pillLabel,
+    this.onPill,
+    this.changeCount = 0,
+    this.onChanges,
+  });
   final DateTime date;
   final String pill;
   final String pillLabel;
   final VoidCallback? onPill;
+  final int changeCount;
+  final VoidCallback? onChanges;
 
   @override
   Widget build(BuildContext context) {
@@ -367,6 +401,29 @@ class _Header extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
+          if (changeCount > 0) ...[
+            Semantics(
+              button: true,
+              label: '캘린더 일정 변경 $changeCount개 확인하기',
+              excludeSemantics: true,
+              child: Material(
+                color: AppColors.alert,
+                shape: const StadiumBorder(),
+                child: InkWell(
+                  customBorder: const StadiumBorder(),
+                  onTap: onChanges,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                    child: Text(
+                      '일정 변경 $changeCount',
+                      style: AppType.text(13, weight: FontWeight.w700, color: AppColors.onStrong),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
           Semantics(
             button: onPill != null,
             label: pillLabel,

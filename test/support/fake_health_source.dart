@@ -7,6 +7,11 @@ import 'package:study_planner/data/health/health_sync.dart';
 import 'package:study_planner/data/study/study_repository.dart';
 import 'package:study_planner/app/home_controller.dart';
 import 'package:study_planner/domain/health_days.dart';
+import 'package:study_planner/data/calendar/calendar_source.dart';
+
+import 'fake_calendar.dart';
+
+export 'fake_calendar.dart';
 
 /// 휴대폰 없이 건강앱 흐름을 확인하는 가짜.
 class FakeHealthSource implements HealthSource {
@@ -77,8 +82,20 @@ AppDatabase memoryDb() {
 HealthSync syncWith(FakeHealthSource source, [AppDatabase? db]) =>
     HealthSync(source: source, store: HealthStore(db ?? memoryDb()));
 
-/// 메모리 데이터베이스 하나로 건강과 공부를 같이 쓰는 컨트롤러.
-HomeController controllerWith(FakeHealthSource source, {required DateTime Function() clock, AppDatabase? db}) {
+/// 메모리 데이터베이스 하나로 건강, 공부, 캘린더, 알림을 같이 쓰는 컨트롤러.
+HomeController controllerWith(
+  FakeHealthSource source, {
+  required DateTime Function() clock,
+  AppDatabase? db,
+  FakeCalendarSource? calendar,
+  FakeReminders? reminders,
+}) {
   final d = db ?? memoryDb();
-  return HomeController(health: syncWith(source, d), study: StudyRepository(d), clock: clock);
+  return HomeController(
+    health: syncWith(source, d),
+    study: StudyRepository(d),
+    calendar: calendar ?? FakeCalendarSource(state: CalendarAccess.notAsked),
+    reminders: reminders ?? FakeReminders(),
+    clock: clock,
+  );
 }

@@ -11,11 +11,15 @@ part 'database.g.dart';
 /// 바꾼 뒤에는 `dart run build_runner build`로 database.g.dart를 다시 만들어요.
 @DriftDatabase(tables: [HealthDays, Settings, Subjects, Tasks, StudySessions])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase([QueryExecutor? executor]) : super(executor ?? driftDatabase(name: 'study_planner'));
+  AppDatabase([QueryExecutor? executor]) : super(executor ?? _open());
 
-  /// 1: 건강 기록(3단계). 2: 설정, 과목, 할 일, 공부 기록(4단계).
+  /// 백그라운드 작업도 같은 파일을 열어서, 한 프로세스 안에서는 연결 하나를 같이 써요.
+  static QueryExecutor _open() =>
+      driftDatabase(name: 'study_planner', native: const DriftNativeOptions(shareAcrossIsolates: true));
+
+  /// 1: 건강 기록(3단계). 2: 설정, 과목, 할 일, 공부 기록(4단계). 3: 할 일의 캘린더 연결(5단계).
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -26,6 +30,10 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(subjects);
         await m.createTable(tasks);
         await m.createTable(studySessions);
+      }
+      if (from == 2) {
+        await m.addColumn(tasks, tasks.linkedEventStart);
+        await m.addColumn(tasks, tasks.linkedEventTitle);
       }
     },
     beforeOpen: (details) async {
@@ -89,8 +97,10 @@ class Tasks extends Table {
   DateTimeColumn get start => dateTime().nullable()();
   BoolColumn get done => boolean().withDefault(const Constant(false))();
 
-  /// 캘린더 일정에 붙은 할 일이면 그 일정 ID(5단계).
+  /// 캘린더 일정에 붙은 할 일이면 그 일정(회차) ID, 마지막으로 본 시작 시각, 제목.
   TextColumn get linkedEventId => text().nullable()();
+  DateTimeColumn get linkedEventStart => dateTime().nullable()();
+  TextColumn get linkedEventTitle => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
 
   @override

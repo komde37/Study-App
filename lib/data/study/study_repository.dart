@@ -89,16 +89,7 @@ class StudyRepository {
       // 숨긴 과목의 할 일은 보여 주지 않아요.
       tasks: [
         for (final r in tasks)
-          if (subjects.any((x) => x.id == r.subjectId))
-            StudyTask(
-              id: r.id,
-              subjectId: r.subjectId,
-              title: r.title,
-              day: parseDayKey(r.day),
-              start: r.start,
-              done: r.done,
-              linkedEventId: r.linkedEventId,
-            ),
+          if (subjects.any((x) => x.id == r.subjectId)) _task(r),
       ],
       sessions: [
         for (final r in sessions)
@@ -107,7 +98,41 @@ class StudyRepository {
     );
   }
 
+  static StudyTask _task(TaskRow r) {
+    final eventId = r.linkedEventId, eventStart = r.linkedEventStart;
+    return StudyTask(
+      id: r.id,
+      subjectId: r.subjectId,
+      title: r.title,
+      day: parseDayKey(r.day),
+      start: r.start,
+      done: r.done,
+      link: eventId == null || eventStart == null
+          ? null
+          : EventLink(eventId: eventId, eventStart: eventStart, eventTitle: r.linkedEventTitle ?? ''),
+    );
+  }
+
+  /// [from]~[to]일(둘 다 포함)의 할 일. 숨긴 과목의 할 일은 빼요. 이번 주 밖도 읽어요.
+  Future<List<StudyTask>> tasksBetween(DateTime from, DateTime to) async {
+    final visible = _db.selectOnly(_db.subjects)
+      ..addColumns([_db.subjects.id])
+      ..where(_db.subjects.archived.equals(false));
+    final rows =
+        await (_db.select(_db.tasks)
+              ..where((t) => t.day.isBetweenValues(dayKey(from), dayKey(to)) & t.subjectId.isInQuery(visible))
+              ..orderBy([(t) => OrderingTerm(expression: t.createdAt)]))
+            .get();
+    return [for (final r in rows) _task(r)];
+  }
+
   // 설정
+
+  Future<String?> setting(String key) async =>
+      (await (_db.select(_db.settings)..where((t) => t.key.equals(key))).getSingleOrNull())?.value;
+
+  Future<void> setSetting(String key, String value) =>
+      _db.into(_db.settings).insertOnConflictUpdate(SettingsCompanion.insert(key: key, value: value));
 
   Future<void> setExam(String name, DateTime date) => _db.batch((b) {
     b.insertAllOnConflictUpdate(_db.settings, [
@@ -166,7 +191,7 @@ class StudyRepository {
     required String title,
     required DateTime day,
     DateTime? start,
-    String? linkedEventId,
+    EventLink? link,
   }) async {
     final id = _newId();
     await _db
@@ -178,7 +203,9 @@ class StudyRepository {
             title: title.trim(),
             day: dayKey(day),
             start: Value(start),
-            linkedEventId: Value(linkedEventId),
+            linkedEventId: Value(link?.eventId),
+            linkedEventStart: Value(link?.eventStart),
+            linkedEventTitle: Value(link?.eventTitle),
             createdAt: DateTime.now(),
           ),
         );
@@ -189,9 +216,12 @@ class StudyRepository {
     TasksCompanion(
       subjectId: Value(t.subjectId),
       title: Value(t.title.trim()),
+      day: t.onDay == null ? const Value.absent() : Value(dayKey(t.onDay!)),
       start: Value(t.start),
       done: Value(t.done),
-      linkedEventId: Value(t.linkedEventId),
+      linkedEventId: Value(t.link?.eventId),
+      linkedEventStart: Value(t.link?.eventStart),
+      linkedEventTitle: Value(t.link?.eventTitle),
     ),
   );
 

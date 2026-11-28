@@ -59,7 +59,7 @@ class StudyTask {
     this.day,
     this.start,
     this.done = false,
-    this.linkedEventId,
+    this.link,
   });
 
   final String id;
@@ -73,35 +73,92 @@ class StudyTask {
   final DateTime? start;
   final bool done;
 
-  /// 캘린더 일정에 붙은 할 일이면 그 일정의 ID.
-  final String? linkedEventId;
+  /// 캘린더 일정에 붙은 할 일이면 그 일정. 일정이 옮겨지면 같이 옮길지 물어봐요.
+  final EventLink? link;
 
   DateTime? get onDay {
     final d = day ?? start;
     return d == null ? null : DateTime(d.year, d.month, d.day);
   }
 
-  StudyTask copyWith({bool? done, String? title, String? subjectId, DateTime? start, bool clearStart = false}) =>
-      StudyTask(
-        id: id,
-        subjectId: subjectId ?? this.subjectId,
-        title: title ?? this.title,
-        day: day,
-        start: clearStart ? null : (start ?? this.start),
-        done: done ?? this.done,
-        linkedEventId: linkedEventId,
-      );
+  StudyTask copyWith({
+    bool? done,
+    String? title,
+    String? subjectId,
+    DateTime? day,
+    DateTime? start,
+    bool clearStart = false,
+    EventLink? link,
+    bool clearLink = false,
+  }) => StudyTask(
+    id: id,
+    subjectId: subjectId ?? this.subjectId,
+    title: title ?? this.title,
+    day: day ?? this.day,
+    start: clearStart ? null : (start ?? this.start),
+    done: done ?? this.done,
+    link: clearLink ? null : (link ?? this.link),
+  );
 }
 
-class CalendarEvent {
-  const CalendarEvent({required this.id, required this.title, required this.start, required this.end});
+/// 할 일과 캘린더 일정의 연결.
+///
+/// 할 일 시각은 "일정 시작 기준 몇 분 전·후"로 따라가요. 그 값은 따로 저장하지 않고
+/// 할 일 시작 시각과 [eventStart]의 차이로 계산해요. 그래서 할 일 시각을 고치면 같이 바뀌어요.
+class EventLink {
+  const EventLink({required this.eventId, required this.eventStart, required this.eventTitle});
 
+  factory EventLink.to(CalendarEvent e) => EventLink(eventId: e.id, eventStart: e.start, eventTitle: e.title);
+
+  /// 일정 하나(반복 일정이면 그 회차)의 ID.
+  final String eventId;
+
+  /// 마지막으로 확인한 일정 시작 시각.
+  final DateTime eventStart;
+  final String eventTitle;
+
+  /// 반복 일정의 회차 ID는 "일정ID@시각" 꼴이라, 회차가 옮겨지면 바뀌어요. 앞부분은 그대로예요.
+  String get seriesId => seriesIdOf(eventId);
+
+  /// 할 일 시각이 일정 시작보다 몇 분 뒤인지(앞이면 음수).
+  Duration? offsetOf(StudyTask t) => t.start?.difference(eventStart);
+}
+
+String seriesIdOf(String eventId) {
+  final at = eventId.indexOf('@');
+  return at < 0 ? eventId : eventId.substring(0, at);
+}
+
+/// 휴대폰 캘린더의 일정 하나. 반복 일정은 회차마다 하나씩이에요.
+class CalendarEvent {
+  const CalendarEvent({
+    required this.id,
+    required this.title,
+    required this.start,
+    required this.end,
+    this.allDay = false,
+  });
+
+  /// 회차 ID. 반복 일정이 아니면 일정 ID와 같아요.
   final String id;
   final String title;
   final DateTime start;
   final DateTime end;
 
-  bool contains(DateTime t) => !t.isBefore(start) && t.isBefore(end);
+  /// 종일 일정. 할 일을 붙일 수 없고, 지금 할 일과 겹치는지도 보지 않아요.
+  final bool allDay;
+
+  String get seriesId => seriesIdOf(id);
+
+  bool contains(DateTime t) => !allDay && !t.isBefore(start) && t.isBefore(end);
+
+  /// [day](0시)와 겹치는지.
+  bool touches(DateTime day) {
+    final from = DateTime(day.year, day.month, day.day);
+    final to = DateTime(day.year, day.month, day.day + 1);
+    if (start == from) return true;
+    return start.isBefore(to) && end.isAfter(from);
+  }
 }
 
 /// 하루치 건강 요약. 건강앱에서 읽은 값을 날마다 하나씩 저장해요.

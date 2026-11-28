@@ -26,7 +26,13 @@ class SampleData {
     StudyTask(id: 'a1', subjectId: 'law', title: '행정법 기출 2회독', start: at(14)),
     StudyTask(id: 'a2', subjectId: 'law', title: '판례 요약 30개', start: at(15, 40)),
     StudyTask(id: 'e2', subjectId: 'eng', title: '독해 지문 5개', start: at(16, 30)),
-    StudyTask(id: 'k2', subjectId: 'kor', title: '오답 정리', start: at(22, 30), linkedEventId: 'job'),
+    StudyTask(
+      id: 'k2',
+      subjectId: 'kor',
+      title: '오답 정리',
+      start: at(22, 30),
+      link: EventLink(eventId: 'job', eventStart: at(18), eventTitle: '편의점 알바'),
+    ),
   ];
 
   late final events = [CalendarEvent(id: 'job', title: '편의점 알바', start: at(18), end: at(22))];

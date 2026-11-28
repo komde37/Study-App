@@ -61,4 +61,19 @@ abstract final class Fmt {
       _ => '${day.month}월 ${day.day}일',
     };
   }
+
+  /// 일정 시간: 둘 다 정각이면 "18–22시", 아니면 "18:30–22:00". 종일 일정은 "종일".
+  static String span(DateTime start, DateTime end, {bool allDay = false}) {
+    if (allDay) return '종일';
+    if (start.minute == 0 && end.minute == 0) return '${start.hour}–${end.hour}시';
+    return '${time(start)}–${time(end)}';
+  }
+
+  /// 오늘이면 "14:00", 아니면 "내일 9:00", "12월 1일 9:00".
+  static String when(DateTime t, DateTime today) {
+    final day = DateTime(t.year, t.month, t.day);
+    final clock = '${t.hour}:${t.minute.toString().padLeft(2, '0')}';
+    final name = dayName(day, today);
+    return name == '오늘' ? clock : '$name $clock';
+  }
 }

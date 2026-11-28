@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/theme.dart';
 import '../design/tokens.dart';
+import '../domain/schedule_changes.dart';
+import '../features/calendar/schedule_change_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/home/home_state.dart';
 import '../features/setup/setup_screen.dart';
@@ -42,17 +44,55 @@ class _LiveHome extends StatefulWidget {
 class _LiveHomeState extends State<_LiveHome> {
   late final AppLifecycleListener _lifecycle;
 
+  /// 이미 띄운 변경 묶음. "나중에"를 눌렀으면 같은 변경으로 다시 띄우지 않아요(머리 알약으로는 열 수 있어요).
+  String? _shownChanges;
+  bool _showingChanges = false;
+
   @override
   void initState() {
     super.initState();
-    // Health Connect 설치나 권한 화면에서 돌아오면 다시 확인해요. 날짜가 바뀌었어도 새로 그려요.
+    // Health Connect 설치나 권한 화면에서 돌아오면 다시 확인해요. 날짜가 바뀌었어도, 캘린더가 바뀌었어도 새로 읽어요.
     _lifecycle = AppLifecycleListener(onResume: widget.controller.refresh);
+    widget.controller.addListener(_maybeShowChanges);
+    // 화면을 만들기 전에 이미 읽어 둔 변경이 있을 수 있어요.
+    _maybeShowChanges();
   }
 
   @override
   void dispose() {
+    widget.controller.removeListener(_maybeShowChanges);
     _lifecycle.dispose();
     super.dispose();
+  }
+
+  /// 앱을 열었을 때 바뀐 일정이 있으면 "일정 변경" 화면을 띄워요.
+  void _maybeShowChanges() {
+    final c = widget.controller;
+    if (_showingChanges || c.changes.isEmpty || c.needsSetup) return;
+    final key = changesSignature(c.changes);
+    if (key == _shownChanges) return;
+    _shownChanges = key;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openChanges());
+  }
+
+  Future<void> _openChanges() async {
+    final c = widget.controller;
+    if (_showingChanges || !mounted || c.changes.isEmpty) return;
+    _showingChanges = true;
+    try {
+      await Navigator.of(context).push(
+        MaterialPageRoute<bool>(
+          builder: (_) => ScheduleChangeScreen(
+            changes: c.changes,
+            today: c.data.today,
+            subjectOf: c.data.subjectOrNull,
+            onApply: c.applyChanges,
+          ),
+        ),
+      );
+    } finally {
+      _showingChanges = false;
+    }
   }
 
   @override
@@ -63,7 +103,7 @@ class _LiveHomeState extends State<_LiveHome> {
       builder: (context, _) {
         if (!c.loaded) return const Scaffold(backgroundColor: AppColors.background);
         if (c.needsSetup) return SetupScreen(today: c.clock(), onDone: c.finishSetup);
-        return HomeScreen(data: c.data, controller: c);
+        return HomeScreen(data: c.data, controller: c, onOpenChanges: _openChanges);
       },
     );
   }

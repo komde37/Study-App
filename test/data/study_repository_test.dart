@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:study_planner/data/db/database.dart';
 import 'package:study_planner/data/study/study_repository.dart';
 import 'package:study_planner/design/tokens.dart';
+import 'package:study_planner/domain/models.dart';
 
 import '../support/fake_health_source.dart';
 
@@ -126,5 +127,102 @@ void main() {
     expect((await r.load(t(28, 9))).subjects.single.name, '국어');
     final kept = await old.customSelect('SELECT sleep_minutes FROM health_days').getSingle();
     expect(kept.read<double>('sleep_minutes'), 400);
+  });
+
+  test('일정 연결을 저장하고, 고치면 같이 바뀌고, 끊을 수 있어요', () async {
+    final law = await repo.addSubject(name: '행정법');
+    final link = EventLink(eventId: 'ev1', eventStart: t(28, 14), eventTitle: '학원 수업');
+    final id = await repo.addTask(
+      subjectId: law.id,
+      title: '복습',
+      day: DateTime(2026, 11, 28),
+      start: t(28, 16),
+      link: link,
+    );
+    var task = (await repo.load(t(28, 9))).tasks.single;
+    expect(task.link!.eventId, 'ev1');
+    expect(task.link!.eventStart, t(28, 14));
+    expect(task.link!.eventTitle, '학원 수업');
+
+    // 다음 날로 옮기면서 새 일정 시각을 적어요.
+    await repo.updateTask(
+      task.copyWith(
+        day: DateTime(2026, 11, 29),
+        start: t(29, 17),
+        link: EventLink(eventId: 'ev1', eventStart: t(29, 15), eventTitle: '학원 수업'),
+      ),
+    );
+    task = (await repo.load(t(28, 9))).tasks.single;
+    expect(task.id, id);
+    expect(task.onDay, DateTime(2026, 11, 29));
+    expect(task.link!.eventStart, t(29, 15));
+
+    await repo.updateTask(task.copyWith(clearLink: true));
+    expect((await repo.load(t(28, 9))).tasks.single.link, isNull);
+  });
+
+  test('주를 넘어 할 일을 읽고, 숨긴 과목의 할 일은 빼요', () async {
+    final law = await repo.addSubject(name: '행정법');
+    final eng = await repo.addSubject(name: '영어');
+    // 11월 28일은 토요일. 이번 주는 11월 23일~29일이에요.
+    await repo.addTask(subjectId: law.id, title: '이번 주', day: DateTime(2026, 11, 29));
+    await repo.addTask(subjectId: law.id, title: '다음 주', day: DateTime(2026, 12, 1));
+    await repo.addTask(subjectId: law.id, title: '너무 멀어요', day: DateTime(2026, 12, 9));
+    await repo.addTask(subjectId: eng.id, title: '영어', day: DateTime(2026, 11, 30), start: t(30, 9));
+    await repo.setTaskDone((await repo.tasksBetween(DateTime(2026, 11, 30), DateTime(2026, 11, 30))).single.id, true);
+    await repo.archiveSubject(eng.id);
+
+    final tasks = await repo.tasksBetween(DateTime(2026, 11, 28), DateTime(2026, 12, 4));
+    expect([for (final x in tasks) x.title], ['이번 주', '다음 주']);
+    expect((await repo.load(t(28, 9))).tasks.map((x) => x.title), ['이번 주']);
+  });
+
+  test('설정 값을 저장하고 읽어요', () async {
+    expect(await repo.setting('notify.asked'), isNull);
+    await repo.setSetting('notify.asked', '1');
+    await repo.setSetting('notify.asked', '2');
+    expect(await repo.setting('notify.asked'), '2');
+  });
+
+  test('4단계 데이터베이스에서 할 일 표에 일정 칸을 더하며 올라와요', () async {
+    final old = AppDatabase(
+      NativeDatabase.memory(
+        setup: (raw) {
+          raw.execute(
+            'CREATE TABLE health_days (day TEXT NOT NULL PRIMARY KEY, sleep_minutes REAL, hrv REAL, '
+            'steps_by_hour TEXT, workout_by_hour TEXT, fetched_at INTEGER NOT NULL)',
+          );
+          raw.execute('CREATE TABLE settings ("key" TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL)');
+          raw.execute(
+            'CREATE TABLE subjects (id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, palette_index INTEGER NOT NULL, '
+            'daily_goal_minutes INTEGER NOT NULL, sort_order INTEGER NOT NULL, archived INTEGER NOT NULL DEFAULT 0)',
+          );
+          raw.execute(
+            'CREATE TABLE tasks (id TEXT NOT NULL PRIMARY KEY, subject_id TEXT NOT NULL REFERENCES subjects (id), '
+            'title TEXT NOT NULL, day TEXT NOT NULL, start INTEGER NULL, done INTEGER NOT NULL DEFAULT 0, '
+            'linked_event_id TEXT NULL, created_at INTEGER NOT NULL)',
+          );
+          raw.execute(
+            'CREATE TABLE study_sessions (id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, '
+            'subject_id TEXT NOT NULL REFERENCES subjects (id), task_id TEXT NULL, start INTEGER NOT NULL, end INTEGER NULL)',
+          );
+          raw.execute("INSERT INTO subjects VALUES ('law', '행정법', 0, 60, 0, 0)");
+          raw.execute("INSERT INTO tasks VALUES ('t1', 'law', '기출', '2026-11-28', NULL, 0, NULL, 0)");
+          raw.userVersion = 2;
+        },
+      ),
+    );
+    addTearDown(old.close);
+    final r = StudyRepository(old);
+    final task = (await r.load(t(28, 9))).tasks.single;
+    expect(task.title, '기출');
+    expect(task.link, isNull);
+    await r.updateTask(
+      task.copyWith(
+        start: t(28, 16),
+        link: EventLink(eventId: 'ev', eventStart: t(28, 14), eventTitle: '수업'),
+      ),
+    );
+    expect((await r.load(t(28, 9))).tasks.single.link!.eventTitle, '수업');
   });
 }
