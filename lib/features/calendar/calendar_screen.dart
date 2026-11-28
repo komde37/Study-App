@@ -168,7 +168,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                             size: grid.big,
                             icon: Icons.notifications_off_outlined,
                             title: '알림이 꺼져 있어요',
-                            body: '시각을 정한 할 일 알림이 울리지 않아요. 눌러서 알림을 켜 주세요.',
+                            body: '할 일 알림이 울리지 않아요. 눌러서 켜 주세요.',
                             alert: true,
                             onTap: c.turnOnReminders,
                           ),
