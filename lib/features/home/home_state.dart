@@ -155,10 +155,10 @@ class HomeViewData {
       if (e.touches(day)) e,
   ];
 
-  /// [day]에 할 일을 붙일 수 있는 일정(종일 일정 빼고).
+  /// [day]에 할 일을 붙일 수 있는 일정: 그날 시작하는 일정만(종일 일정과 전날부터 이어지는 일정 빼고).
   List<CalendarEvent> linkableEventsOn(DateTime day) => [
     for (final e in eventsOn(day))
-      if (!e.allDay) e,
+      if (!e.allDay && e.start.year == day.year && e.start.month == day.month && e.start.day == day.day) e,
   ];
 
   DateTime get today => DateTime(now.year, now.month, now.day);

@@ -379,6 +379,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('~18시'), findsOneWidget);
     expect(find.text('~1시'), findsOneWidget);
+
+    // 할 일은 그날 시작하는 일정에만 붙여요(전날부터 이어지는 일정은 빼요).
+    expect([for (final e in c.data.linkableEventsOn(DateTime(2026, 11, 28))) e.id], ['night']);
+    expect(c.data.linkableEventsOn(DateTime(2026, 11, 29)), isEmpty);
   });
 
   testWidgets('건강 탭: 연결 끊기는 한 번 더 눌러야 하고, 끊으면 연결하기로 바뀌어요', (tester) async {
