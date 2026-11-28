@@ -4,13 +4,11 @@ import '../domain/models.dart';
 /// 1단계용 가짜 데이터. 실제 건강앱·캘린더 연결은 2·5단계에서 바꿔 끼워요.
 /// 값은 홈 타일 시안과 같아요.
 class SampleData {
-  SampleData({DateTime? today})
-      : today = today ?? DateTime(2026, 11, 28, 14, 10);
+  SampleData({DateTime? today}) : today = today ?? DateTime(2026, 11, 28, 14, 10);
 
   final DateTime today;
 
-  DateTime at(int hour, [int minute = 0]) =>
-      DateTime(today.year, today.month, today.day, hour, minute);
+  DateTime at(int hour, [int minute = 0]) => DateTime(today.year, today.month, today.day, hour, minute);
 
   String get examName => '9급 공무원 일반행정';
   DateTime get examDate => DateTime(2027, 3, 20);
@@ -29,18 +27,10 @@ class SampleData {
     StudyTask(id: 'a1', subjectId: 'law', title: '행정법 기출 2회독', start: at(14)),
     StudyTask(id: 'a2', subjectId: 'law', title: '판례 요약 30개', start: at(15, 40)),
     StudyTask(id: 'e2', subjectId: 'eng', title: '독해 지문 5개', start: at(16, 30)),
-    StudyTask(
-      id: 'k2',
-      subjectId: 'kor',
-      title: '오답 정리',
-      start: at(22, 30),
-      linkedEventId: 'job',
-    ),
+    StudyTask(id: 'k2', subjectId: 'kor', title: '오답 정리', start: at(22, 30), linkedEventId: 'job'),
   ];
 
-  late final events = [
-    CalendarEvent(id: 'job', title: '편의점 알바', start: at(18), end: at(22)),
-  ];
+  late final events = [CalendarEvent(id: 'job', title: '편의점 알바', start: at(18), end: at(22))];
 
   /// 오늘 과목별 공부한 시간(분).
   late final studiedMinutes = const {'law': 42, 'eng': 45, 'kor': 30, 'his': 60};
@@ -55,12 +45,7 @@ class SampleData {
   /// 이번 주(월~일) 날마다 목표 대비 달성률.
   late final weekProgress = const [1.0, 0.8, 1.0, 0.45, 0.9, 0.4, 0.0];
 
-  late final todayHealth = const DailyHealth(
-    sleepMinutes: 430,
-    workoutMinutes: 35,
-    steps: 6240,
-    hrv: 52,
-  );
+  late final todayHealth = const DailyHealth(sleepMinutes: 430, workoutMinutes: 35, steps: 6240, hrv: 52);
 
   /// 최근 28일 기록. 평소 수면 6시간 30분, 운동 35분, 걸음 7,000, HRV 45 근처.
   late final healthHistory = List.generate(28, (i) {

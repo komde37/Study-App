@@ -12,13 +12,7 @@ import '../home_state.dart';
 
 /// 컨디션: 검은 타일, 점수 링.
 class ConditionTile extends StatelessWidget {
-  const ConditionTile({
-    super.key,
-    required this.size,
-    required this.condition,
-    required this.accent,
-    this.onTap,
-  });
+  const ConditionTile({super.key, required this.size, required this.condition, required this.accent, this.onTap});
 
   final double size;
   final ConditionResult condition;
@@ -35,19 +29,19 @@ class ConditionTile extends StatelessWidget {
       radius: AppRadius.bigTile,
       padding: AppSpace.bigTilePadding,
       onTap: onTap,
-      semanticLabel: score == null
-          ? '컨디션, ${condition.summary}'
-          : '컨디션 $score점, ${condition.summary}',
+      semanticLabel: score == null ? '컨디션, ${condition.summary}' : '컨디션 $score점, ${condition.summary}',
       child: ExcludeSemantics(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(children: [
-              Icon(Icons.monitor_heart_outlined, size: 16, color: accent),
-              const SizedBox(width: 6),
-              Text('컨디션', style: AppType.text(13, color: AppColors.onStrongMuted)),
-            ]),
+            Row(
+              children: [
+                Icon(Icons.monitor_heart_outlined, size: 16, color: accent),
+                const SizedBox(width: 6),
+                Text('컨디션', style: AppType.text(13, color: AppColors.onStrongMuted)),
+              ],
+            ),
             Center(
               child: ProgressRing(
                 size: ring,
@@ -55,10 +49,7 @@ class ConditionTile extends StatelessWidget {
                 strokeWidth: ring * 0.095,
                 color: accent,
                 trackColor: AppColors.trackOnStrong,
-                child: Text(
-                  score?.toString() ?? '—',
-                  style: AppType.number(ring * 0.36, color: AppColors.onStrong),
-                ),
+                child: Text(score?.toString() ?? '—', style: AppType.number(ring * 0.36, color: AppColors.onStrong)),
               ),
             ),
             Text(
@@ -103,7 +94,11 @@ class NowTile extends StatelessWidget {
         padding: AppSpace.bigTilePadding,
         semanticLabel: '지금 할 일 없음',
         child: Center(
-          child: Text('오늘 할 일을\n다 했어요', textAlign: TextAlign.center, style: AppType.text(17, weight: FontWeight.w700)),
+          child: Text(
+            '오늘 할 일을\n다 했어요',
+            textAlign: TextAlign.center,
+            style: AppType.text(17, weight: FontWeight.w700),
+          ),
         ),
       );
     }
@@ -127,18 +122,23 @@ class NowTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppColors.onStrong,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: AppColors.onStrong,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                  child: Text(
+                    '지금',
+                    style: AppType.text(12, weight: FontWeight.w700, color: main),
+                  ),
                 ),
-                child: Text('지금', style: AppType.text(12, weight: FontWeight.w700, color: main)),
-              ),
-              const Spacer(),
-              if (isFocusTime) const Icon(Icons.bolt, size: 18, color: AppColors.onStrong),
-            ]),
+                const Spacer(),
+                if (isFocusTime) const Icon(Icons.bolt, size: 18, color: AppColors.onStrong),
+              ],
+            ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -152,16 +152,18 @@ class NowTile extends StatelessWidget {
                 ),
               ],
             ),
-            Row(children: [
-              if (start != null) Text(Fmt.time(start), style: AppType.number(16, color: AppColors.onStrong)),
-              const Spacer(),
-              Container(
-                width: 40,
-                height: 40,
-                decoration: const BoxDecoration(color: AppColors.onStrong, shape: BoxShape.circle),
-                child: Icon(Icons.play_arrow_rounded, color: main, size: 22),
-              ),
-            ]),
+            Row(
+              children: [
+                if (start != null) Text(Fmt.time(start), style: AppType.number(16, color: AppColors.onStrong)),
+                const Spacer(),
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: const BoxDecoration(color: AppColors.onStrong, shape: BoxShape.circle),
+                  child: Icon(Icons.play_arrow_rounded, color: main, size: 22),
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -206,39 +208,52 @@ class AgendaTile extends StatelessWidget {
       color: AppColors.tile,
       radius: AppRadius.bigTile,
       padding: AppSpace.bigTilePadding,
-      child: LayoutBuilder(builder: (context, c) {
-        final fit = ((c.maxHeight - _headerHeight - 6) / _rowHeight).floor().clamp(0, 6);
-        final shown = entries.take(fit).toList();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              height: _headerHeight,
-              child: Row(children: [
-                Expanded(
-                  child: Text(title,
-                      style: AppType.text(13, weight: FontWeight.w700),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final fit = ((c.maxHeight - _headerHeight - 6) / _rowHeight).floor().clamp(0, 6);
+          final shown = entries.take(fit).toList();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                height: _headerHeight,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: AppType.text(13, weight: FontWeight.w700),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Semantics(
+                      label: '$totalCount개 중 $doneCount개 완료',
+                      excludeSemantics: true,
+                      child: Text(
+                        '$doneCount/$totalCount',
+                        style: AppType.number(13, weight: FontWeight.w500, color: AppColors.inkMuted),
+                      ),
+                    ),
+                  ],
                 ),
-                Semantics(
-                  label: '$totalCount개 중 $doneCount개 완료',
-                  excludeSemantics: true,
-                  child: Text('$doneCount/$totalCount',
-                      style: AppType.number(13, weight: FontWeight.w500, color: AppColors.inkMuted)),
-                ),
-              ]),
-            ),
-            const SizedBox(height: 6),
-            if (shown.isEmpty)
-              Expanded(
-                child: Center(child: Text('남은 일정이 없어요', style: AppType.text(13, color: AppColors.inkMuted))),
               ),
-            for (final e in shown)
-              SizedBox(height: _rowHeight, child: _AgendaRow(entry: e, subjectOf: subjectOf, onToggle: onToggle)),
-          ],
-        );
-      }),
+              const SizedBox(height: 6),
+              if (shown.isEmpty)
+                Expanded(
+                  child: Center(
+                    child: Text('남은 일정이 없어요', style: AppType.text(13, color: AppColors.inkMuted)),
+                  ),
+                ),
+              for (final e in shown)
+                SizedBox(
+                  height: _rowHeight,
+                  child: _AgendaRow(entry: e, subjectOf: subjectOf, onToggle: onToggle),
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -257,16 +272,20 @@ class _AgendaRow extends StatelessWidget {
       return Semantics(
         label: '캘린더 일정 ${event.title}, ${Fmt.time(event.start)}부터 ${Fmt.time(event.end)}까지',
         excludeSemantics: true,
-        child: Row(children: [
-          const Icon(Icons.calendar_today_outlined, size: 15, color: AppColors.inkMuted),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text('${event.title} ${event.start.hour}–${event.end.hour}시',
+        child: Row(
+          children: [
+            const Icon(Icons.calendar_today_outlined, size: 15, color: AppColors.inkMuted),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '${event.title} ${event.start.hour}–${event.end.hour}시',
                 style: AppType.text(13, color: AppColors.inkMuted),
                 maxLines: 1,
-                overflow: TextOverflow.ellipsis),
-          ),
-        ]),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
       );
     }
     final task = entry.task!;
@@ -279,30 +298,33 @@ class _AgendaRow extends StatelessWidget {
       child: InkWell(
         onTap: () => onToggle(task.id),
         borderRadius: BorderRadius.circular(6),
-        child: Row(children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            width: 16,
-            height: 16,
-            decoration: BoxDecoration(
-              color: task.done ? color : Colors.transparent,
-              borderRadius: BorderRadius.circular(5),
-              border: Border.all(color: color, width: 2),
-            ),
-            child: task.done ? const Icon(Icons.check, size: 12, color: AppColors.onStrong) : null,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              task.title,
-              style: AppType.text(13, color: task.done ? AppColors.inkFaint : AppColors.ink).copyWith(
-                decoration: task.done ? TextDecoration.lineThrough : null,
+        child: Row(
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              width: 16,
+              height: 16,
+              decoration: BoxDecoration(
+                color: task.done ? color : Colors.transparent,
+                borderRadius: BorderRadius.circular(5),
+                border: Border.all(color: color, width: 2),
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              child: task.done ? const Icon(Icons.check, size: 12, color: AppColors.onStrong) : null,
             ),
-          ),
-        ]),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                task.title,
+                style: AppType.text(
+                  13,
+                  color: task.done ? AppColors.inkFaint : AppColors.ink,
+                ).copyWith(decoration: task.done ? TextDecoration.lineThrough : null),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -342,19 +364,19 @@ class FocusTile extends StatelessWidget {
       radius: AppRadius.bigTile,
       padding: AppSpace.bigTilePadding,
       onTap: onTap,
-      semanticLabel: f == null
-          ? '집중 시간대, 아직 기록이 없어요'
-          : '집중 시간대 ${f.startHour}시부터 ${f.endHour}시',
+      semanticLabel: f == null ? '집중 시간대, 아직 기록이 없어요' : '집중 시간대 ${f.startHour}시부터 ${f.endHour}시',
       child: ExcludeSemantics(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text('집중 시간대', style: AppType.text(13, weight: FontWeight.w700)),
-            Text(f?.label ?? '기록 모으는 중',
-                style: f == null
-                    ? AppType.text(15, weight: FontWeight.w700, color: AppColors.inkMuted)
-                    : AppType.number(24)),
+            Text(
+              f?.label ?? '기록 모으는 중',
+              style: f == null
+                  ? AppType.text(15, weight: FontWeight.w700, color: AppColors.inkMuted)
+                  : AppType.number(24),
+            ),
             SizedBox(
               height: 56,
               child: Row(

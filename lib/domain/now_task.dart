@@ -36,7 +36,8 @@ StudyTask? pickNowTask({
   }
 
   final inFocus = focus != null && focus.containsHour(now.hour);
-  final sorted = [...pool]..sort((a, b) {
+  final sorted = [...pool]
+    ..sort((a, b) {
       if (inFocus) {
         final pa = progressBySubject[a.subjectId] ?? 1;
         final pb = progressBySubject[b.subjectId] ?? 1;

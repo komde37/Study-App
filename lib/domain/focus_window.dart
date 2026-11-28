@@ -13,10 +13,7 @@ class FocusWindow {
   String get label => '$startHour–$endHour시';
 
   @override
-  bool operator ==(Object other) =>
-      other is FocusWindow &&
-      other.startHour == startHour &&
-      other.endHour == endHour;
+  bool operator ==(Object other) => other is FocusWindow && other.startHour == startHour && other.endHour == endHour;
 
   @override
   int get hashCode => Object.hash(startHour, endHour);

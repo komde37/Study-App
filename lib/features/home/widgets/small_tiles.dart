@@ -44,20 +44,20 @@ class HealthTile extends StatelessWidget {
       HealthKind.steps => Fmt.steps(v),
       // HRV 숫자는 사람마다 기준이 달라 의미가 적어서, 평소 대비 말로 보여 줘요.
       HealthKind.recovery => switch (trend) {
-          Trend.up => '좋음',
-          Trend.flat => '보통',
-          Trend.down => '낮음',
-          null => '—',
-        },
+        Trend.up => '좋음',
+        Trend.flat => '보통',
+        Trend.down => '낮음',
+        null => '—',
+      },
     };
   }
 
   String get _trendWords => switch (trend) {
-        Trend.up => '평소보다 높음',
-        Trend.flat => '평소와 비슷',
-        Trend.down => '평소보다 낮음',
-        null => '평소 기준 없음',
-      };
+    Trend.up => '평소보다 높음',
+    Trend.flat => '평소와 비슷',
+    Trend.down => '평소보다 낮음',
+    null => '평소 기준 없음',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -79,12 +79,14 @@ class HealthTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(children: [
-              Icon(kind.icon, size: 18, color: AppColors.ink),
-              const Spacer(),
-              if (trendIcon != null)
-                Icon(trendIcon, size: 14, color: trend == Trend.flat ? AppColors.inkFaint : AppColors.ink),
-            ]),
+            Row(
+              children: [
+                Icon(kind.icon, size: 18, color: AppColors.ink),
+                const Spacer(),
+                if (trendIcon != null)
+                  Icon(trendIcon, size: 14, color: trend == Trend.flat ? AppColors.inkFaint : AppColors.ink),
+              ],
+            ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

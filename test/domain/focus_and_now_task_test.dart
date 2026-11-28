@@ -91,13 +91,7 @@ void main() {
 
     test('다 했으면 null', () {
       expect(
-        pickNowTask(
-          tasks: const [],
-          events: const [],
-          now: day,
-          focus: null,
-          progressBySubject: const {},
-        ),
+        pickNowTask(tasks: const [], events: const [], now: day, focus: null, progressBySubject: const {}),
         isNull,
       );
     });

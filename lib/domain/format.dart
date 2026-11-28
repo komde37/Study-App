@@ -3,12 +3,10 @@ abstract final class Fmt {
   static const _weekdays = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'];
 
   /// 11월 28일 토요일
-  static String dateLong(DateTime d) =>
-      '${d.month}월 ${d.day}일 ${_weekdays[d.weekday - 1]}';
+  static String dateLong(DateTime d) => '${d.month}월 ${d.day}일 ${_weekdays[d.weekday - 1]}';
 
   /// 14:00
-  static String time(DateTime d) =>
-      '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+  static String time(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
   /// 수면 430분 → 7:10
   static String hoursMinutes(double minutes) {

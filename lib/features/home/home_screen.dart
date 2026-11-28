@@ -28,9 +28,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _toggleTask(String id) {
     setState(() {
-      _tasks = [
-        for (final t in _tasks) t.id == id ? t.copyWith(done: !t.done) : t,
-      ];
+      _tasks = [for (final t in _tasks) t.id == id ? t.copyWith(done: !t.done) : t];
     });
   }
 
@@ -43,16 +41,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final data = widget.data;
     final accent = data.accent.color;
     final nowTask = data.nowTask(_tasks);
-    final agenda = buildAgenda(
-      tasks: _tasks,
-      events: data.events,
-      subjectId: _selectedSubject,
-    );
-    final selected =
-        _selectedSubject == null ? null : data.subject(_selectedSubject!);
-    final visibleTasks = selected == null
-        ? _tasks
-        : _tasks.where((t) => t.subjectId == selected.id).toList();
+    final agenda = buildAgenda(tasks: _tasks, events: data.events, subjectId: _selectedSubject);
+    final selected = _selectedSubject == null ? null : data.subject(_selectedSubject!);
+    final visibleTasks = selected == null ? _tasks : _tasks.where((t) => t.subjectId == selected.id).toList();
     final doneCount = visibleTasks.where((t) => t.done).length;
 
     return Scaffold(
@@ -64,12 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
           builder: (context, constraints) {
             final grid = TileGrid(constraints.maxWidth);
             return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpace.screenX,
-                12,
-                AppSpace.screenX,
-                24,
-              ),
+              padding: const EdgeInsets.fromLTRB(AppSpace.screenX, 12, AppSpace.screenX, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -83,83 +69,91 @@ class _HomeScreenState extends State<HomeScreen> {
                     onSelect: (i) => setState(() => _selectedDay = i),
                   ),
                   const SizedBox(height: AppSpace.section),
-                  _Row(children: [
-                    ConditionTile(
-                      size: grid.big,
-                      condition: data.condition,
-                      accent: accent,
-                      onTap: widget.onOpenHealth,
-                    ),
-                    NowTile(
-                      size: grid.big,
-                      task: nowTask,
-                      subject: nowTask == null ? null : data.subject(nowTask.subjectId),
-                      isFocusTime: data.nowIsFocusTime,
-                      onTap: widget.onOpenTimer,
-                    ),
-                  ]),
-                  const SizedBox(height: AppSpace.gap),
-                  _Row(children: [
-                    AgendaTile(
-                      size: grid.big,
-                      title: selected == null ? '오늘 일정' : '${selected.name} 할 일',
-                      doneCount: doneCount,
-                      totalCount: visibleTasks.length,
-                      entries: agenda,
-                      subjectOf: data.subject,
-                      onToggle: _toggleTask,
-                    ),
-                    FocusTile(
-                      size: grid.big,
-                      focus: data.focus,
-                      minutesByHour: data.focusMinutesByHour,
-                      nowHour: data.now.hour,
-                      accent: accent,
-                      onTap: widget.onOpenTimer,
-                    ),
-                  ]),
-                  const SizedBox(height: AppSpace.gap),
-                  _Row(children: [
-                    HealthTile(
-                      size: grid.small,
-                      kind: HealthKind.sleep,
-                      value: data.todayHealth.sleepMinutes,
-                      trend: data.condition.sleepTrend,
-                      onTap: widget.onOpenHealth,
-                    ),
-                    HealthTile(
-                      size: grid.small,
-                      kind: HealthKind.workout,
-                      value: data.todayHealth.workoutMinutes,
-                      trend: data.condition.workoutTrend,
-                      onTap: widget.onOpenHealth,
-                    ),
-                    HealthTile(
-                      size: grid.small,
-                      kind: HealthKind.steps,
-                      value: data.todayHealth.steps,
-                      trend: data.condition.stepsTrend,
-                      onTap: widget.onOpenHealth,
-                    ),
-                    HealthTile(
-                      size: grid.small,
-                      kind: HealthKind.recovery,
-                      value: data.todayHealth.hrv,
-                      trend: data.condition.recoveryTrend,
-                      onTap: widget.onOpenHealth,
-                    ),
-                  ]),
-                  const SizedBox(height: AppSpace.gap),
-                  _Row(children: [
-                    for (final s in data.subjects.take(4))
-                      SubjectTile(
-                        size: grid.small,
-                        subject: s,
-                        progress: data.progressOf(s.id),
-                        selected: _selectedSubject == s.id,
-                        onTap: () => _toggleSubject(s.id),
+                  _Row(
+                    children: [
+                      ConditionTile(
+                        size: grid.big,
+                        condition: data.condition,
+                        accent: accent,
+                        onTap: widget.onOpenHealth,
                       ),
-                  ]),
+                      NowTile(
+                        size: grid.big,
+                        task: nowTask,
+                        subject: nowTask == null ? null : data.subject(nowTask.subjectId),
+                        isFocusTime: data.nowIsFocusTime,
+                        onTap: widget.onOpenTimer,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.gap),
+                  _Row(
+                    children: [
+                      AgendaTile(
+                        size: grid.big,
+                        title: selected == null ? '오늘 일정' : '${selected.name} 할 일',
+                        doneCount: doneCount,
+                        totalCount: visibleTasks.length,
+                        entries: agenda,
+                        subjectOf: data.subject,
+                        onToggle: _toggleTask,
+                      ),
+                      FocusTile(
+                        size: grid.big,
+                        focus: data.focus,
+                        minutesByHour: data.focusMinutesByHour,
+                        nowHour: data.now.hour,
+                        accent: accent,
+                        onTap: widget.onOpenTimer,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.gap),
+                  _Row(
+                    children: [
+                      HealthTile(
+                        size: grid.small,
+                        kind: HealthKind.sleep,
+                        value: data.todayHealth.sleepMinutes,
+                        trend: data.condition.sleepTrend,
+                        onTap: widget.onOpenHealth,
+                      ),
+                      HealthTile(
+                        size: grid.small,
+                        kind: HealthKind.workout,
+                        value: data.todayHealth.workoutMinutes,
+                        trend: data.condition.workoutTrend,
+                        onTap: widget.onOpenHealth,
+                      ),
+                      HealthTile(
+                        size: grid.small,
+                        kind: HealthKind.steps,
+                        value: data.todayHealth.steps,
+                        trend: data.condition.stepsTrend,
+                        onTap: widget.onOpenHealth,
+                      ),
+                      HealthTile(
+                        size: grid.small,
+                        kind: HealthKind.recovery,
+                        value: data.todayHealth.hrv,
+                        trend: data.condition.recoveryTrend,
+                        onTap: widget.onOpenHealth,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.gap),
+                  _Row(
+                    children: [
+                      for (final s in data.subjects.take(4))
+                        SubjectTile(
+                          size: grid.small,
+                          subject: s,
+                          progress: data.progressOf(s.id),
+                          selected: _selectedSubject == s.id,
+                          onTap: () => _toggleSubject(s.id),
+                        ),
+                    ],
+                  ),
                 ],
               ),
             );
@@ -176,10 +170,7 @@ class _Row extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: children,
-    );
+    return Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: children);
   }
 }
 
@@ -204,10 +195,7 @@ class _Header extends StatelessWidget {
           ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-            decoration: BoxDecoration(
-              color: AppColors.strong,
-              borderRadius: BorderRadius.circular(AppRadius.pill),
-            ),
+            decoration: BoxDecoration(color: AppColors.strong, borderRadius: BorderRadius.circular(AppRadius.pill)),
             child: Text(dday, style: AppType.number(13, color: AppColors.onStrong)),
           ),
         ],

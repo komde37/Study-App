@@ -24,9 +24,7 @@ class Baseline {
 
   /// 최근 [baselineDays]일 평균. 값이 없는 날은 빼고 평균해요.
   factory Baseline.from(List<DailyHealth> history) {
-    final recent = history.length > baselineDays
-        ? history.sublist(history.length - baselineDays)
-        : history;
+    final recent = history.length > baselineDays ? history.sublist(history.length - baselineDays) : history;
     double? avg(double? Function(DailyHealth) pick) {
       final values = recent.map(pick).whereType<double>().toList();
       if (values.isEmpty) return null;
@@ -98,10 +96,7 @@ Trend? trendOf(double? today, double? usual) {
   return Trend.flat;
 }
 
-ConditionResult computeCondition({
-  required DailyHealth today,
-  required List<DailyHealth> history,
-}) {
+ConditionResult computeCondition({required DailyHealth today, required List<DailyHealth> history}) {
   final base = Baseline.from(history);
   final trends = (
     sleep: trendOf(today.sleepMinutes, base.sleep),
@@ -127,9 +122,7 @@ ConditionResult computeCondition({
     itemScore(today.workoutMinutes, base.workout),
     itemScore(today.steps, base.steps),
   ].whereType<int>().toList();
-  final activity = activityParts.isEmpty
-      ? null
-      : activityParts.reduce((a, b) => a + b) / activityParts.length;
+  final activity = activityParts.isEmpty ? null : activityParts.reduce((a, b) => a + b) / activityParts.length;
 
   final parts = <(double, double?)>[
     if (recovery != null) ...[

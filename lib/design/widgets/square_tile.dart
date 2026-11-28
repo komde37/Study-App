@@ -29,9 +29,7 @@ class SquareTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radius),
-      side: borderColor == null
-          ? BorderSide.none
-          : BorderSide(color: borderColor!, width: 2),
+      side: borderColor == null ? BorderSide.none : BorderSide(color: borderColor!, width: 2),
     );
     final body = SizedBox.square(
       dimension: size,

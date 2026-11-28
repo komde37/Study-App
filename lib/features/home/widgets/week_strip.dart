@@ -29,15 +29,17 @@ class WeekStrip extends StatelessWidget {
     return Row(
       children: [
         for (var i = 0; i < 7; i++)
-          Expanded(child: _Day(
-            date: weekStart.add(Duration(days: i)),
-            weekdayName: _names[i],
-            progress: i < progress.length ? progress[i] : 0,
-            selected: i == selectedIndex,
-            isSunday: i == 6,
-            accent: accent,
-            onTap: () => onSelect(i),
-          )),
+          Expanded(
+            child: _Day(
+              date: weekStart.add(Duration(days: i)),
+              weekdayName: _names[i],
+              progress: i < progress.length ? progress[i] : 0,
+              selected: i == selectedIndex,
+              isSunday: i == 6,
+              accent: accent,
+              onTap: () => onSelect(i),
+            ),
+          ),
       ],
     );
   }
@@ -64,9 +66,7 @@ class _Day extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final numberColor = selected
-        ? AppColors.onStrong
-        : (isSunday ? AppColors.sunday : AppColors.ink);
+    final numberColor = selected ? AppColors.onStrong : (isSunday ? AppColors.sunday : AppColors.ink);
     return Semantics(
       button: true,
       selected: selected,

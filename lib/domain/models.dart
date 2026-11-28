@@ -3,12 +3,7 @@ import '../design/tokens.dart';
 enum Trend { up, flat, down }
 
 class Subject {
-  const Subject({
-    required this.id,
-    required this.name,
-    required this.palette,
-    required this.dailyGoalMinutes,
-  });
+  const Subject({required this.id, required this.name, required this.palette, required this.dailyGoalMinutes});
 
   final String id;
   final String name;
@@ -38,22 +33,17 @@ class StudyTask {
   final String? linkedEventId;
 
   StudyTask copyWith({bool? done}) => StudyTask(
-        id: id,
-        subjectId: subjectId,
-        title: title,
-        start: start,
-        done: done ?? this.done,
-        linkedEventId: linkedEventId,
-      );
+    id: id,
+    subjectId: subjectId,
+    title: title,
+    start: start,
+    done: done ?? this.done,
+    linkedEventId: linkedEventId,
+  );
 }
 
 class CalendarEvent {
-  const CalendarEvent({
-    required this.id,
-    required this.title,
-    required this.start,
-    required this.end,
-  });
+  const CalendarEvent({required this.id, required this.title, required this.start, required this.end});
 
   final String id;
   final String title;
@@ -65,12 +55,7 @@ class CalendarEvent {
 
 /// 하루치 건강 요약. 건강앱에서 읽은 값을 날마다 하나씩 저장해요.
 class DailyHealth {
-  const DailyHealth({
-    this.sleepMinutes,
-    this.workoutMinutes,
-    this.steps,
-    this.hrv,
-  });
+  const DailyHealth({this.sleepMinutes, this.workoutMinutes, this.steps, this.hrv});
 
   final double? sleepMinutes;
   final double? workoutMinutes;

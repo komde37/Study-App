@@ -8,11 +8,7 @@ abstract final class AppType {
   static const numberFamily = 'SpaceGrotesk';
   static const minSize = 12.0;
 
-  static TextStyle text(
-    double size, {
-    FontWeight weight = FontWeight.w400,
-    Color color = AppColors.ink,
-  }) {
+  static TextStyle text(double size, {FontWeight weight = FontWeight.w400, Color color = AppColors.ink}) {
     assert(size >= minSize, '12보다 작은 글씨는 쓰지 않아요');
     return TextStyle(
       fontSize: size,
@@ -24,11 +20,7 @@ abstract final class AppType {
   }
 
   /// 숫자용. 가변 글꼴이라 굵기를 fontVariations로도 넘겨요.
-  static TextStyle number(
-    double size, {
-    FontWeight weight = FontWeight.w700,
-    Color color = AppColors.ink,
-  }) {
+  static TextStyle number(double size, {FontWeight weight = FontWeight.w700, Color color = AppColors.ink}) {
     assert(size >= minSize, '12보다 작은 글씨는 쓰지 않아요');
     return TextStyle(
       fontFamily: numberFamily,

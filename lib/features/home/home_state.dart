@@ -60,27 +60,18 @@ class HomeViewData {
     return ((studiedMinutes[subjectId] ?? 0) / goal).clamp(0.0, 1.0);
   }
 
-  Map<String, double> get progressBySubject => {
-        for (final s in subjects) s.id: progressOf(s.id),
-      };
+  Map<String, double> get progressBySubject => {for (final s in subjects) s.id: progressOf(s.id)};
 
-  StudyTask? nowTask(List<StudyTask> currentTasks) => pickNowTask(
-        tasks: currentTasks,
-        events: events,
-        now: now,
-        focus: focus,
-        progressBySubject: progressBySubject,
-      );
+  StudyTask? nowTask(List<StudyTask> currentTasks) =>
+      pickNowTask(tasks: currentTasks, events: events, now: now, focus: focus, progressBySubject: progressBySubject);
 
   bool get nowIsFocusTime => focus?.containsHour(now.hour) ?? false;
 }
 
 /// "오늘 일정" 타일의 한 줄.
 class AgendaEntry {
-  const AgendaEntry.task(StudyTask this.task)
-      : event = null;
-  const AgendaEntry.event(CalendarEvent this.event)
-      : task = null;
+  const AgendaEntry.task(StudyTask this.task) : event = null;
+  const AgendaEntry.event(CalendarEvent this.event) : task = null;
 
   final StudyTask? task;
   final CalendarEvent? event;
