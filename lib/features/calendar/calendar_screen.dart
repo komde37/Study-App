@@ -34,6 +34,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
   /// 0이면 이번 주, 1이면 다음 주.
   int _week = 0;
 
+  /// 고른 날을 정할 때의 오늘. 앱을 켜 둔 채 자정을 넘기면 새 오늘로 돌아가요.
+  late DateTime _today = widget.controller.data.today;
+
+  void _followToday(DateTime today) {
+    if (today == _today) return;
+    _today = today;
+    _week = 0;
+    _selectedDay = today.weekday - 1;
+  }
+
   HomeController get _c => widget.controller;
 
   DateTime get _weekStart {
@@ -79,6 +89,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   Widget build(BuildContext context) {
     final c = _c;
     final data = c.data;
+    _followToday(data.today);
     final day = _selectedDate;
     final dayName = Fmt.dayName(day, data.today);
     final tasks = data.tasksOn(day);

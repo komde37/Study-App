@@ -320,6 +320,11 @@ void main() {
     await settle(tester);
     expect(find.text('11월 29일 일요일'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('^지금 할 일, .*일요일 모의고사')), findsOneWidget);
+    // 고른 날도 새 오늘로 넘어가서 "오늘 일정"에 일요일 할 일이 보여요.
+    expect(find.text('오늘 일정'), findsOneWidget);
+    expect(find.text('일요일 모의고사'), findsWidgets);
+    await goTo(tester, '캘린더');
+    expect(find.text('오늘 시간표'), findsOneWidget);
   });
 
   testWidgets('건강 탭: 연결 끊기는 한 번 더 눌러야 하고, 끊으면 연결하기로 바뀌어요', (tester) async {

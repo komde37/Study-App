@@ -51,6 +51,22 @@ class _HomeScreenState extends State<HomeScreen> {
   late int _selectedDay = widget.data.now.weekday - 1;
   String? _selectedSubject;
 
+  /// 고른 날을 정할 때의 오늘. 앱을 켜 둔 채 자정을 넘기면 새 오늘로 돌아가요.
+  late DateTime _today = widget.data.today;
+
+  @override
+  void didUpdateWidget(HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final today = widget.data.today;
+    if (today != _today) {
+      _today = today;
+      _selectedDay = today.weekday - 1;
+    }
+    // 고른 과목이 다른 탭에서 지워졌으면 전체로 돌아가요.
+    final s = _selectedSubject;
+    if (s != null && widget.data.subjectOrNull(s) == null) _selectedSubject = null;
+  }
+
   HomeController? get _c => widget.controller;
   List<StudyTask> get _tasks => _c == null ? _sampleTasks : widget.data.tasks;
 
@@ -153,8 +169,8 @@ class _HomeScreenState extends State<HomeScreen> {
       for (final t in _tasks)
         if (t.onDay == selectedDate) t,
     ];
-    final agenda = buildAgenda(tasks: dayTasks, events: data.eventsOn(selectedDate), subjectId: _selectedSubject);
     final selected = _selectedSubject == null ? null : data.subjectOrNull(_selectedSubject!);
+    final agenda = buildAgenda(tasks: dayTasks, events: data.eventsOn(selectedDate), subjectId: selected?.id);
     final visibleTasks = selected == null ? dayTasks : dayTasks.where((t) => t.subjectId == selected.id).toList();
     final doneCount = visibleTasks.where((t) => t.done).length;
     final dayName = Fmt.dayName(selectedDate, today);
