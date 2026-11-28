@@ -1,4 +1,9 @@
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:study_planner/data/db/database.dart';
 import 'package:study_planner/data/health/health_source.dart';
+import 'package:study_planner/data/health/health_store.dart';
+import 'package:study_planner/data/health/health_sync.dart';
 import 'package:study_planner/domain/health_days.dart';
 
 /// 휴대폰 없이 건강앱 흐름을 확인하는 가짜.
@@ -60,3 +65,12 @@ List<HealthSample> steadyLife({required DateTime lastDay, int days = 29}) {
   }
   return out;
 }
+
+/// 메모리 안 데이터베이스. 테스트가 끝나면 사라져요.
+AppDatabase memoryDb() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  return AppDatabase(NativeDatabase.memory());
+}
+
+HealthSync syncWith(FakeHealthSource source, [AppDatabase? db]) =>
+    HealthSync(source: source, store: HealthStore(db ?? memoryDb()));

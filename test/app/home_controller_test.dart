@@ -8,7 +8,7 @@ void main() {
   final now = DateTime(2026, 11, 28, 14, 10);
   final lastDay = DateTime(2026, 11, 28);
 
-  HomeController make(FakeHealthSource source) => HomeController(health: source, clock: () => now);
+  HomeController make(FakeHealthSource source) => HomeController(health: syncWith(source), clock: () => now);
 
   test('처음에는 확인하는 중, 권한이 없으면 연결 안내', () async {
     final c = make(FakeHealthSource());
@@ -66,6 +66,19 @@ void main() {
     source.readError = StateError('rate limit');
     await c.refresh();
     expect(c.data.healthPrompt, isNull);
+    expect(c.data.todayHealth.sleepMinutes, 430);
+  });
+
+  test('읽는 중에 또 부르면 끝난 뒤 한 번 더 읽어서 마지막 상태를 보여 줘요', () async {
+    final source = FakeHealthSource();
+    final c = make(source);
+    final first = c.refresh();
+    source
+      ..state = HealthAccess.granted
+      ..samples = steadyLife(lastDay: lastDay);
+    final second = c.refresh();
+    await Future.wait([first, second]);
+    expect(c.access, HealthAccess.granted);
     expect(c.data.todayHealth.sleepMinutes, 430);
   });
 }

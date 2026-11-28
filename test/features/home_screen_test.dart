@@ -56,7 +56,7 @@ void main() {
 
   testWidgets('건강 앱을 연결하면 컨디션과 건강 타일에 내 값이 들어가요', (tester) async {
     final source = FakeHealthSource(samples: steadyLife(lastDay: DateTime(2026, 11, 28)));
-    final controller = HomeController(health: source, clock: () => DateTime(2026, 11, 28, 14, 10));
+    final controller = HomeController(health: syncWith(source), clock: () => DateTime(2026, 11, 28, 14, 10));
     await controller.refresh();
     tester.view.physicalSize = const Size(360, 780) * 3;
     tester.view.devicePixelRatio = 3;

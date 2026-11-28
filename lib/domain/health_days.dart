@@ -89,14 +89,22 @@ class DayRecord {
     (start: DateTime(day.year, day.month, day.day - 1, 18), end: DateTime(day.year, day.month, day.day, 18));
 
 /// [firstDay]부터 [days]일 동안 날마다 기록을 묶어요. 오래된 날이 앞이에요.
-List<DayRecord> buildDayRecords({required DateTime firstDay, required int days, required List<HealthSample> samples}) {
+///
+/// [tracksWorkouts]는 운동 기록을 쓰는 사람인지예요. 최근 며칠만 다시 읽을 때 그 사이에
+/// 운동이 없어도 0분으로 적도록 저장된 기록을 보고 알려 줘요. 없으면 [samples]로 판단해요.
+List<DayRecord> buildDayRecords({
+  required DateTime firstDay,
+  required int days,
+  required List<HealthSample> samples,
+  bool tracksWorkouts = false,
+}) {
   List<HealthSample> of(SampleKind k) => samples.where((s) => s.kind == k).toList();
   final asleep = of(SampleKind.asleep);
   final inBed = of(SampleKind.inBed);
   final hrv = of(SampleKind.hrv);
   final steps = of(SampleKind.steps);
   final workouts = _union(of(SampleKind.workout));
-  final tracksWorkouts = workouts.isNotEmpty;
+  final tracks = tracksWorkouts || workouts.isNotEmpty;
 
   return [
     for (var i = 0; i < days; i++)
@@ -106,7 +114,7 @@ List<DayRecord> buildDayRecords({required DateTime firstDay, required int days, 
         inBed: inBed,
         hrv: hrv,
         steps: steps,
-        workouts: tracksWorkouts ? workouts : null,
+        workouts: tracks ? workouts : null,
       ),
   ];
 }

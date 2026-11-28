@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../data/health/health_loader.dart';
 import '../data/health/health_source.dart';
+import '../data/health/health_sync.dart';
 import '../domain/health_days.dart';
 import '../features/home/home_state.dart';
 
@@ -11,26 +11,48 @@ class HomeController extends ChangeNotifier {
     _rebuild();
   }
 
-  final HealthSource health;
+  final HealthSync health;
   final DateTime Function() _clock;
 
   HealthAccess? _access;
   HealthSnapshot? _snapshot;
   bool _failed = false;
-  bool _busy = false;
+  Future<void>? _running;
+  bool _again = false;
   late HomeViewData _data;
 
   HomeViewData get data => _data;
   HealthAccess? get access => _access;
 
   /// 건강앱 상태를 다시 확인하고, 읽을 수 있으면 다시 읽어요.
-  Future<void> refresh() async {
-    if (_busy) return;
-    _busy = true;
+  ///
+  /// 읽는 중에 또 부르면(권한 창에서 돌아올 때 등) 끝난 뒤 한 번 더 읽어서 마지막 상태를 놓치지 않아요.
+  Future<void> refresh() {
+    final running = _running;
+    if (running != null) {
+      _again = true;
+      return running;
+    }
+    return _running = _refreshUntilSettled().whenComplete(() => _running = null);
+  }
+
+  Future<void> _refreshUntilSettled() async {
+    do {
+      _again = false;
+      await _refreshOnce();
+    } while (_again);
+  }
+
+  Future<void> _refreshOnce() async {
     try {
-      _access = await health.access();
+      _access = await health.source.access();
       if (_access == HealthAccess.granted) {
-        _snapshot = await loadHealthSnapshot(health, _clock());
+        // 저장해 둔 값을 먼저 보여 주고, 건강앱에서 새로 읽어 바꿔요.
+        if (_snapshot == null) {
+          _snapshot = await health.cached(_clock());
+          if (_snapshot != null) _rebuild();
+        }
+        _snapshot = await health.sync(_clock());
       } else {
         _snapshot = null;
       }
@@ -40,7 +62,6 @@ class HomeController extends ChangeNotifier {
       _failed = true;
       debugPrint('건강 기록을 읽지 못했어요: $e\n$st');
     } finally {
-      _busy = false;
       _rebuild();
     }
   }
@@ -49,10 +70,10 @@ class HomeController extends ChangeNotifier {
   Future<void> connect() async {
     switch (_access) {
       case HealthAccess.needsInstall:
-        await health.openInstall();
+        await health.source.openInstall();
       case HealthAccess.needsPermission:
         try {
-          _access = await health.requestAccess();
+          _access = await health.source.requestAccess();
         } catch (e) {
           debugPrint('건강 권한을 요청하지 못했어요: $e');
         }

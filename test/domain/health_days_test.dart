@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:study_planner/data/health/health_loader.dart';
 import 'package:study_planner/domain/health_days.dart';
 import 'package:study_planner/domain/models.dart';
 
@@ -133,14 +132,5 @@ void main() {
       expect(snap.history.length, 4);
       expect(snap.condition.buildingBaseline, isTrue);
     });
-  });
-
-  test('오늘과 지난 28일을 한 번에 읽어요(첫날 전날 18시부터)', () async {
-    final source = FakeHealthSource(samples: steadyLife(lastDay: d28));
-    final now = t(28, 14, 10);
-    final snap = await loadHealthSnapshot(source, now);
-    expect(source.reads.single, (DateTime(2026, 10, 30, 18), now));
-    expect(snap.history.length, 28);
-    expect(snap.condition.score, isNotNull);
   });
 }
