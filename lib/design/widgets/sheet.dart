@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens.dart';
@@ -11,8 +13,11 @@ Future<T?> showAppSheet<T>(BuildContext context, {required String title, require
     useSafeArea: true,
     backgroundColor: AppColors.background,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.bigTile))),
+    // 키보드가 열리면 그 위로, 아니면 휴대폰 아래 탐색 막대(제스처·버튼) 위로 올려요.
     builder: (context) => Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      padding: EdgeInsets.only(
+        bottom: math.max(MediaQuery.viewInsetsOf(context).bottom, MediaQuery.viewPaddingOf(context).bottom),
+      ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(AppSpace.screenX, 20, AppSpace.screenX, 16),
         child: Column(

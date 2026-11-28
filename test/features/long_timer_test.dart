@@ -144,6 +144,16 @@ void main() {
       expect(find.text('타이머가 오래 켜져 있어요'), findsNothing);
     });
 
+    testWidgets('창의 버튼은 휴대폰 아래 탐색 막대에 가리지 않아요', (tester) async {
+      tester.view.viewPadding = const FakeViewPadding(bottom: 48 * 3);
+      tester.view.padding = const FakeViewPadding(bottom: 48 * 3);
+      addTearDown(tester.view.resetViewPadding);
+      addTearDown(tester.view.resetPadding);
+      await openWithTimer(tester, openAt: DateTime(2026, 11, 28, 12, 5));
+      final bottom = tester.getBottomLeft(find.text('계속 재기')).dy;
+      expect(bottom, lessThan(740 - 48));
+    });
+
     testWidgets('켜 둔 채 3시간이 지나면 그때 물어요', (tester) async {
       await openWithTimer(tester, openAt: DateTime(2026, 11, 28, 11));
       expect(find.text('타이머가 오래 켜져 있어요'), findsNothing);
