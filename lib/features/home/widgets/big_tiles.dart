@@ -173,18 +173,25 @@ class NowTile extends StatelessWidget {
                 if (isFocusTime) const Icon(Icons.bolt, size: 18, color: AppColors.onStrong),
               ],
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(s.name, style: AppType.text(13, color: AppColors.onStrong.withValues(alpha: 0.85))),
-                const SizedBox(height: 2),
-                Text(
-                  _shortTitle(t.title, s.name),
-                  style: AppType.text(22, weight: FontWeight.w800, color: AppColors.onStrong),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+            Flexible(
+              child: ScaleDownBox(
+                width: size - AppSpace.bigTilePadding * 2,
+                alignment: Alignment.centerLeft,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(s.name, style: AppType.text(13, color: AppColors.onStrong.withValues(alpha: 0.85))),
+                    const SizedBox(height: 2),
+                    Text(
+                      _shortTitle(t.title, s.name),
+                      style: AppType.text(22, weight: FontWeight.w800, color: AppColors.onStrong),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
             Row(
               children: [

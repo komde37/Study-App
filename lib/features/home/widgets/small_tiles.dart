@@ -93,14 +93,9 @@ class HealthTile extends StatelessWidget {
                   Icon(trendIcon, size: 14, color: trend == Trend.flat ? AppColors.inkFaint : AppColors.ink),
               ],
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            TileFooter(
               children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(_valueText, style: AppType.number(17)),
-                ),
+                Text(_valueText, style: AppType.number(17)),
                 Text(kind.label, style: AppType.text(12, color: AppColors.inkMuted)),
               ],
             ),

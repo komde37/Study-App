@@ -403,15 +403,18 @@ class _EntryTile extends StatelessWidget {
               ],
             ),
             const Spacer(),
-            Text(
-              title,
-              style: AppType.text(
-                12,
-                weight: FontWeight.w700,
-                color: done ? AppColors.inkFaint : AppColors.ink,
-              ).copyWith(height: 1.3, decoration: done ? TextDecoration.lineThrough : null),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+            Flexible(
+              flex: 4,
+              child: Text(
+                title,
+                style: AppType.text(
+                  12,
+                  weight: FontWeight.w700,
+                  color: done ? AppColors.inkFaint : AppColors.ink,
+                ).copyWith(height: 1.3, decoration: done ? TextDecoration.lineThrough : null),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ],
         ),

@@ -292,31 +292,39 @@ class _NudgeTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Semantics(
-            container: true,
-            label: '$_title. $_body',
-            excludeSemantics: true,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          Expanded(
+            child: Semantics(
+              container: true,
+              label: '$_title. $_body',
+              excludeSemantics: true,
+              child: ScaleDownBox(
+                width: size - AppSpace.bigTilePadding * 2,
+                alignment: Alignment.topLeft,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.monitor_heart_outlined, size: 18, color: n == null ? AppColors.ink : accent),
-                    const SizedBox(width: 6),
-                    Text(_title, style: AppType.text(13, weight: FontWeight.w700)),
+                    Row(
+                      children: [
+                        Icon(Icons.monitor_heart_outlined, size: 18, color: n == null ? AppColors.ink : accent),
+                        const SizedBox(width: 6),
+                        Text(_title, style: AppType.text(13, weight: FontWeight.w700)),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      _body,
+                      style: AppType.text(
+                        13,
+                        color: n == null ? AppColors.inkMuted : AppColors.ink,
+                      ).copyWith(height: 1.4),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  _body,
-                  style: AppType.text(13, color: n == null ? AppColors.inkMuted : AppColors.ink).copyWith(height: 1.4),
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+              ),
             ),
           ),
-          const Spacer(),
+          if (n != null) const SizedBox(height: 6),
           if (n != null)
             Row(
               children: [
@@ -496,13 +504,9 @@ class _SubjectGoalTile extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            TileFooter(
               children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(Fmt.hoursMinutes(goal), style: AppType.number(17)),
-                ),
+                Text(Fmt.hoursMinutes(goal), style: AppType.number(17)),
                 Text(
                   '$pct%',
                   style: AppType.number(12, weight: FontWeight.w500, color: AppColors.inkMuted),

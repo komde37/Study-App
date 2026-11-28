@@ -296,19 +296,10 @@ class _StatTile extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Icon(icon, size: 18, color: AppColors.inkMuted),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            TileFooter(
               children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(value, style: AppType.number(17)),
-                ),
-                Text(
-                  label,
-                  style: AppType.text(12, color: AppColors.inkMuted),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                Text(value, style: AppType.number(17)),
+                Text(label, style: AppType.text(12, color: AppColors.inkMuted)),
               ],
             ),
           ],

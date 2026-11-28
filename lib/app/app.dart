@@ -12,6 +12,9 @@ import 'home_controller.dart';
 import 'launch_intent.dart';
 import 'main_shell.dart';
 
+/// 시스템 글씨 크기를 따라가는 최대 배율.
+const maxTextScale = 1.3;
+
 class StudyPlannerApp extends StatelessWidget {
   const StudyPlannerApp({super.key, this.home, this.controller});
 
@@ -31,6 +34,8 @@ class StudyPlannerApp extends StatelessWidget {
       locale: const Locale('ko', 'KR'),
       supportedLocales: const [Locale('ko', 'KR')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      // 타일은 정사각형 고정이라 아주 큰 글씨에서는 넘쳐요. 시스템 글씨 크기는 1.3배까지만 따라가요.
+      builder: (context, child) => MediaQuery.withClampedTextScaling(maxScaleFactor: maxTextScale, child: child!),
       home: c != null ? _LiveHome(controller: c) : HomeScreen(data: home ?? HomeViewData.sample()),
     );
   }

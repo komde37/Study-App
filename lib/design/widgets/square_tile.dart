@@ -54,3 +54,37 @@ class SquareTile extends StatelessWidget {
     );
   }
 }
+
+/// 작은 타일 아래쪽 값과 이름 묶음. 큰 글씨 설정에서 칸이 모자라면 넘치지 않게 통째로 줄여요.
+class TileFooter extends StatelessWidget {
+  const TileFooter({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Flexible(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.bottomLeft,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: children),
+      ),
+    );
+  }
+}
+
+/// 폭은 [width]로 두고(글이 그 폭에서 줄을 바꿔요), 높이가 모자라면 통째로 줄여요. 큰 글씨 설정용.
+class ScaleDownBox extends StatelessWidget {
+  const ScaleDownBox({super.key, required this.width, required this.child, this.alignment = Alignment.center});
+  final double width;
+  final Widget child;
+  final AlignmentGeometry alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: alignment,
+      child: SizedBox(width: width, child: child),
+    );
+  }
+}

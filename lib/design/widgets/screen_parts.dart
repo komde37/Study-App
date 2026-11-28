@@ -171,9 +171,13 @@ class AddTile extends StatelessWidget {
           children: [
             const Icon(Icons.add_rounded, size: 26, color: AppColors.ink),
             const SizedBox(height: 4),
-            Text(
-              label,
-              style: AppType.text(12, weight: FontWeight.w700, color: AppColors.inkMuted),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: AppType.text(12, weight: FontWeight.w700, color: AppColors.inkMuted),
+              ),
             ),
           ],
         ),

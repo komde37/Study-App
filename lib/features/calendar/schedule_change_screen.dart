@@ -224,30 +224,35 @@ class _OptionTile extends StatelessWidget {
       selected: selected,
       semanticLabel: [option.top, option.value, option.bottom].where((s) => s.isNotEmpty).join(' '),
       child: ExcludeSemantics(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              option.top,
-              style: AppType.text(12, weight: FontWeight.w600, color: muted),
-              maxLines: 1,
-            ),
-            const SizedBox(height: 2),
-            if (option.icon != null)
-              Icon(option.icon, size: 20, color: fg)
-            else
+        child: ScaleDownBox(
+          width: size - 16,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                option.top,
+                style: AppType.text(12, weight: FontWeight.w600, color: muted),
+                maxLines: 1,
+              ),
+              const SizedBox(height: 2),
+              if (option.icon != null)
+                Icon(option.icon, size: 20, color: fg)
+              else
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(option.value, style: AppType.number(17, color: fg), maxLines: 1),
+                ),
+              const SizedBox(height: 2),
               FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(option.value, style: AppType.number(17, color: fg), maxLines: 1),
+                child: Text(
+                  option.icon != null ? option.value : option.bottom,
+                  style: AppType.text(12, weight: FontWeight.w700, color: fg),
+                  maxLines: 1,
+                ),
               ),
-            const SizedBox(height: 2),
-            Text(
-              option.icon != null ? option.value : option.bottom,
-              style: AppType.text(12, weight: FontWeight.w700, color: fg),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
