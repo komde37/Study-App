@@ -423,6 +423,9 @@ class HomeController extends ChangeNotifier {
 
   Future<void> stopTimer() => _change(() => study.stopTimer(clock()));
 
+  /// 타이머 탭 "오늘 기록"에서 잘못 잰 기록을 지워요.
+  Future<void> deleteSession(int id) => _change(() => study.deleteSession(id));
+
   /// 처음 화면에서 고른 시험과 과목을 한 번에 저장해요.
   Future<void> finishSetup({ExamInfo? exam, required List<String> subjectNames}) => _change(() async {
     if (exam != null) await study.setExam(exam.name, exam.date);

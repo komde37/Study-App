@@ -288,6 +288,9 @@ class StudyRepository {
             .insert(StudySessionsCompanion.insert(subjectId: subjectId, taskId: Value(taskId), start: now));
       });
 
+  /// 잘못 잰 기록을 지워요.
+  Future<void> deleteSession(int id) => (_db.delete(_db.studySessions)..where((t) => t.id.equals(id))).go();
+
   Future<void> stopTimer(DateTime now) => _db.transaction(() async {
     final running = await (_db.select(_db.studySessions)..where((t) => t.end.isNull())).get();
     for (final r in running) {

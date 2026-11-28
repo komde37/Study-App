@@ -343,6 +343,38 @@ void main() {
     expect(find.text('내 평소 · 기록 모으는 중'), findsOneWidget);
   });
 
+  testWidgets('타이머 탭: 오늘 기록을 눌러 잘못 잰 기록을 지워요(두 번 눌러야 지워요)', (tester) async {
+    setUpView(tester);
+    final (c, _) = await seed(tester);
+    await tester.runAsync(() async {
+      final law = c.studyState.subjects.firstWhere((s) => s.name == '행정법');
+      final eng = c.studyState.subjects.firstWhere((s) => s.name == '영어');
+      await c.study.startTimer(subjectId: law.id, now: DateTime(2026, 11, 28, 9));
+      await c.study.stopTimer(DateTime(2026, 11, 28, 10, 30));
+      await c.study.startTimer(subjectId: eng.id, now: DateTime(2026, 11, 28, 11));
+      await c.study.stopTimer(DateTime(2026, 11, 28, 11, 40));
+      await c.refresh();
+    });
+    await open(tester, c);
+    await goTo(tester, '타이머');
+    await tester.ensureVisible(find.bySemanticsLabel(RegExp('^오늘 기록 2개, 보고 고치기')));
+    await tester.tap(find.bySemanticsLabel(RegExp('^오늘 기록 2개, 보고 고치기')));
+    await tester.pumpAndSettle();
+    expect(find.text('합계 2시간 10분 · 잘못 잰 기록은 지울 수 있어요.'), findsOneWidget);
+    expect(find.text('11:00–11:40 · 40분'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byTooltip('영어 11:00 기록 지우기'));
+    await tester.pumpAndSettle();
+    expect(c.studyState.sessions, hasLength(2), reason: '한 번 누르면 묻기만 해요');
+    await tester.tap(find.text('한 번 더 누르면 지워요'));
+    await settle(tester);
+    expect(c.studyState.sessions, hasLength(1));
+    expect(find.text('11:00–11:40 · 40분'), findsNothing);
+    expect(find.text('합계 1시간 30분 · 잘못 잰 기록은 지울 수 있어요.'), findsOneWidget);
+    expect(c.data.studiedMinutes[c.studyState.subjects.firstWhere((s) => s.name == '영어').id], isNull);
+  });
+
   testWidgets('타이머 탭: 과목을 눌러 재고, 멈추면 오늘 기록에 남아요', (tester) async {
     setUpView(tester);
     final (c, _) = await seed(tester);

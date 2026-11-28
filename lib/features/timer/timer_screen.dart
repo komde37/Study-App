@@ -12,6 +12,7 @@ import '../../domain/format.dart';
 import '../../domain/models.dart';
 import '../home/widgets/big_tiles.dart';
 import '../home/widgets/small_tiles.dart';
+import 'session_log_sheet.dart';
 
 /// 타이머 탭: 재는 중이면 큰 시계, 아니면 지금 할 일이나 과목을 골라 시작해요.
 class TimerScreen extends StatelessWidget {
@@ -30,10 +31,7 @@ class TimerScreen extends StatelessWidget {
     final running = data.running;
     final studied = data.studiedMinutes.values.fold(0, (a, b) => a + b);
     final goal = data.todayGoal;
-    final todaySessions = [
-      for (final s in c.studyState.sessions)
-        if (!s.start.isBefore(today) && !s.running) s,
-    ]..sort((a, b) => b.start.compareTo(a.start));
+    final todaySessions = todaySessionsOf(c);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -132,7 +130,13 @@ class TimerScreen extends StatelessWidget {
                         nowHour: data.now.hour,
                         accent: data.accent.color,
                       ),
-                      _LogTile(size: grid.big, sessions: todaySessions, subjectOf: data.subjectOrNull, now: data.now),
+                      _LogTile(
+                        size: grid.big,
+                        sessions: todaySessions,
+                        subjectOf: data.subjectOrNull,
+                        now: data.now,
+                        onTap: todaySessions.isEmpty ? null : () => showSessionLogSheet(context, c),
+                      ),
                     ],
                   ),
                 ],
@@ -362,11 +366,14 @@ class _TodayTile extends StatelessWidget {
 
 /// 오늘 잰 기록(최근 것부터).
 class _LogTile extends StatelessWidget {
-  const _LogTile({required this.size, required this.sessions, required this.subjectOf, required this.now});
+  const _LogTile({required this.size, required this.sessions, required this.subjectOf, required this.now, this.onTap});
   final double size;
   final List<StudySession> sessions;
   final Subject? Function(String id) subjectOf;
   final DateTime now;
+
+  /// 누르면 오늘 기록 전체를 보고 지울 수 있어요.
+  final VoidCallback? onTap;
 
   static const _rowHeight = 24.0;
 
@@ -377,6 +384,8 @@ class _LogTile extends StatelessWidget {
       color: AppColors.tile,
       radius: AppRadius.bigTile,
       padding: AppSpace.bigTilePadding,
+      onTap: onTap,
+      semanticLabel: onTap == null ? null : '오늘 기록 ${sessions.length}개, 보고 고치기',
       child: LayoutBuilder(
         builder: (context, box) {
           final fit = ((box.maxHeight - 26) / _rowHeight).floor().clamp(0, 6);
@@ -385,7 +394,13 @@ class _LogTile extends StatelessWidget {
             children: [
               SizedBox(
                 height: 20,
-                child: Text('오늘 기록', style: AppType.text(13, weight: FontWeight.w700)),
+                child: Row(
+                  children: [
+                    Text('오늘 기록', style: AppType.text(13, weight: FontWeight.w700)),
+                    const Spacer(),
+                    if (onTap != null) const Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.inkMuted),
+                  ],
+                ),
               ),
               const SizedBox(height: 6),
               if (sessions.isEmpty)
