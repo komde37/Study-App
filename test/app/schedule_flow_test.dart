@@ -188,6 +188,58 @@ void main() {
     expect(reminders.scheduled, isEmpty);
   });
 
+  test('알림 권한을 거절하면 알림이 꺼져 있다고 알리고, 누르면 설정 화면을 열어요', () async {
+    reminders
+      ..on = false
+      ..allowOnRequest = false;
+    await c.refresh();
+    // 울릴 알림이 없으면 꺼져 있어도 알리지 않아요.
+    expect(c.data.remindersOff, isFalse);
+
+    await addReview();
+    expect(reminders.permissionRequests, 1);
+    expect(c.data.remindersOff, isTrue);
+
+    // 이미 물어봤으니 권한 창 대신 설정 화면으로 가요.
+    await c.turnOnReminders();
+    expect(reminders.permissionRequests, 1);
+    expect(calendar.settingsOpened, 1);
+
+    // 설정에서 켜고 돌아오면 앱이 다시 읽으면서 안내가 사라져요.
+    reminders.on = true;
+    await c.refresh();
+    expect(c.data.remindersOff, isFalse);
+  });
+
+  test('처음 묻는 권한 창에서 허용하면 안내 없이 지나가요', () async {
+    reminders.on = false;
+    await addReview();
+    expect(reminders.permissionRequests, 1);
+    expect(c.data.remindersOff, isFalse);
+  });
+
+  test('아직 묻지 않았는데 꺼져 있으면 안내를 눌렀을 때 권한 창부터 띄워요', () async {
+    // 다른 기기에서 옮겨 온 데이터처럼 시각이 있는 할 일이 이미 있는 경우.
+    await StudyRepository(db).addTask(subjectId: lawId, title: '단어', day: today, start: t(28, 11));
+    reminders.on = false;
+    await c.refresh();
+    expect(c.data.remindersOff, isTrue);
+    expect(reminders.permissionRequests, 0);
+
+    await c.turnOnReminders();
+    expect(reminders.permissionRequests, 1);
+    expect(calendar.settingsOpened, 0);
+    expect(c.data.remindersOff, isFalse);
+  });
+
+  test('알림이 켜졌는지 알 수 없으면 안내하지 않아요', () async {
+    reminders.on = null;
+    await addReview();
+    reminders.on = null;
+    await c.refresh();
+    expect(c.data.remindersOff, isFalse);
+  });
+
   test('백그라운드 확인: 바뀐 일정은 한 번만 알리고, 알림 예약은 다시 채워요', () async {
     await addReview();
     calendar.events = [lesson(t(28, 15))];

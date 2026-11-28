@@ -253,6 +253,41 @@ void main() {
     expect(find.text('일정이 바뀌었어요'), findsOneWidget);
   });
 
+  testWidgets('캘린더 탭: 알림이 꺼져 있으면 빨간 점과 안내 타일로 알리고, 누르면 설정을 열어요', (tester) async {
+    for (final size in const [Size(390, 844), Size(360, 740)]) {
+      setUpView(tester, size);
+      final db = memoryDb();
+      addTearDown(db.close);
+      final calendar = FakeCalendarSource();
+      final reminders = FakeReminders()..on = false;
+      final c = controllerWith(FakeHealthSource(), clock: () => now, db: db, calendar: calendar, reminders: reminders);
+      await tester.runAsync(() async {
+        final repo = StudyRepository(db);
+        final law = await repo.addSubject(name: '행정법');
+        await repo.addTask(subjectId: law.id, title: '기출 2회독', day: today, start: DateTime(2026, 11, 28, 16));
+        await repo.setSetting(HomeController.notifyAskedKey, '1');
+        await c.refresh();
+      });
+      await open(tester, c);
+      expect(visibleBadges(tester), 1);
+
+      await goTo(tester, '캘린더');
+      expect(find.text('알림이 꺼져 있어요'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: '알림 안내 $size');
+      await tester.tap(find.bySemanticsLabel(RegExp('^알림이 꺼져 있어요')));
+      await settle(tester);
+      expect(calendar.settingsOpened, 1);
+
+      // 설정에서 켜고 돌아오면 안내와 점이 사라져요.
+      reminders.on = true;
+      await tester.runAsync(c.refresh);
+      await tester.pumpAndSettle();
+      expect(find.text('알림이 꺼져 있어요'), findsNothing);
+      expect(visibleBadges(tester), 0);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('건강 탭: 연결 끊기는 한 번 더 눌러야 하고, 끊으면 연결하기로 바뀌어요', (tester) async {
     setUpView(tester);
     final (c, source) = await seed(tester);

@@ -33,7 +33,7 @@ class _MainShellState extends State<MainShell> {
     final bar = AppTabBar(
       current: _tab,
       onSelect: _go,
-      badges: {if (data.changeCount > 0) AppTab.calendar, if (data.goalNudge != null) AppTab.goal},
+      badges: {if (data.changeCount > 0 || data.remindersOff) AppTab.calendar, if (data.goalNudge != null) AppTab.goal},
     );
     final screen = switch (_tab) {
       AppTab.home => HomeScreen(

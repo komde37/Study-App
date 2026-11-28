@@ -46,6 +46,7 @@ class HomeController extends ChangeNotifier {
   List<CalendarEvent> _events = const [];
   List<ScheduleChange> _changes = const [];
   List<PlannedReminder>? _planned;
+  bool _remindersOff = false;
   StudyState _study = const StudyState();
   bool _studyLoaded = false;
   Future<void>? _running;
@@ -112,15 +113,37 @@ class HomeController extends ChangeNotifier {
   }
 
   /// 가까운 3일치 할 일 알림을 다시 잡아요. 계획이 그대로면 건드리지 않아요.
+  ///
+  /// 울릴 알림이 있는데 휴대폰 설정에서 알림이 꺼져 있으면 캘린더 탭에 알려요.
   Future<void> _replanReminders() async {
     try {
       final planned = await planUpcomingReminders(study: study, subjects: _study.subjects, now: clock());
+      final off = planned.isNotEmpty && await reminders.enabled() == false;
+      if (off != _remindersOff) {
+        _remindersOff = off;
+        _rebuild();
+      }
       final last = _planned;
       if (last != null && listEquals(last, planned)) return;
       await reminders.replaceAll(planned);
       _planned = planned;
     } catch (e, st) {
       debugPrint('알림을 예약하지 못했어요: $e\n$st');
+    }
+  }
+
+  /// "알림이 꺼져 있어요"를 눌렀을 때. 아직 물어본 적이 없으면 권한 창을 띄우고,
+  /// 이미 거절했으면 앱 설정 화면을 열어요(돌아오면 앱이 다시 읽어요).
+  Future<void> turnOnReminders() async {
+    try {
+      if (await study.setting(notifyAskedKey) == null) {
+        await _askNotifyOnce();
+        await _replanReminders();
+      } else {
+        await calendar.openSettings();
+      }
+    } catch (e) {
+      debugPrint('알림을 켜지 못했어요: $e');
     }
   }
 
@@ -288,16 +311,19 @@ class HomeController extends ChangeNotifier {
         );
       }
     });
-    if (start != null) await _askNotifyOnce();
+    if (start != null && await _askNotifyOnce()) await _replanReminders();
   }
 
-  Future<void> _askNotifyOnce() async {
+  /// 처음 한 번만 알림 권한을 물어요. 물어봤으면 true.
+  Future<bool> _askNotifyOnce() async {
     try {
-      if (await study.setting(notifyAskedKey) != null) return;
+      if (await study.setting(notifyAskedKey) != null) return false;
       await study.setSetting(notifyAskedKey, '1');
       await reminders.requestPermission();
+      return true;
     } catch (e) {
       debugPrint('알림 권한을 묻지 못했어요: $e');
+      return false;
     }
   }
 
@@ -358,6 +384,7 @@ class HomeController extends ChangeNotifier {
       events: _events,
       calendarAccess: _calendarAccess,
       changeCount: _changes.length,
+      remindersOff: _remindersOff,
     );
     notifyListeners();
   }

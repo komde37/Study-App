@@ -53,13 +53,23 @@ class FakeReminders implements ReminderScheduler {
   int permissionRequests = 0;
   final changedShown = <int>[];
 
+  /// 휴대폰 설정에서 알림을 켰는지. 테스트에서 끌 수 있어요.
+  bool? on = true;
+
+  /// 권한 창에서 허용할지.
+  bool allowOnRequest = true;
+
   @override
   Future<void> init() async {}
 
   @override
+  Future<bool?> enabled() async => on;
+
+  @override
   Future<bool> requestPermission() async {
     permissionRequests++;
-    return true;
+    on = allowOnRequest;
+    return allowOnRequest;
   }
 
   @override

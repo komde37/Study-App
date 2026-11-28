@@ -33,6 +33,7 @@ class HomeViewData {
     this.changeCount = 0,
     this.todayGoalFactor = 1,
     this.goalNudge,
+    this.remindersOff = false,
   }) : focus = bestFocusWindow(focusMinutesByHour);
 
   factory HomeViewData.sample({SampleData? source, AccentColor accent = AccentColor.blue}) {
@@ -64,6 +65,7 @@ class HomeViewData {
     List<CalendarEvent> events = const [],
     CalendarAccess? calendarAccess,
     int changeCount = 0,
+    bool remindersOff = false,
   }) {
     final h = health ?? const HealthSnapshot(today: DailyHealth(), history: []);
     final today = DateTime(now.year, now.month, now.day);
@@ -93,6 +95,7 @@ class HomeViewData {
       changeCount: changeCount,
       todayGoalFactor: study.dailyGoalMinutes > 0 ? study.goalOn(today) / study.dailyGoalMinutes : 1,
       goalNudge: study.suggestGoals && !study.answeredNudgeOn(today) ? goalNudgeFor(h.condition.score) : null,
+      remindersOff: remindersOff,
     );
   }
 
@@ -129,6 +132,9 @@ class HomeViewData {
 
   /// 아직 답하지 않은 컨디션 제안(오늘 목표 30분 늘리기·줄이기).
   final GoalNudge? goalNudge;
+
+  /// 울릴 할 일 알림이 있는데 휴대폰 설정에서 알림이 꺼져 있어요.
+  final bool remindersOff;
 
   /// 과목의 오늘 목표(분). 컨디션 제안을 반영해 비율대로 나눠요.
   int todayGoalOf(Subject s) => (s.dailyGoalMinutes * todayGoalFactor).round();

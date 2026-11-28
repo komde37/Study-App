@@ -94,6 +94,7 @@ class NoteTile extends StatelessWidget {
     required this.title,
     required this.body,
     this.onTap,
+    this.alert = false,
   });
 
   final double size;
@@ -101,6 +102,9 @@ class NoteTile extends StatelessWidget {
   final String title;
   final String body;
   final VoidCallback? onTap;
+
+  /// 놓치면 안 되는 안내. 아이콘을 빨간색으로 칠해요.
+  final bool alert;
 
   @override
   Widget build(BuildContext context) {
@@ -124,7 +128,7 @@ class NoteTile extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Icon(icon, size: 20, color: AppColors.ink),
+                      Icon(icon, size: 20, color: alert ? AppColors.alert : AppColors.ink),
                       const Spacer(),
                       if (onTap != null) const Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.inkMuted),
                     ],

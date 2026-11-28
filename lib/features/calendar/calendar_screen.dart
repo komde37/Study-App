@@ -158,6 +158,23 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         ),
                       ],
                     ),
+                    if (data.remindersOff) ...[
+                      const SizedBox(height: AppSpace.gap),
+                      TileRow(
+                        fill: 2,
+                        slot: grid.big,
+                        children: [
+                          NoteTile(
+                            size: grid.big,
+                            icon: Icons.notifications_off_outlined,
+                            title: '알림이 꺼져 있어요',
+                            body: '시각을 정한 할 일 알림이 울리지 않아요. 눌러서 알림을 켜 주세요.',
+                            alert: true,
+                            onTap: c.turnOnReminders,
+                          ),
+                        ],
+                      ),
+                    ],
                     SectionLabel('$dayName 시간표'),
                     TileWrap(
                       perRow: 4,

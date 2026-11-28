@@ -10,6 +10,9 @@ abstract interface class ReminderScheduler {
   /// 알림 권한 창(안드로이드 13 이상, iOS). 이미 정했으면 창 없이 결과만 돌려줘요.
   Future<bool> requestPermission();
 
+  /// 알림이 켜져 있는지. 알 수 없으면 null.
+  Future<bool?> enabled();
+
   /// 예약해 둔 할 일 알림을 다 지우고 [reminders]로 다시 잡아요.
   Future<void> replaceAll(List<PlannedReminder> reminders);
 

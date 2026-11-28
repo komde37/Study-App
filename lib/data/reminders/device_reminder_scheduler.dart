@@ -62,6 +62,16 @@ class DeviceReminderScheduler implements ReminderScheduler {
   }
 
   @override
+  Future<bool?> enabled() async {
+    await init();
+    final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    if (android != null) return android.areNotificationsEnabled();
+    final ios = _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
+    if (ios != null) return (await ios.checkPermissions())?.isEnabled;
+    return null;
+  }
+
+  @override
   Future<void> replaceAll(List<PlannedReminder> reminders) async {
     await init();
     await _plugin.cancelAllPendingNotifications();
