@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show SystemChrome;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:study_planner/app/app.dart';
@@ -83,6 +84,12 @@ void main() {
     expect(find.text('7:10'), findsOneWidget);
     expect(find.text('평소와 비슷해요'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('흰 바탕이라 상태 표시줄과 탐색 막대 아이콘을 검게 그려요', (tester) async {
+    await pumpAt(tester, const Size(390, 844));
+    expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.dark);
+    expect(SystemChrome.latestStyle?.systemNavigationBarIconBrightness, Brightness.dark);
   });
 
   testWidgets('할 일을 체크하면 완료 수가 올라가요', (tester) async {

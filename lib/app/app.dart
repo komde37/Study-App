@@ -1,4 +1,4 @@
-import 'package:flutter/services.dart' show SystemNavigator;
+import 'package:flutter/services.dart' show SystemNavigator, SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 
 import '../design/theme.dart';
@@ -16,6 +16,17 @@ import 'main_shell.dart';
 
 /// 시스템 글씨 크기를 따라가는 최대 배율.
 const maxTextScale = 1.3;
+
+/// 흰 바탕이라 위 상태 표시줄과 아래 탐색 막대의 아이콘을 검게 그려요.
+/// 앱 바가 없어서 따로 정하지 않으면 흰 아이콘이 흰 바탕에 묻힐 수 있어요(안드로이드 15부터 화면 끝까지 그려요).
+const _systemBars = SystemUiOverlayStyle(
+  statusBarColor: Color(0x00000000),
+  statusBarIconBrightness: Brightness.dark,
+  statusBarBrightness: Brightness.light,
+  systemNavigationBarColor: AppColors.background,
+  systemNavigationBarIconBrightness: Brightness.dark,
+  systemNavigationBarDividerColor: Color(0x00000000),
+);
 
 class StudyPlannerApp extends StatelessWidget {
   const StudyPlannerApp({super.key, this.home, this.controller});
@@ -37,7 +48,10 @@ class StudyPlannerApp extends StatelessWidget {
       supportedLocales: const [Locale('ko', 'KR')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       // 타일은 정사각형 고정이라 아주 큰 글씨에서는 넘쳐요. 시스템 글씨 크기는 1.3배까지만 따라가요.
-      builder: (context, child) => MediaQuery.withClampedTextScaling(maxScaleFactor: maxTextScale, child: child!),
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: _systemBars,
+        child: MediaQuery.withClampedTextScaling(maxScaleFactor: maxTextScale, child: child!),
+      ),
       home: c != null ? _LiveHome(controller: c) : HomeScreen(data: home ?? HomeViewData.sample()),
     );
   }
