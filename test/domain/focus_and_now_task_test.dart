@@ -103,6 +103,20 @@ void main() {
       expect(Fmt.dday(DateTime(2026, 11, 28, 23), DateTime(2027, 3, 20)), 'D-112');
       expect(Fmt.dday(DateTime(2027, 3, 20), DateTime(2027, 3, 20)), 'D-day');
     });
+    test('일정 시간', () {
+      DateTime t(int day, int h, [int m = 0]) => DateTime(2026, 11, day, h, m);
+      expect(Fmt.span(t(28, 18), t(28, 20)), '18–20시');
+      expect(Fmt.span(t(28, 18, 30), t(28, 20)), '18:30–20:00');
+      expect(Fmt.span(t(28, 22), t(29, 0)), '22–24시', reason: '자정에 끝나면 24시');
+      expect(Fmt.span(t(28, 22), t(29, 0), day: DateTime(2026, 11, 28)), '22–24시');
+      // 자정을 넘기는 일정은 날마다 그날 몫만.
+      expect(Fmt.span(t(28, 23), t(29, 1), day: DateTime(2026, 11, 28)), '23시~');
+      expect(Fmt.span(t(28, 23), t(29, 1, 30), day: DateTime(2026, 11, 29)), '~01:30');
+      // 금요일 9시부터 일요일 18시까지면 토요일은 종일.
+      expect(Fmt.span(t(27, 9), t(29, 18), day: DateTime(2026, 11, 28)), '종일');
+      expect(Fmt.span(t(27, 9), t(29, 18), day: DateTime(2026, 11, 29)), '~18시');
+      expect(Fmt.span(t(27, 22), t(29, 0), day: DateTime(2026, 11, 28)), '종일');
+    });
     test('수면 시간', () => expect(Fmt.hoursMinutes(430), '7:10'));
     test('걸음', () {
       expect(Fmt.steps(6240), '6.2k');

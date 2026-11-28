@@ -335,7 +335,11 @@ class AgendaTile extends StatelessWidget {
     this.emptyText = '남은 일정이 없어요',
     this.calendarPrompt,
     this.onCalendarTap,
+    this.day,
   });
+
+  /// 보여 주는 날. 그날 밖으로 이어지는 일정은 그날 몫만 말해요("~9시", "23시~").
+  final DateTime? day;
 
   final double size;
   final String title;
@@ -428,7 +432,7 @@ class AgendaTile extends StatelessWidget {
               for (final e in shown)
                 SizedBox(
                   height: _rowHeight,
-                  child: _AgendaRow(entry: e, subjectOf: subjectOf, onToggle: onToggle, onEdit: onEdit),
+                  child: _AgendaRow(entry: e, day: day, subjectOf: subjectOf, onToggle: onToggle, onEdit: onEdit),
                 ),
               if (showPrompt) ...[
                 if (shown.isNotEmpty) const Spacer(),
@@ -446,12 +450,13 @@ class AgendaTile extends StatelessWidget {
 }
 
 class _AgendaRow extends StatelessWidget {
-  const _AgendaRow({required this.entry, required this.subjectOf, required this.onToggle, this.onEdit});
+  const _AgendaRow({required this.entry, required this.subjectOf, required this.onToggle, this.onEdit, this.day});
 
   final AgendaEntry entry;
   final Subject? Function(String id) subjectOf;
   final ValueChanged<String> onToggle;
   final ValueChanged<String>? onEdit;
+  final DateTime? day;
 
   @override
   Widget build(BuildContext context) {
@@ -468,7 +473,7 @@ class _AgendaRow extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                '${event.title} ${Fmt.span(event.start, event.end, allDay: event.allDay)}',
+                '${event.title} ${Fmt.span(event.start, event.end, allDay: event.allDay, day: day)}',
                 style: AppType.text(13, color: AppColors.inkMuted),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

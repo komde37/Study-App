@@ -66,11 +66,25 @@ abstract final class Fmt {
     };
   }
 
-  /// 일정 시간: 둘 다 정각이면 "18–22시", 아니면 "18:30–22:00". 종일 일정은 "종일".
-  static String span(DateTime start, DateTime end, {bool allDay = false}) {
+  /// 일정 시간: 둘 다 정각이면 "18–22시", 아니면 "18:30–22:00". 종일 일정은 "종일". 자정에 끝나면 "22–24시".
+  ///
+  /// [day]를 주면 그날 밖으로 이어지는 일정은 그날 몫만 말해요: 전날부터 이어지면 "~9시",
+  /// 다음 날로 넘어가면 "23시~", 그날을 통째로 덮으면 "종일".
+  static String span(DateTime start, DateTime end, {bool allDay = false, DateTime? day}) {
     if (allDay) return '종일';
-    if (start.minute == 0 && end.minute == 0) return '${start.hour}–${end.hour}시';
-    return '${time(start)}–${time(end)}';
+    String at(DateTime t) => t.minute == 0 ? '${t.hour}시' : time(t);
+    if (day != null) {
+      final from = DateTime(day.year, day.month, day.day);
+      final to = DateTime(day.year, day.month, day.day + 1);
+      final before = start.isBefore(from);
+      if (before && !end.isBefore(to)) return '종일';
+      if (before) return '~${at(end)}';
+      if (end.isAfter(to)) return '${at(start)}~';
+    }
+    // 자정에 끝나면 0시 대신 24시로 써요.
+    final endHour = end.hour == 0 && end.minute == 0 && end.isAfter(start) ? 24 : end.hour;
+    if (start.minute == 0 && end.minute == 0) return '${start.hour}–$endHour시';
+    return '${time(start)}–${endHour.toString().padLeft(2, '0')}:${end.minute.toString().padLeft(2, '0')}';
   }
 
   /// 오늘이면 "14:00", 아니면 "내일 9:00", "12월 1일 9:00".

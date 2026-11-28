@@ -352,6 +352,35 @@ void main() {
     expect(find.text('학원 수업'), findsOneWidget);
   });
 
+  testWidgets('며칠에 걸친 일정과 자정을 넘기는 일정은 그날 몫만 시간으로 보여요', (tester) async {
+    setUpView(tester);
+    final db = memoryDb();
+    addTearDown(db.close);
+    final calendar = FakeCalendarSource(
+      events: [
+        // 금요일 9시부터 일요일 18시까지. 오늘(토요일)은 하루 종일이에요.
+        CalendarEvent(id: 'camp', title: '기숙 캠프', start: DateTime(2026, 11, 27, 9), end: DateTime(2026, 11, 29, 18)),
+        CalendarEvent(id: 'night', title: '야간 자습', start: DateTime(2026, 11, 28, 23), end: DateTime(2026, 11, 29, 1)),
+      ],
+    );
+    final c = controllerWith(FakeHealthSource(), clock: () => now, db: db, calendar: calendar);
+    await tester.runAsync(() async {
+      await StudyRepository(db).addSubject(name: '행정법');
+      await c.refresh();
+    });
+    await open(tester, c);
+    expect(find.text('기숙 캠프 종일'), findsOneWidget);
+    expect(find.text('야간 자습 23시~'), findsOneWidget);
+
+    await goTo(tester, '캘린더');
+    expect(find.text('종일'), findsOneWidget);
+    expect(find.text('23시~'), findsOneWidget);
+    await tester.tap(find.text('29'));
+    await tester.pumpAndSettle();
+    expect(find.text('~18시'), findsOneWidget);
+    expect(find.text('~1시'), findsOneWidget);
+  });
+
   testWidgets('건강 탭: 연결 끊기는 한 번 더 눌러야 하고, 끊으면 연결하기로 바뀌어요', (tester) async {
     setUpView(tester);
     final (c, source) = await seed(tester);

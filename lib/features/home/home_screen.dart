@@ -279,6 +279,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         emptyText: c != null && visibleTasks.isEmpty ? '+를 눌러\n할 일을 추가해요' : '남은 일정이 없어요',
                         calendarPrompt: c == null || selected != null ? null : data.calendarPrompt,
                         onCalendarTap: c?.connectCalendar,
+                        day: selectedDate,
                       ),
                       FocusTile(
                         size: grid.big,

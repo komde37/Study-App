@@ -121,6 +121,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             Widget tile(_Entry e) => _EntryTile(
               size: grid.small,
               entry: e,
+              day: _selectedDate,
               subject: e.task == null ? null : data.subjectOrNull(e.task!.subjectId),
               onTap: e.task == null ? null : () => _editTask(e.task!),
               onLongPress: e.task == null ? null : () => c.setTaskDone(e.task!.id, !e.task!.done),
@@ -422,9 +423,17 @@ class _CalendarLinkTile extends StatelessWidget {
 
 /// 일정이나 할 일 하나: 위에 시각, 아래에 이름. 할 일은 과목 색, 캘린더 일정은 회색이에요.
 class _EntryTile extends StatelessWidget {
-  const _EntryTile({required this.size, required this.entry, required this.subject, this.onTap, this.onLongPress});
+  const _EntryTile({
+    required this.size,
+    required this.entry,
+    required this.day,
+    required this.subject,
+    this.onTap,
+    this.onLongPress,
+  });
   final double size;
   final _Entry entry;
+  final DateTime day;
   final Subject? subject;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -437,7 +446,7 @@ class _EntryTile extends StatelessWidget {
     final main = subject?.palette.main ?? AppColors.ink;
     final String when;
     if (e != null) {
-      when = Fmt.span(e.start, e.end, allDay: e.allDay);
+      when = Fmt.span(e.start, e.end, allDay: e.allDay, day: day);
     } else if (t!.start != null) {
       when = Fmt.time(t.start!);
     } else {
