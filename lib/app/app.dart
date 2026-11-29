@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart' show SystemNavigator, SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 
+import '../design/motion.dart';
 import '../design/theme.dart';
 import '../design/tokens.dart';
 import '../domain/schedule_changes.dart';
@@ -8,6 +9,7 @@ import '../features/calendar/schedule_change_screen.dart';
 import '../features/health/privacy_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/home/home_state.dart';
+import '../features/home/widgets/app_tab_bar.dart';
 import '../features/setup/setup_screen.dart';
 import '../features/timer/long_timer_sheet.dart';
 import 'home_controller.dart';
@@ -44,6 +46,8 @@ class StudyPlannerApp extends StatelessWidget {
       title: '수험 플래너',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
+      // 스크롤 끝 처리는 OS를 따라가요(iOS 고무줄, 안드로이드 늘어남).
+      scrollBehavior: const AppScrollBehavior(),
       locale: const Locale('ko', 'KR'),
       supportedLocales: const [Locale('ko', 'KR')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -52,7 +56,12 @@ class StudyPlannerApp extends StatelessWidget {
         value: _systemBars,
         child: MediaQuery.withClampedTextScaling(maxScaleFactor: maxTextScale, child: child!),
       ),
-      home: c != null ? _LiveHome(controller: c) : HomeScreen(data: home ?? HomeViewData.sample()),
+      home: c != null
+          ? _LiveHome(controller: c)
+          : HomeScreen(
+              data: home ?? HomeViewData.sample(),
+              tabBar: const AppTabBar(current: AppTab.home),
+            ),
     );
   }
 }

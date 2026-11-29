@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/home_controller.dart';
+import '../../design/motion.dart';
 import '../../design/tokens.dart';
 import '../../design/typography.dart';
 import '../../design/widgets/screen_parts.dart';
@@ -54,78 +55,87 @@ class GoalScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      extendBody: true,
       bottomNavigationBar: tabBar,
-      body: SafeArea(
-        bottom: false,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final grid = TileGrid(constraints.maxWidth);
-            return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(AppSpace.screenX, 12, AppSpace.screenX, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const ScreenTitle('목표'),
-                  const SizedBox(height: AppSpace.section),
-                  TileRow(
-                    children: [
-                      _ExamTile(size: grid.big, exam: data.exam, today: today, onTap: () => _editExam(context)),
-                      _DailyGoalTile(size: grid.big, base: base, today: study.goalOn(today)),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpace.gap),
-                  TileRow(
-                    children: [
-                      _NudgeTile(
-                        size: grid.big,
-                        accent: data.accent.color,
-                        score: data.healthPrompt == null ? data.condition.score : null,
-                        nudge: data.goalNudge,
-                        answered: study.goalAdjust[today],
-                        suggestOn: study.suggestGoals,
-                        onAnswer: (accept) => c.answerGoalNudge(accept: accept),
-                      ),
-                      _SuggestTile(
-                        size: grid.big,
-                        on: study.suggestGoals,
-                        onTap: () => c.setSuggestGoals(!study.suggestGoals),
-                      ),
-                    ],
-                  ),
-                  SectionLabel(base == 0 ? '과목별 하루 목표' : '과목별 하루 목표 · 합계 ${Fmt.hoursMinutes(base.toDouble())}'),
-                  TileWrap(
-                    perRow: 4,
-                    slot: grid.small,
-                    children: [
-                      for (final s in data.subjects)
-                        _SubjectGoalTile(
-                          size: grid.small,
-                          subject: s,
-                          share: base == 0 ? 0 : s.dailyGoalMinutes / base,
-                          onTap: () => _editSubject(context, s),
+      body: CollapsingTitle(
+        title: '목표',
+        child: SafeArea(
+          bottom: false,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final grid = TileGrid(constraints.maxWidth);
+              return SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpace.screenX,
+                  12,
+                  AppSpace.screenX,
+                  24 + MediaQuery.paddingOf(context).bottom,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const ScreenTitle('목표'),
+                    const SizedBox(height: AppSpace.section),
+                    TileRow(
+                      children: [
+                        _ExamTile(size: grid.big, exam: data.exam, today: today, onTap: () => _editExam(context)),
+                        _DailyGoalTile(size: grid.big, base: base, today: study.goalOn(today)),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpace.gap),
+                    TileRow(
+                      children: [
+                        _NudgeTile(
+                          size: grid.big,
+                          accent: data.accent.color,
+                          score: data.healthPrompt == null ? data.condition.score : null,
+                          nudge: data.goalNudge,
+                          answered: study.goalAdjust[today],
+                          suggestOn: study.suggestGoals,
+                          onAnswer: (accept) => c.answerGoalNudge(accept: accept),
                         ),
-                      AddTile(size: grid.small, label: '과목 추가', onTap: () => _addSubject(context)),
-                    ],
-                  ),
-                  const SectionLabel('포인트 색'),
-                  TileRow(
-                    fill: 4,
-                    slot: grid.small,
-                    children: [
-                      for (final a in AccentColor.values)
-                        _AccentTile(
-                          size: grid.small,
-                          color: a.color,
-                          name: _accentNames[a]!,
-                          selected: a == data.accent,
-                          onTap: () => c.setAccent(a),
+                        _SuggestTile(
+                          size: grid.big,
+                          on: study.suggestGoals,
+                          onTap: () => c.setSuggestGoals(!study.suggestGoals),
                         ),
-                    ],
-                  ),
-                ],
-              ),
-            );
-          },
+                      ],
+                    ),
+                    SectionLabel(base == 0 ? '과목별 하루 목표' : '과목별 하루 목표 · 합계 ${Fmt.hoursMinutes(base.toDouble())}'),
+                    TileWrap(
+                      perRow: 4,
+                      slot: grid.small,
+                      children: [
+                        for (final s in data.subjects)
+                          _SubjectGoalTile(
+                            size: grid.small,
+                            subject: s,
+                            share: base == 0 ? 0 : s.dailyGoalMinutes / base,
+                            onTap: () => _editSubject(context, s),
+                          ),
+                        AddTile(size: grid.small, label: '과목 추가', onTap: () => _addSubject(context)),
+                      ],
+                    ),
+                    const SectionLabel('포인트 색'),
+                    TileRow(
+                      fill: 4,
+                      slot: grid.small,
+                      children: [
+                        for (final a in AccentColor.values)
+                          _AccentTile(
+                            size: grid.small,
+                            color: a.color,
+                            name: _accentNames[a]!,
+                            selected: a == data.accent,
+                            onTap: () => c.setAccent(a),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
       ),
     );

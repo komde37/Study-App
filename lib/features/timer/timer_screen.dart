@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/home_controller.dart';
+import '../../design/motion.dart';
 import '../../design/tokens.dart';
 import '../../design/typography.dart';
 import '../../design/widgets/progress_ring.dart';
@@ -36,114 +37,123 @@ class TimerScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      extendBody: true,
       bottomNavigationBar: tabBar,
-      body: SafeArea(
-        bottom: false,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final grid = TileGrid(constraints.maxWidth);
-            final full = grid.big * 2 + AppSpace.gap;
-            return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(AppSpace.screenX, 12, AppSpace.screenX, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ScreenTitle(
-                    '타이머',
-                    trailing: Semantics(
-                      label: '오늘 ${Fmt.duration(studied.toDouble())} 공부, 목표 ${Fmt.duration(goal.toDouble())}',
-                      excludeSemantics: true,
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: '오늘 ',
-                              style: AppType.text(13, color: AppColors.inkMuted),
-                            ),
-                            TextSpan(text: Fmt.hoursMinutes(studied.toDouble()), style: AppType.number(15)),
-                            TextSpan(
-                              text: ' / ${Fmt.hoursMinutes(goal.toDouble())}',
-                              style: AppType.number(13, weight: FontWeight.w500, color: AppColors.inkMuted),
-                            ),
-                          ],
+      body: CollapsingTitle(
+        title: '타이머',
+        child: SafeArea(
+          bottom: false,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final grid = TileGrid(constraints.maxWidth);
+              final full = grid.big * 2 + AppSpace.gap;
+              return SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpace.screenX,
+                  12,
+                  AppSpace.screenX,
+                  24 + MediaQuery.paddingOf(context).bottom,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ScreenTitle(
+                      '타이머',
+                      trailing: Semantics(
+                        label: '오늘 ${Fmt.duration(studied.toDouble())} 공부, 목표 ${Fmt.duration(goal.toDouble())}',
+                        excludeSemantics: true,
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: '오늘 ',
+                                style: AppType.text(13, color: AppColors.inkMuted),
+                              ),
+                              TextSpan(text: Fmt.hoursMinutes(studied.toDouble()), style: AppType.number(15)),
+                              TextSpan(
+                                text: ' / ${Fmt.hoursMinutes(goal.toDouble())}',
+                                style: AppType.number(13, weight: FontWeight.w500, color: AppColors.inkMuted),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: AppSpace.section),
-                  if (running != null)
-                    _RunningHero(
-                      size: full,
-                      session: running,
-                      subject: data.subjectOrNull(running.subjectId),
-                      task: todayTasks.where((t) => t.id == running.taskId).firstOrNull,
-                      subjectProgress: data.subjectOrNull(running.subjectId) == null
-                          ? 0
-                          : data.progressOf(running.subjectId),
-                      clock: c.clock,
-                      onStop: c.stopTimer,
-                      onDone: running.taskId == null
-                          ? null
-                          : () async {
-                              await c.stopTimer();
-                              await c.setTaskDone(running.taskId!, true);
-                            },
-                    )
-                  else
-                    TileRow(
+                    const SizedBox(height: AppSpace.section),
+                    if (running != null)
+                      _RunningHero(
+                        size: full,
+                        session: running,
+                        subject: data.subjectOrNull(running.subjectId),
+                        task: todayTasks.where((t) => t.id == running.taskId).firstOrNull,
+                        subjectProgress: data.subjectOrNull(running.subjectId) == null
+                            ? 0
+                            : data.progressOf(running.subjectId),
+                        clock: c.clock,
+                        onStop: c.stopTimer,
+                        onDone: running.taskId == null
+                            ? null
+                            : () async {
+                                await c.stopTimer();
+                                await c.setTaskDone(running.taskId!, true);
+                              },
+                      )
+                    else
+                      TileRow(
+                        children: [
+                          NowTile(
+                            size: grid.big,
+                            task: nowTask,
+                            subject: nowTask == null ? null : data.subjectOrNull(nowTask.subjectId),
+                            isFocusTime: data.nowIsFocusTime,
+                            onTap: nowTask == null
+                                ? null
+                                : () => c.startTimer(subjectId: nowTask.subjectId, taskId: nowTask.id),
+                            emptyText: '아래에서 과목을\n골라 시작해요',
+                          ),
+                          _TodayTile(size: grid.big, studied: studied, goal: goal, accent: data.accent.color),
+                        ],
+                      ),
+                    SectionLabel(running == null ? '과목 골라 시작하기' : '과목'),
+                    TileWrap(
+                      perRow: 4,
+                      slot: grid.small,
                       children: [
-                        NowTile(
-                          size: grid.big,
-                          task: nowTask,
-                          subject: nowTask == null ? null : data.subjectOrNull(nowTask.subjectId),
-                          isFocusTime: data.nowIsFocusTime,
-                          onTap: nowTask == null
-                              ? null
-                              : () => c.startTimer(subjectId: nowTask.subjectId, taskId: nowTask.id),
-                          emptyText: '아래에서 과목을\n골라 시작해요',
-                        ),
-                        _TodayTile(size: grid.big, studied: studied, goal: goal, accent: data.accent.color),
+                        for (final s in data.subjects)
+                          SubjectTile(
+                            size: grid.small,
+                            subject: s,
+                            progress: data.progressOf(s.id),
+                            selected: running?.subjectId == s.id,
+                            actionLabel: running?.subjectId == s.id ? '타이머 멈추기' : '타이머 시작',
+                            onTap: () => running?.subjectId == s.id ? c.stopTimer() : c.startTimer(subjectId: s.id),
+                          ),
                       ],
                     ),
-                  SectionLabel(running == null ? '과목 골라 시작하기' : '과목'),
-                  TileWrap(
-                    perRow: 4,
-                    slot: grid.small,
-                    children: [
-                      for (final s in data.subjects)
-                        SubjectTile(
-                          size: grid.small,
-                          subject: s,
-                          progress: data.progressOf(s.id),
-                          selected: running?.subjectId == s.id,
-                          actionLabel: running?.subjectId == s.id ? '타이머 멈추기' : '타이머 시작',
-                          onTap: () => running?.subjectId == s.id ? c.stopTimer() : c.startTimer(subjectId: s.id),
+                    const SizedBox(height: AppSpace.section + 4),
+                    TileRow(
+                      children: [
+                        FocusTile(
+                          size: grid.big,
+                          focus: data.focus,
+                          minutesByHour: data.focusMinutesByHour,
+                          nowHour: data.now.hour,
+                          accent: data.accent.color,
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpace.section + 4),
-                  TileRow(
-                    children: [
-                      FocusTile(
-                        size: grid.big,
-                        focus: data.focus,
-                        minutesByHour: data.focusMinutesByHour,
-                        nowHour: data.now.hour,
-                        accent: data.accent.color,
-                      ),
-                      _LogTile(
-                        size: grid.big,
-                        sessions: todaySessions,
-                        subjectOf: data.subjectOrNull,
-                        now: data.now,
-                        onTap: todaySessions.isEmpty ? null : () => showSessionLogSheet(context, c),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            );
-          },
+                        _LogTile(
+                          size: grid.big,
+                          sessions: todaySessions,
+                          subjectOf: data.subjectOrNull,
+                          now: data.now,
+                          onTap: todaySessions.isEmpty ? null : () => showSessionLogSheet(context, c),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
       ),
     );

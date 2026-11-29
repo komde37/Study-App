@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/home_controller.dart';
 import '../../data/calendar/calendar_source.dart';
+import '../../design/motion.dart';
 import '../../design/tokens.dart';
 import '../../design/typography.dart';
 import '../../design/widgets/progress_ring.dart';
@@ -112,96 +113,105 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      extendBody: true,
       bottomNavigationBar: widget.tabBar,
-      body: SafeArea(
-        bottom: false,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final grid = TileGrid(constraints.maxWidth);
-            Widget tile(_Entry e) => _EntryTile(
-              size: grid.small,
-              entry: e,
-              day: _selectedDate,
-              subject: e.task == null ? null : data.subjectOrNull(e.task!.subjectId),
-              onTap: e.task == null ? null : () => _editTask(e.task!),
-              onLongPress: e.task == null ? null : () => c.setTaskDone(e.task!.id, !e.task!.done),
-            );
-            final add = AddTile(size: grid.small, label: '할 일 추가', onTap: _addTask);
-            return RefreshIndicator(
-              onRefresh: c.refresh,
-              color: AppColors.strong,
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(AppSpace.screenX, 12, AppSpace.screenX, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ScreenTitle(
-                      '캘린더',
-                      trailing: _WeekSwitch(next: _week == 0, onTap: _switchWeek),
-                    ),
-                    const SizedBox(height: AppSpace.section),
-                    WeekStrip(
-                      weekStart: _weekStart,
-                      progress: progress,
-                      selectedIndex: _selectedDay,
-                      accent: data.accent.color,
-                      onSelect: (i) => setState(() => _selectedDay = i),
-                    ),
-                    const SizedBox(height: AppSpace.section),
-                    TileRow(
-                      children: [
-                        _DayTile(
-                          size: grid.big,
-                          name: dayName,
-                          date: day,
-                          done: tasks.where((t) => t.done).length,
-                          total: tasks.length,
-                          events: events.length,
-                          progress: _selectedDay < progress.length ? progress[_selectedDay] : 0,
-                          accent: data.accent.color,
-                        ),
-                        _CalendarLinkTile(
-                          size: grid.big,
-                          access: data.calendarAccess,
-                          weekEvents: data.events.length,
-                          changeCount: data.changeCount,
-                          onTap: onChanges ?? c.connectCalendar,
-                        ),
-                      ],
-                    ),
-                    if (data.remindersOff) ...[
-                      const SizedBox(height: AppSpace.gap),
+      body: CollapsingTitle(
+        title: '캘린더',
+        child: SafeArea(
+          bottom: false,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final grid = TileGrid(constraints.maxWidth);
+              Widget tile(_Entry e) => _EntryTile(
+                size: grid.small,
+                entry: e,
+                day: _selectedDate,
+                subject: e.task == null ? null : data.subjectOrNull(e.task!.subjectId),
+                onTap: e.task == null ? null : () => _editTask(e.task!),
+                onLongPress: e.task == null ? null : () => c.setTaskDone(e.task!.id, !e.task!.done),
+              );
+              final add = AddTile(size: grid.small, label: '할 일 추가', onTap: _addTask);
+              return RefreshIndicator(
+                onRefresh: c.refresh,
+                color: AppColors.strong,
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpace.screenX,
+                    12,
+                    AppSpace.screenX,
+                    24 + MediaQuery.paddingOf(context).bottom,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ScreenTitle(
+                        '캘린더',
+                        trailing: _WeekSwitch(next: _week == 0, onTap: _switchWeek),
+                      ),
+                      const SizedBox(height: AppSpace.section),
+                      WeekStrip(
+                        weekStart: _weekStart,
+                        progress: progress,
+                        selectedIndex: _selectedDay,
+                        accent: data.accent.color,
+                        onSelect: (i) => setState(() => _selectedDay = i),
+                      ),
+                      const SizedBox(height: AppSpace.section),
                       TileRow(
-                        fill: 2,
-                        slot: grid.big,
                         children: [
-                          NoteTile(
+                          _DayTile(
                             size: grid.big,
-                            icon: Icons.notifications_off_outlined,
-                            title: '알림이 꺼져 있어요',
-                            body: '할 일 알림이 울리지 않아요. 눌러서 켜 주세요.',
-                            alert: true,
-                            onTap: c.turnOnReminders,
+                            name: dayName,
+                            date: day,
+                            done: tasks.where((t) => t.done).length,
+                            total: tasks.length,
+                            events: events.length,
+                            progress: _selectedDay < progress.length ? progress[_selectedDay] : 0,
+                            accent: data.accent.color,
+                          ),
+                          _CalendarLinkTile(
+                            size: grid.big,
+                            access: data.calendarAccess,
+                            weekEvents: data.events.length,
+                            changeCount: data.changeCount,
+                            onTap: onChanges ?? c.connectCalendar,
                           ),
                         ],
                       ),
+                      if (data.remindersOff) ...[
+                        const SizedBox(height: AppSpace.gap),
+                        TileRow(
+                          fill: 2,
+                          slot: grid.big,
+                          children: [
+                            NoteTile(
+                              size: grid.big,
+                              icon: Icons.notifications_off_outlined,
+                              title: '알림이 꺼져 있어요',
+                              body: '할 일 알림이 울리지 않아요. 눌러서 켜 주세요.',
+                              alert: true,
+                              onTap: c.turnOnReminders,
+                            ),
+                          ],
+                        ),
+                      ],
+                      SectionLabel('$dayName 시간표'),
+                      TileWrap(
+                        perRow: 4,
+                        slot: grid.small,
+                        children: [for (final e in timed) tile(e), if (untimed.isEmpty) add],
+                      ),
+                      if (untimed.isNotEmpty) ...[
+                        const SectionLabel('시간 없이'),
+                        TileWrap(perRow: 4, slot: grid.small, children: [for (final e in untimed) tile(e), add]),
+                      ],
                     ],
-                    SectionLabel('$dayName 시간표'),
-                    TileWrap(
-                      perRow: 4,
-                      slot: grid.small,
-                      children: [for (final e in timed) tile(e), if (untimed.isEmpty) add],
-                    ),
-                    if (untimed.isNotEmpty) ...[
-                      const SectionLabel('시간 없이'),
-                      TileWrap(perRow: 4, slot: grid.small, children: [for (final e in untimed) tile(e), add]),
-                    ],
-                  ],
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );

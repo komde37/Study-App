@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../motion.dart';
+
 /// 둥근 정사각형 타일. 홈 화면의 모든 칸이 이걸 써요.
 class SquareTile extends StatelessWidget {
   const SquareTile({
@@ -31,7 +33,8 @@ class SquareTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shape = RoundedRectangleBorder(
+    // iOS처럼 연속 곡률(슈퍼타원) 모서리. 두 OS 모두 같은 모양이에요.
+    final shape = RoundedSuperellipseBorder(
       borderRadius: BorderRadius.circular(radius),
       side: borderColor == null ? BorderSide.none : BorderSide(color: borderColor!, width: 2),
     );
@@ -40,18 +43,22 @@ class SquareTile extends StatelessWidget {
       child: Padding(padding: EdgeInsets.all(padding), child: child),
     );
     final interactive = onTap != null || onLongPress != null;
-    return Semantics(
+    final tile = Semantics(
       button: interactive,
       selected: selected,
       label: semanticLabel,
       container: true,
-      child: Material(
-        color: color,
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
+      // 색이 바뀌면(예: 지금 할 일의 과목이 바뀌면) 부드럽게 따라가요.
+      child: TweenAnimationBuilder<Color?>(
+        tween: ColorTween(end: color),
+        duration: Motion.of(context, Motion.medium),
+        curve: Motion.standard,
+        builder: (context, c, child) => Material(color: c, shape: shape, clipBehavior: Clip.antiAlias, child: child),
         child: interactive ? InkWell(onTap: onTap, onLongPress: onLongPress, child: body) : body,
       ),
     );
+    // 누르면 살짝 작아졌다가 놓으면 스프링처럼 돌아와요.
+    return interactive ? Pressable(child: tile) : tile;
   }
 }
 

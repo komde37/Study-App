@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../motion.dart';
 import '../tokens.dart';
 import '../typography.dart';
 
@@ -13,25 +14,46 @@ Future<T?> showAppSheet<T>(BuildContext context, {required String title, require
     useSafeArea: true,
     backgroundColor: AppColors.background,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.bigTile))),
+    // 길게 미끄러지듯 올라오고 닫을 땐 빠르게 내려가요. 올라오는 동안 뒤 화면은 살짝 물러나요.
+    sheetAnimationStyle: AnimationStyle(
+      duration: Motion.of(context, const Duration(milliseconds: 460)),
+      reverseDuration: Motion.of(context, const Duration(milliseconds: 260)),
+      curve: Motion.emphasized,
+      reverseCurve: Curves.easeIn,
+    ),
     // 키보드가 열리면 그 위로, 아니면 휴대폰 아래 탐색 막대(제스처·버튼) 위로 올려요.
-    builder: (context) => Padding(
-      padding: EdgeInsets.only(
-        bottom: math.max(MediaQuery.viewInsetsOf(context).bottom, MediaQuery.viewPaddingOf(context).bottom),
-      ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(AppSpace.screenX, 20, AppSpace.screenX, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(title, style: AppType.text(22, weight: FontWeight.w800)),
-            const SizedBox(height: 16),
-            builder(context),
-          ],
+    builder: (context) => _SheetBody(
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: math.max(MediaQuery.viewInsetsOf(context).bottom, MediaQuery.viewPaddingOf(context).bottom),
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(AppSpace.screenX, 20, AppSpace.screenX, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(title, style: AppType.text(22, weight: FontWeight.w800)),
+              const SizedBox(height: 16),
+              builder(context),
+            ],
+          ),
         ),
       ),
     ),
   );
+}
+
+/// 시트가 열릴 때 뒤 화면 깊이감(SheetDepth)을 연결해요.
+class _SheetBody extends StatelessWidget {
+  const _SheetBody({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    SheetDepth.attach(context);
+    return child;
+  }
 }
 
 /// 편집 창이 돌려주는 결과: 저장하거나 지우거나. 그냥 닫으면 null이에요.
