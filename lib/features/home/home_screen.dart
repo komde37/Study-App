@@ -250,7 +250,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       _Header(
                         date: data.now,
                         pill: exam == null ? '시험 날짜' : Fmt.dday(data.now, exam.date),
-                        pillLabel: exam == null ? '시험 날짜 정하기' : '${exam.name} ${Fmt.dday(data.now, exam.date)}',
+                        pillLabel: exam == null ? '시험 날짜 정하기' : '${exam.label} ${Fmt.dday(data.now, exam.date)}',
                         onPill: c == null ? null : _editExam,
                         changeCount: data.changeCount,
                         onChanges: widget.onOpenChanges,

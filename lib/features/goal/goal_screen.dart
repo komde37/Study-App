@@ -161,7 +161,7 @@ class _ExamTile extends StatelessWidget {
       radius: AppRadius.bigTile,
       padding: AppSpace.bigTilePadding,
       onTap: onTap,
-      semanticLabel: e == null ? '시험 날짜 정하기' : '${e.name} $dday, $date, 고치기',
+      semanticLabel: e == null ? '시험 날짜 정하기' : '${e.label} $dday, $date, 고치기',
       child: ExcludeSemantics(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -172,7 +172,7 @@ class _ExamTile extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    e?.name ?? '시험',
+                    e?.label ?? '시험',
                     style: AppType.text(13, weight: FontWeight.w700, color: AppColors.onStrongMuted),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
