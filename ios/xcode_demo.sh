@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # 수험 플래너를 Mac의 Xcode 또는 iOS 시뮬레이터에서 시연하기 위한 준비 스크립트예요.
 #
-#   ./scripts/xcode_demo.sh        의존성을 준비하고 Xcode에서 프로젝트를 열어요.
-#   ./scripts/xcode_demo.sh sim    iOS 시뮬레이터를 켜고 앱을 바로 실행해요.
+#   ./ios/xcode_demo.sh        의존성을 준비하고 Xcode에서 프로젝트를 열어요.
+#   ./ios/xcode_demo.sh sim    iOS 시뮬레이터를 켜고 앱을 바로 실행해요.
+#
+# 저장소 맨 위에서 실행하든 ios 폴더 안에서 실행하든 같아요.
 #
 # macOS 기본 bash(3.2)에서도 돌아가게 썼어요.
 set -euo pipefail

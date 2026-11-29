@@ -48,6 +48,8 @@ GIF는 테스트 환경에서 프레임을 찍어 만든 것이라, 실제 기�
 
 ## Xcode에서 시연하기 (Mac)
 
+iOS에 필요한 파일(Xcode 프로젝트, 권한 파일, 시연 스크립트)은 모두 [`ios/`](ios/) 폴더에 있어요. 자세한 내용은 [ios/README.md](ios/README.md)를 보세요.
+
 준비물: Mac, [Xcode](https://apps.apple.com/app/xcode/id497799835)(설치 후 한 번 실행), [Flutter](https://docs.flutter.dev/get-started/install/macos). iPhone에서 돌리려면 Apple ID도 필요해요.
 
 1. 저장소를 받아요.
@@ -58,13 +60,13 @@ GIF는 테스트 환경에서 프레임을 찍어 만든 것이라, 실제 기�
    ```
 2. 시연 스크립트를 실행해요. 의존성을 준비하고 Xcode에서 `ios/Runner.xcworkspace`를 열어요.
    ```
-   ./scripts/xcode_demo.sh
+   ./ios/xcode_demo.sh
    ```
 3. Xcode 왼쪽에서 **Runner** → **Signing & Capabilities** → **Team**에서 내 Apple ID를 골라요.
    번들 ID(`com.example.suheomPlanner`)가 이미 쓰인다는 오류가 나면 뒤에 내 이름을 붙여 바꿔요.
 4. 위쪽 기기 목록에서 iPhone 시뮬레이터나 연결한 iPhone을 고르고 ▶ Run을 눌러요.
 
-Xcode 없이 시뮬레이터에서 바로 보고 싶으면 `./scripts/xcode_demo.sh sim`을 실행해요.
+Xcode 없이 시뮬레이터에서 바로 보고 싶으면 `./ios/xcode_demo.sh sim`을 실행해요.
 
 - 플러그인은 CocoaPods 대신 Swift Package Manager로 붙어요. `pod install`은 필요 없어요.
 - 건강 앱(HealthKit) 권한 파일은 `ios/Runner/Runner.entitlements`예요. Apple 계정 종류에 따라 HealthKit 서명 오류가 나면, Signing & Capabilities에서 HealthKit 항목을 지우고 실행하세요. 그러면 건강 값은 예시로 보여요.
@@ -118,8 +120,8 @@ lib/
   features/timer  집중 타이머
   features/goal   시험일·목표 설정
   features/health 건강앱 연결 화면
-ios/              Xcode 프로젝트(Runner.xcworkspace), HealthKit 권한 파일
-scripts/          xcode_demo.sh (Mac에서 Xcode 시연 준비)
+ios/              iOS 전용: Xcode 프로젝트(Runner.xcworkspace), HealthKit 권한 파일,
+                  시연 스크립트(xcode_demo.sh), iOS 안내(README.md)
 docs/motion/      움직임 GIF와 ZEN.COM 비교 이미지
 test/             계산·DB·화면 흐름 테스트
 ```
