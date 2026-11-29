@@ -67,6 +67,10 @@ class _SuheomPlannerAppState extends State<SuheomPlannerApp> {
     return MaterialApp(
       title: '수험 플래너',
       debugShowCheckedModeBanner: false,
+      // 날짜·시간 선택 창, 버튼 툴팁 같은 기본 문구를 한국어로.
+      locale: const Locale('ko', 'KR'),
+      supportedLocales: const [Locale('ko', 'KR'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: base.copyWith(
         textTheme: AppText.useGoogleFonts
             ? GoogleFonts.notoSansKrTextTheme(base.textTheme)

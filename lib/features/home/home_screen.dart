@@ -60,6 +60,21 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> addTask() => showAddTaskSheet(context, widget.controller);
 
+  Future<void> deleteTask(StudyTask task) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('할 일을 지울까요?'),
+        content: Text(task.title),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('취소')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('지우기')),
+        ],
+      ),
+    );
+    if (ok == true) await widget.controller.deleteTask(task.id);
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -167,6 +182,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       checkedThisSession: checkedThisSession,
                       nowTaskId: pick?.task.id,
                       onToggle: toggleTask,
+                      onDelete: deleteTask,
                       onAdd: addTask,
                     ),
                     const SizedBox(width: AppSpace.gap),
@@ -509,6 +525,7 @@ class _TodayListTile extends StatelessWidget {
     required this.checkedThisSession,
     required this.nowTaskId,
     required this.onToggle,
+    required this.onDelete,
     required this.onAdd,
   });
 
@@ -520,6 +537,9 @@ class _TodayListTile extends StatelessWidget {
   final Set<String> checkedThisSession;
   final String? nowTaskId;
   final ValueChanged<String> onToggle;
+
+  /// 길게 누르면 지우기.
+  final ValueChanged<StudyTask> onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -615,8 +635,11 @@ class _TodayListTile extends StatelessWidget {
       label: t.title,
       excludeSemantics: true,
       onTap: () => onToggle(t.id),
+      onLongPress: () => onDelete(t),
+      onLongPressHint: '지우기',
       child: InkWell(
         onTap: () => onToggle(t.id),
+        onLongPress: () => onDelete(t),
         borderRadius: BorderRadius.circular(8),
         child: SizedBox(
           height: 28,

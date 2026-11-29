@@ -81,6 +81,19 @@ void main() {
     expect(find.text('모의고사 1회'), findsOneWidget);
   });
 
+  testWidgets('할 일을 길게 누르면 지울 수 있어요', (tester) async {
+    await pumpApp(tester, DateTime(2026, 11, 28, 12));
+
+    await tester.longPress(find.text('판례 요약 30개'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '지우기'));
+    await settleDb(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.text('판례 요약 30개'), findsNothing);
+    expect(find.text('3/6'), findsOneWidget);
+  });
+
   testWidgets('지금 할 일을 누르면 그 과목으로 타이머가 열려요', (tester) async {
     await pumpApp(tester, DateTime(2026, 11, 28, 12));
 
