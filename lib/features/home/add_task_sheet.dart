@@ -23,7 +23,10 @@ Future<void> showAddTaskSheet(
       curve: Motion.emphasized,
       reverseCurve: Curves.easeIn,
     ),
-    builder: (_) => _AddTaskSheet(controller: controller),
+    builder: (context) {
+      SheetDepth.attach(context);
+      return _AddTaskSheet(controller: controller);
+    },
   );
 }
 

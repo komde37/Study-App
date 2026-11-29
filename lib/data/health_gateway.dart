@@ -60,8 +60,11 @@ class DeviceHealthGateway implements HealthGateway {
     await _configure();
     if (Platform.isAndroid) {
       final status = await _health.getHealthConnectSdkStatus();
-      if (status == HealthConnectSdkStatus.sdkUnavailable) return HealthAccess.unavailable;
-      if (status == HealthConnectSdkStatus.sdkUnavailableProviderUpdateRequired) {
+      if (status == HealthConnectSdkStatus.sdkUnavailable) {
+        return HealthAccess.unavailable;
+      }
+      if (status ==
+          HealthConnectSdkStatus.sdkUnavailableProviderUpdateRequired) {
         return HealthAccess.needsInstall;
       }
     }
@@ -70,7 +73,9 @@ class DeviceHealthGateway implements HealthGateway {
       permissions: [for (final _ in _types) HealthDataAccess.READ],
     );
     // iOS는 읽기 권한을 알려 주지 않아서(null) 한 번 물어봤으면 연결된 것으로 봐요.
-    if (granted == true || (granted == null && askedBefore)) return HealthAccess.connected;
+    if (granted == true || (granted == null && askedBefore)) {
+      return HealthAccess.connected;
+    }
     return HealthAccess.notConnected;
   }
 
@@ -89,18 +94,28 @@ class DeviceHealthGateway implements HealthGateway {
   @override
   Future<List<HealthRecord>> read(DateTime from, DateTime to) async {
     await _configure();
-    final points = await _health.getHealthDataFromTypes(types: _types, startTime: from, endTime: to);
+    final points = await _health.getHealthDataFromTypes(
+      types: _types,
+      startTime: from,
+      endTime: to,
+    );
     final records = <HealthRecord>[];
     for (final p in _health.removeDuplicates(points)) {
-      final value = p.value is NumericHealthValue ? (p.value as NumericHealthValue).numericValue.toDouble() : 0.0;
+      final value = p.value is NumericHealthValue
+          ? (p.value as NumericHealthValue).numericValue.toDouble()
+          : 0.0;
       final kind = switch (p.type) {
-        HealthDataType.SLEEP_SESSION || HealthDataType.SLEEP_ASLEEP => HealthKind.sleep,
+        HealthDataType.SLEEP_SESSION ||
+        HealthDataType.SLEEP_ASLEEP => HealthKind.sleep,
         HealthDataType.WORKOUT => HealthKind.exercise,
         HealthDataType.STEPS => HealthKind.steps,
-        HealthDataType.HEART_RATE_VARIABILITY_RMSSD || HealthDataType.HEART_RATE_VARIABILITY_SDNN => HealthKind.hrv,
+        HealthDataType.HEART_RATE_VARIABILITY_RMSSD ||
+        HealthDataType.HEART_RATE_VARIABILITY_SDNN => HealthKind.hrv,
         _ => null,
       };
-      if (kind != null) records.add(HealthRecord(kind, p.dateFrom, p.dateTo, value));
+      if (kind != null) {
+        records.add(HealthRecord(kind, p.dateFrom, p.dateTo, value));
+      }
     }
     return records;
   }

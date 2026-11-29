@@ -78,25 +78,17 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> addTask() => showAddTaskSheet(context, widget.controller);
 
   Future<void> deleteTask(StudyTask task) async {
+    // 길게 누르면 iOS 액션 시트가 올라오고, 뒤 화면은 살짝 물러나요.
     HapticFeedback.mediumImpact();
-    final ok = await showAppDialog<bool>(
+    final choice = await showIosActionSheet(
       context,
-      (context) => AlertDialog(
-        title: const Text('할 일을 지울까요?'),
-        content: Text(task.title),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('취소'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('지우기'),
-          ),
-        ],
-      ),
+      title: task.title,
+      actions: const [('삭제', true)],
     );
-    if (ok == true) await widget.controller.deleteTask(task.id);
+    if (choice == 0) {
+      HapticFeedback.lightImpact();
+      await widget.controller.deleteTask(task.id);
+    }
   }
 
   @override
@@ -161,123 +153,129 @@ class _HomeScreenState extends State<HomeScreen>
       subjectProgress: c.subjectProgressToday,
     );
 
-    return SafeArea(
-      bottom: false,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final inner = constraints.maxWidth - AppSpace.side * 2;
-          final big = (inner - AppSpace.gap) / 2;
-          final unit = (inner - AppSpace.gap * 3) / 4;
+    return CollapsingTitle(
+      title:
+          '${koreanDateLabel(now)} · ${ddayLabel(daysUntil(now, c.examDate))}',
+      child: SafeArea(
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final inner = constraints.maxWidth - AppSpace.side * 2;
+            final big = (inner - AppSpace.gap) / 2;
+            final unit = (inner - AppSpace.gap * 3) / 4;
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpace.side,
-              12,
-              AppSpace.side,
-              24,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                StaggerIn(
-                  animation: entrance,
-                  index: 0,
-                  child: _Header(
-                    dateLabel: koreanDateLabel(now),
-                    dday: ddayLabel(daysUntil(now, c.examDate)),
+            return SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                AppSpace.side,
+                12,
+                AppSpace.side,
+                24 + MediaQuery.paddingOf(context).bottom,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  StaggerIn(
+                    animation: entrance,
+                    index: 0,
+                    child: _Header(
+                      dateLabel: koreanDateLabel(now),
+                      dday: ddayLabel(daysUntil(now, c.examDate)),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 14),
-                StaggerIn(
-                  animation: entrance,
-                  index: 1,
-                  child: _WeekStrip(
-                    monday: mondayOf(now),
-                    todayIndex: now.weekday - 1,
-                    selectedIndex: selectedDay,
-                    pastProgress: week,
-                    todayProgress: week[now.weekday - 1],
-                    accent: accent,
-                    onSelect: (i) {
-                      HapticFeedback.selectionClick();
-                      setState(() => selectedDay = i);
-                    },
+                  const SizedBox(height: 14),
+                  StaggerIn(
+                    animation: entrance,
+                    index: 1,
+                    child: _WeekStrip(
+                      monday: mondayOf(now),
+                      todayIndex: now.weekday - 1,
+                      selectedIndex: selectedDay,
+                      pastProgress: week,
+                      todayProgress: week[now.weekday - 1],
+                      accent: accent,
+                      onSelect: (i) {
+                        HapticFeedback.selectionClick();
+                        setState(() => selectedDay = i);
+                      },
+                    ),
                   ),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    StaggerIn(
-                      animation: entrance,
-                      index: 2,
-                      child: _ConditionTile(
-                        size: big,
-                        condition: condition,
-                        accent: accent,
-                        onTap: () => widget.onOpenTab(AppTab.health),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      StaggerIn(
+                        animation: entrance,
+                        index: 2,
+                        child: _ConditionTile(
+                          size: big,
+                          condition: condition,
+                          accent: accent,
+                          onTap: () => widget.onOpenTab(AppTab.health),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: AppSpace.gap),
-                    StaggerIn(
-                      animation: entrance,
-                      index: 3,
-                      child: _NowTile(
-                        size: big,
-                        pick: pick,
-                        subjects: styles,
-                        onTap: pick == null
-                            ? () => widget.onOpenTab(AppTab.timer)
-                            : () => widget.onStartTask(pick.task),
+                      const SizedBox(width: AppSpace.gap),
+                      StaggerIn(
+                        animation: entrance,
+                        index: 3,
+                        child: _NowTile(
+                          size: big,
+                          pick: pick,
+                          subjects: styles,
+                          onOpenTimer: () => widget.onOpenTab(AppTab.timer),
+                          onStart: widget.onStartTask,
+                          onDone: (task) => toggleTask(task.id),
+                          onPostpone: (task) =>
+                              widget.controller.postponeTask(task.id),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpace.gap),
-                Row(
-                  children: [
-                    StaggerIn(
-                      animation: entrance,
-                      index: 4,
-                      child: _TodayListTile(
-                        size: big,
-                        tasks: tasks,
-                        events: events,
-                        subjects: styles,
-                        checkedThisSession: checkedThisSession,
-                        nowTaskId: pick?.task.id,
-                        onToggle: toggleTask,
-                        onDelete: deleteTask,
-                        onAdd: addTask,
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.gap),
+                  Row(
+                    children: [
+                      StaggerIn(
+                        animation: entrance,
+                        index: 4,
+                        child: _TodayListTile(
+                          size: big,
+                          tasks: tasks,
+                          events: events,
+                          subjects: styles,
+                          checkedThisSession: checkedThisSession,
+                          nowTaskId: pick?.task.id,
+                          onToggle: toggleTask,
+                          onDelete: deleteTask,
+                          onAdd: addTask,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: AppSpace.gap),
-                    StaggerIn(
-                      animation: entrance,
-                      index: 5,
-                      child: _FocusTile(
-                        size: big,
-                        focus: focus,
-                        byHour: c.focusByHour,
-                        nowHour: now.hour,
-                        accent: accent,
-                        onTap: () => widget.onOpenTab(AppTab.timer),
+                      const SizedBox(width: AppSpace.gap),
+                      StaggerIn(
+                        animation: entrance,
+                        index: 5,
+                        child: _FocusTile(
+                          size: big,
+                          focus: focus,
+                          byHour: c.focusByHour,
+                          nowHour: now.hour,
+                          accent: accent,
+                          onTap: () => widget.onOpenTab(AppTab.timer),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                _HealthControlCenter(
-                  unit: unit,
-                  today: healthToday,
-                  baseline: baseline,
-                  sourceLabel: healthSubtitle,
-                  entrance: entrance,
-                  onTap: () => widget.onOpenTab(AppTab.health),
-                ),
-              ],
-            ),
-          );
-        },
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  _HealthControlCenter(
+                    unit: unit,
+                    today: healthToday,
+                    baseline: baseline,
+                    sourceLabel: healthSubtitle,
+                    entrance: entrance,
+                    onTap: () => widget.onOpenTab(AppTab.health),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -432,7 +430,10 @@ class _BigTile extends StatelessWidget {
           curve: Motion.standard,
           builder: (context, c, child) => Material(
             color: c,
-            borderRadius: BorderRadius.circular(AppRadius.big),
+            // iOS처럼 연속 곡률(슈퍼타원) 모서리.
+            shape: const RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.all(Radius.circular(AppRadius.big)),
+            ),
             clipBehavior: Clip.antiAlias,
             child: child,
           ),
@@ -535,27 +536,82 @@ class _ConditionTile extends StatelessWidget {
 
 // ── 지금 할 일 ───────────────────────────────────────────────────
 
-class _NowTile extends StatelessWidget {
+class _NowTile extends StatefulWidget {
   const _NowTile({
     required this.size,
     required this.pick,
     required this.subjects,
-    required this.onTap,
+    required this.onOpenTimer,
+    required this.onStart,
+    required this.onDone,
+    required this.onPostpone,
   });
 
   final double size;
   final NowPick? pick;
   final Map<String, SubjectStyle> subjects;
-  final VoidCallback onTap;
+  final VoidCallback onOpenTimer;
+  final ValueChanged<StudyTask> onStart;
+  final ValueChanged<StudyTask> onDone;
+  final ValueChanged<StudyTask> onPostpone;
+
+  @override
+  State<_NowTile> createState() => _NowTileState();
+}
+
+/// "지금 할 일": 오른쪽 아래 링 버튼 위로 숫자가 피어오르고(ZEN.COM),
+/// 링을 누르면 시작·완료·미루기 세 버튼으로 쪼개져 펼쳐져요.
+class _NowTileState extends State<_NowTile>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController split = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 700),
+    reverseDuration: const Duration(milliseconds: 360),
+  );
+
+  bool get expanded =>
+      split.status == AnimationStatus.forward ||
+      split.status == AnimationStatus.completed;
+
+  static const ring = 40.0;
+
+  @override
+  void didUpdateWidget(_NowTile old) {
+    super.didUpdateWidget(old);
+    if (old.pick?.task.id != widget.pick?.task.id) split.value = 0;
+  }
+
+  @override
+  void dispose() {
+    split.dispose();
+    super.dispose();
+  }
+
+  void toggle() {
+    HapticFeedback.mediumImpact();
+    split.duration = Motion.of(context, const Duration(milliseconds: 700));
+    split.reverseDuration = Motion.of(
+      context,
+      const Duration(milliseconds: 360),
+    );
+    expanded ? split.reverse() : split.forward();
+  }
+
+  void run(ValueChanged<StudyTask> action, StudyTask task) {
+    HapticFeedback.lightImpact();
+    split.reverse();
+    action(task);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final p = pick;
+    final p = widget.pick;
+    final size = widget.size;
     if (p == null) {
       return _BigTile(
         size: size,
         color: AppColors.tile,
-        onTap: onTap,
+        onTap: widget.onOpenTimer,
         child: Center(
           child: Text(
             '남은 할 일이 없어요\n타이머 열기',
@@ -566,117 +622,233 @@ class _NowTile extends StatelessWidget {
       );
     }
     final subject =
-        subjects[p.task.subjectId] ??
+        widget.subjects[p.task.subjectId] ??
         SubjectStyle(
           id: p.task.subjectId,
           name: '과목',
           color: AppColors.strong,
           goalMinutes: 0,
         );
-    return _BigTile(
-      size: size,
-      color: subject.color,
-      onTap: onTap,
-      semanticsLabel:
-          '지금 할 일: ${subject.name} ${p.task.title}, ${hhmm(p.task.startMinute)} 시작. 타이머 열기',
-      // 할 일이 바뀌면 내용이 옆으로 밀려나며 바뀌어요.
-      child: AnimatedSwitcher(
-        duration: Motion.of(context, Motion.medium),
-        switchInCurve: Motion.emphasized,
-        switchOutCurve: Curves.easeIn,
-        transitionBuilder: (child, animation) => FadeTransition(
-          opacity: animation,
-          child: SlideTransition(
-            position: Tween(
-              begin: const Offset(0.08, 0),
-              end: Offset.zero,
-            ).animate(animation),
-            child: child,
+    return AnimatedBuilder(
+      animation: split,
+      builder: (context, _) {
+        final t = split.value;
+        return _BigTile(
+          size: size,
+          color: subject.color,
+          // 펼친 상태에서 빈 곳을 누르면 접히고, 접힌 상태에서 누르면 타이머로 가요.
+          onTap: expanded ? toggle : () => widget.onStart(p.task),
+          semanticsLabel:
+              '지금 할 일: ${subject.name} ${p.task.title}, ${hhmm(p.task.startMinute)} 시작',
+          // 할 일이 바뀌면 내용이 옆으로 밀려나며 바뀌어요.
+          child: AnimatedSwitcher(
+            duration: Motion.of(context, Motion.medium),
+            switchInCurve: Motion.emphasized,
+            switchOutCurve: Curves.easeIn,
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position: Tween(
+                  begin: const Offset(0.08, 0),
+                  end: Offset.zero,
+                ).animate(animation),
+                child: child,
+              ),
+            ),
+            child: KeyedSubtree(
+              key: ValueKey(p.task.id),
+              child: _content(p, subject, t),
+            ),
           ),
-        ),
-        child: KeyedSubtree(
-          key: ValueKey(p.task.id),
-          child: _nowContent(p, subject),
-        ),
-      ),
+        );
+      },
     );
   }
 
-  Widget _nowContent(NowPick p, SubjectStyle subject) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Widget _content(NowPick p, SubjectStyle subject, double t) {
+    final size = widget.size;
+    final inner = size - 28;
+    final fadeOut = (1 - t / 0.4).clamp(0.0, 1.0);
+    return Stack(
+      clipBehavior: Clip.none,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.all(Radius.circular(999)),
-              ),
-              child: Text(
-                '지금',
-                style: AppText.body(
-                  size: 12,
-                  weight: FontWeight.w700,
-                  color: subject.color,
-                ),
-              ),
-            ),
-            if (p.byFocus)
-              const Tooltip(
-                message: '집중이 가장 잘 되는 시간',
-                child: Icon(Icons.bolt, size: 18, color: Colors.white),
-              ),
-          ],
-        ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              subject.name,
-              style: AppText.body(size: 13, color: const Color(0xD9FFFFFF)),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              keepAll(p.task.title),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.body(
-                size: size >= 170 ? 22 : 18,
-                weight: FontWeight.w800,
-                color: Colors.white,
-                height: 1.2,
-                letterSpacing: -0.4,
-              ),
-            ),
-          ],
-        ),
-        Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              hhmm(p.task.startMinute),
-              style: AppText.number(size: 16, color: Colors.white),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 3,
+                  ),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.all(Radius.circular(999)),
+                  ),
+                  child: Text(
+                    '지금',
+                    style: AppText.body(
+                      size: 12,
+                      weight: FontWeight.w700,
+                      color: subject.color,
+                    ),
+                  ),
+                ),
+                if (p.byFocus)
+                  const Tooltip(
+                    message: '집중이 가장 잘 되는 시간',
+                    child: Icon(Icons.bolt, size: 18, color: Colors.white),
+                  ),
+              ],
             ),
-            Container(
-              width: size >= 170 ? 40 : 34,
-              height: size >= 170 ? 40 : 34,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
+            Opacity(
+              opacity: fadeOut,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    subject.name,
+                    style: AppText.body(
+                      size: 13,
+                      color: const Color(0xD9FFFFFF),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    keepAll(p.task.title),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.body(
+                      size: size >= 170 ? 22 : 18,
+                      weight: FontWeight.w800,
+                      color: Colors.white,
+                      height: 1.2,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                ],
               ),
-              child: Icon(
-                Icons.play_arrow_rounded,
-                size: 22,
-                color: subject.color,
+            ),
+            SizedBox(
+              height: ring,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Opacity(
+                    opacity: fadeOut,
+                    child: Text(
+                      hhmm(p.task.startMinute),
+                      style: AppText.number(size: 16, color: Colors.white),
+                    ),
+                  ),
+                  _Ring(t: t, onTap: toggle),
+                ],
               ),
             ),
           ],
         ),
+        if (t > 0)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: SplitActions(
+              t: t,
+              circle: 38,
+              spacing: (inner - 38) / 2,
+              fill: Colors.white,
+              iconColor: subject.color,
+              labelColor: Colors.white,
+              // 링 버튼 자리(오른쪽 아래)에서 출발해요.
+              origin: Offset(
+                inner / 2 - ring / 2,
+                (38 + 4 + 15) - 38 / 2 - ring / 2 - 1,
+              ),
+              actions: [
+                (
+                  Icons.play_arrow_rounded,
+                  '시작',
+                  () => run(widget.onStart, p.task),
+                ),
+                (Icons.check_rounded, '완료', () => run(widget.onDone, p.task)),
+                (
+                  Icons.update_rounded,
+                  '미루기',
+                  () => run(widget.onPostpone, p.task),
+                ),
+              ],
+            ),
+          ),
       ],
+    );
+  }
+}
+
+/// 흰 링 버튼. 쉬는 동안 위로 0·1이 피어오르고, 누르면 꽉 찬 원이 되며 쪼개질 준비를 해요.
+class _Ring extends StatelessWidget {
+  const _Ring({required this.t, required this.onTap});
+
+  final double t;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const d = _NowTileState.ring;
+    final fill = (t / 0.12).clamp(0.0, 1.0);
+    return Semantics(
+      button: true,
+      label: '할 일 동작 펼치기',
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: SizedBox(
+          width: d + 8,
+          height: d,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              if (t == 0)
+                const Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: d - 4,
+                  height: 34,
+                  child: FloatingDigits(color: Color(0xE6FFFFFF), fontSize: 11),
+                ),
+              Opacity(
+                opacity: (1 - t / 0.18).clamp(0.0, 1.0),
+                child: Container(
+                  width: d,
+                  height: d,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Color.lerp(
+                      const Color(0x00FFFFFF),
+                      Colors.white,
+                      fill,
+                    ),
+                    border: Border.all(color: Colors.white, width: 4),
+                  ),
+                  child: Icon(
+                    Icons.more_horiz_rounded,
+                    size: 20,
+                    color: Color.lerp(
+                      Colors.white,
+                      const Color(0x00FFFFFF),
+                      fill,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

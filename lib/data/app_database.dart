@@ -56,7 +56,7 @@ class Settings extends Table {
 class AppDatabase extends _$AppDatabase {
   /// [executor]를 넘기지 않으면 기기 안의 SQLite 파일을 써요. 테스트는 메모리 DB를 넘겨요.
   AppDatabase([QueryExecutor? executor])
-      : super(executor ?? driftDatabase(name: 'suheom_planner'));
+    : super(executor ?? driftDatabase(name: 'suheom_planner'));
 
   @override
   int get schemaVersion => 1;

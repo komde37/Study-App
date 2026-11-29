@@ -13,12 +13,11 @@ List<double> weekProgress(
   Iterable<FocusSession> sessions,
   DateTime monday,
   int dailyGoalMinutes,
-) =>
-    List.generate(7, (i) {
-      if (dailyGoalMinutes <= 0) return 0.0;
-      final day = DateTime(monday.year, monday.month, monday.day + i);
-      return (studyMinutesOn(sessions, day) / dailyGoalMinutes).clamp(0.0, 1.0);
-    });
+) => List.generate(7, (i) {
+  if (dailyGoalMinutes <= 0) return 0.0;
+  final day = DateTime(monday.year, monday.month, monday.day + i);
+  return (studyMinutesOn(sessions, day) / dailyGoalMinutes).clamp(0.0, 1.0);
+});
 
 /// 과목별 진행: 오늘 그 과목 공부 시간 / 과목 하루 목표(0~1).
 /// 목표가 0인 과목은 1(다 했음)로 봐요.
@@ -35,6 +34,8 @@ Map<String, double> subjectProgress(
   }
   return {
     for (final e in goalMinutesBySubject.entries)
-      e.key: e.value <= 0 ? 1.0 : ((studied[e.key] ?? 0) / e.value).clamp(0.0, 1.0),
+      e.key: e.value <= 0
+          ? 1.0
+          : ((studied[e.key] ?? 0) / e.value).clamp(0.0, 1.0),
   };
 }

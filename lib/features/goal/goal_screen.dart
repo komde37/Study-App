@@ -59,182 +59,199 @@ class GoalScreen extends StatelessWidget {
           0,
           (sum, s) => sum + s.goalMinutes,
         );
-        return SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-            children: [
-              Text(
-                '목표',
-                style: AppText.body(size: 22, weight: FontWeight.w800),
+        return CollapsingTitle(
+          title: '목표',
+          child: SafeArea(
+            bottom: false,
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                24 + MediaQuery.paddingOf(context).bottom,
               ),
-              const SizedBox(height: 16),
-              _Card(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '시험일',
-                            style: AppText.body(
-                              size: 13,
-                              color: AppColors.subText,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Swap(
-                            value: d,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              '${d.year}년 ${d.month}월 ${d.day}일',
+              children: [
+                Text(
+                  '목표',
+                  style: AppText.body(
+                    size: 28,
+                    weight: FontWeight.w800,
+                    letterSpacing: -0.6,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _Card(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '시험일',
                               style: AppText.body(
-                                size: 18,
-                                weight: FontWeight.w800,
+                                size: 13,
+                                color: AppColors.subText,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Swap(
+                              value: d,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                '${d.year}년 ${d.month}월 ${d.day}일',
+                                style: AppText.body(
+                                  size: 18,
+                                  weight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Swap(
+                              value: daysUntil(c.today, d),
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                ddayLabel(daysUntil(c.today, d)),
+                                style: AppText.number(size: 14),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => pickExamDate(context),
+                        child: const Text('바꾸기'),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _Card(
+                  child: _Stepper(
+                    title: '하루 목표',
+                    value: minutesLabel(c.dailyGoalMinutes),
+                    onMinus: c.dailyGoalMinutes > 30
+                        ? () => c.setDailyGoal(c.dailyGoalMinutes - 30)
+                        : null,
+                    onPlus: () => c.setDailyGoal(c.dailyGoalMinutes + 30),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _Card(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '과목별 하루 목표',
+                        style: AppText.body(size: 13, color: AppColors.subText),
+                      ),
+                      const SizedBox(height: 4),
+                      for (final s in c.subjects)
+                        Row(
+                          children: [
+                            Container(
+                              width: 10,
+                              height: 10,
+                              decoration: BoxDecoration(
+                                color: s.color,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _Stepper(
+                                title: s.name,
+                                value: minutesLabel(s.goalMinutes),
+                                onMinus: s.goalMinutes > 0
+                                    ? () => c.setSubjectGoal(
+                                        s.id,
+                                        s.goalMinutes - 30,
+                                      )
+                                    : null,
+                                onPlus: () =>
+                                    c.setSubjectGoal(s.id, s.goalMinutes + 30),
+                              ),
+                            ),
+                          ],
+                        ),
+                      const SizedBox(height: 4),
+                      Swap(
+                        value: '$subjectTotal-${c.dailyGoalMinutes}',
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '과목 목표 합계 ${minutesLabel(subjectTotal)}'
+                          '${subjectTotal == c.dailyGoalMinutes ? '' : ' · 하루 목표와 달라요'}',
+                          style: AppText.body(
+                            size: 12,
+                            color: AppColors.subText,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                // 예시 데이터를 지우면 카드가 접히며 사라져요.
+                AnimatedSize(
+                  duration: Motion.of(context, Motion.medium),
+                  curve: Motion.emphasized,
+                  alignment: Alignment.topCenter,
+                  child: AnimatedSwitcher(
+                    duration: Motion.of(context, Motion.short),
+                    child: !c.hasSampleData
+                        ? const SizedBox(
+                            width: double.infinity,
+                            key: ValueKey('none'),
+                          )
+                        : Padding(
+                            key: const ValueKey('sample'),
+                            padding: const EdgeInsets.only(top: 10),
+                            child: _Card(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '예시 데이터',
+                                    style: AppText.body(
+                                      size: 15,
+                                      weight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '처음 화면이 비어 보이지 않게 예시 할 일과 지난 2주 집중 기록을 넣어 뒀어요. '
+                                    '직접 쓰기 시작할 때 지워 주세요.',
+                                    style: AppText.body(
+                                      size: 13,
+                                      color: AppColors.subText,
+                                      height: 1.5,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  OutlinedButton(
+                                    onPressed: () =>
+                                        confirmClearSample(context),
+                                    style: OutlinedButton.styleFrom(
+                                      minimumSize: const Size.fromHeight(48),
+                                    ),
+                                    child: const Text('예시 데이터 지우기'),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
-                          const SizedBox(height: 2),
-                          Swap(
-                            value: daysUntil(c.today, d),
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              ddayLabel(daysUntil(c.today, d)),
-                              style: AppText.number(size: 14),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => pickExamDate(context),
-                      child: const Text('바꾸기'),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              _Card(
-                child: _Stepper(
-                  title: '하루 목표',
-                  value: minutesLabel(c.dailyGoalMinutes),
-                  onMinus: c.dailyGoalMinutes > 30
-                      ? () => c.setDailyGoal(c.dailyGoalMinutes - 30)
-                      : null,
-                  onPlus: () => c.setDailyGoal(c.dailyGoalMinutes + 30),
+                const SizedBox(height: 16),
+                Text(
+                  '건강 타일의 값(수면, 운동, 걸음, 회복)은 건강앱 연결 전까지 예시 값이에요.',
+                  style: AppText.body(
+                    size: 12,
+                    color: AppColors.subText,
+                    height: 1.4,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              _Card(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '과목별 하루 목표',
-                      style: AppText.body(size: 13, color: AppColors.subText),
-                    ),
-                    const SizedBox(height: 4),
-                    for (final s in c.subjects)
-                      Row(
-                        children: [
-                          Container(
-                            width: 10,
-                            height: 10,
-                            decoration: BoxDecoration(
-                              color: s.color,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _Stepper(
-                              title: s.name,
-                              value: minutesLabel(s.goalMinutes),
-                              onMinus: s.goalMinutes > 0
-                                  ? () => c.setSubjectGoal(
-                                      s.id,
-                                      s.goalMinutes - 30,
-                                    )
-                                  : null,
-                              onPlus: () =>
-                                  c.setSubjectGoal(s.id, s.goalMinutes + 30),
-                            ),
-                          ),
-                        ],
-                      ),
-                    const SizedBox(height: 4),
-                    Swap(
-                      value: '$subjectTotal-${c.dailyGoalMinutes}',
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        '과목 목표 합계 ${minutesLabel(subjectTotal)}'
-                        '${subjectTotal == c.dailyGoalMinutes ? '' : ' · 하루 목표와 달라요'}',
-                        style: AppText.body(size: 12, color: AppColors.subText),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              // 예시 데이터를 지우면 카드가 접히며 사라져요.
-              AnimatedSize(
-                duration: Motion.of(context, Motion.medium),
-                curve: Motion.emphasized,
-                alignment: Alignment.topCenter,
-                child: AnimatedSwitcher(
-                  duration: Motion.of(context, Motion.short),
-                  child: !c.hasSampleData
-                      ? const SizedBox(
-                          width: double.infinity,
-                          key: ValueKey('none'),
-                        )
-                      : Padding(
-                          key: const ValueKey('sample'),
-                          padding: const EdgeInsets.only(top: 10),
-                          child: _Card(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '예시 데이터',
-                                  style: AppText.body(
-                                    size: 15,
-                                    weight: FontWeight.w800,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '처음 화면이 비어 보이지 않게 예시 할 일과 지난 2주 집중 기록을 넣어 뒀어요. '
-                                  '직접 쓰기 시작할 때 지워 주세요.',
-                                  style: AppText.body(
-                                    size: 13,
-                                    color: AppColors.subText,
-                                    height: 1.5,
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                OutlinedButton(
-                                  onPressed: () => confirmClearSample(context),
-                                  style: OutlinedButton.styleFrom(
-                                    minimumSize: const Size.fromHeight(48),
-                                  ),
-                                  child: const Text('예시 데이터 지우기'),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                '건강 타일의 값(수면, 운동, 걸음, 회복)은 건강앱 연결 전까지 예시 값이에요.',
-                style: AppText.body(
-                  size: 12,
-                  color: AppColors.subText,
-                  height: 1.4,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -251,9 +268,11 @@ class _Card extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: AppColors.tile,
-        borderRadius: BorderRadius.circular(AppRadius.small),
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(AppRadius.small),
+        ),
       ),
       child: child,
     );

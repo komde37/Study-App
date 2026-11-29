@@ -48,174 +48,189 @@ class HealthScreen extends StatelessWidget {
             ? null
             : HealthBaseline.fromHistory(data.history);
 
-        return SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-            children: [
-              Text(
-                '건강',
-                style: AppText.body(size: 22, weight: FontWeight.w800),
+        return CollapsingTitle(
+          title: '건강',
+          child: SafeArea(
+            bottom: false,
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                24 + MediaQuery.paddingOf(context).bottom,
               ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.tile,
-                  borderRadius: BorderRadius.circular(AppRadius.small),
+              children: [
+                Text(
+                  '건강',
+                  style: AppText.body(
+                    size: 28,
+                    weight: FontWeight.w800,
+                    letterSpacing: -0.6,
+                  ),
                 ),
-                // 연결 상태가 바뀌면 내용이 부드럽게 바뀌고 카드 높이도 따라가요.
-                child: AnimatedSize(
-                  duration: Motion.of(context, Motion.medium),
-                  curve: Motion.emphasized,
-                  alignment: Alignment.topCenter,
-                  child: AnimatedSwitcher(
-                    duration: Motion.of(context, Motion.medium),
-                    layoutBuilder: (current, previous) => Stack(
-                      alignment: Alignment.topCenter,
-                      children: [...previous, ?current],
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: ShapeDecoration(
+                    color: AppColors.tile,
+                    shape: RoundedSuperellipseBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.small),
                     ),
-                    child: Column(
-                      key: ValueKey(h.access),
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          title,
-                          style: AppText.body(
-                            size: 17,
-                            weight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          body,
-                          style: AppText.body(
-                            size: 14,
-                            color: AppColors.subText,
-                            height: 1.5,
-                          ),
-                        ),
-                        if (h.error != null) ...[
-                          const SizedBox(height: 8),
+                  ),
+                  // 연결 상태가 바뀌면 내용이 부드럽게 바뀌고 카드 높이도 따라가요.
+                  child: AnimatedSize(
+                    duration: Motion.of(context, Motion.medium),
+                    curve: Motion.emphasized,
+                    alignment: Alignment.topCenter,
+                    child: AnimatedSwitcher(
+                      duration: Motion.of(context, Motion.medium),
+                      layoutBuilder: (current, previous) => Stack(
+                        alignment: Alignment.topCenter,
+                        children: [...previous, ?current],
+                      ),
+                      child: Column(
+                        key: ValueKey(h.access),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                           Text(
-                            h.error!,
+                            title,
                             style: AppText.body(
-                              size: 13,
-                              color: AppColors.sunday,
+                              size: 17,
+                              weight: FontWeight.w800,
                             ),
                           ),
+                          const SizedBox(height: 6),
+                          Text(
+                            body,
+                            style: AppText.body(
+                              size: 14,
+                              color: AppColors.subText,
+                              height: 1.5,
+                            ),
+                          ),
+                          if (h.error != null) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              h.error!,
+                              style: AppText.body(
+                                size: 13,
+                                color: AppColors.sunday,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 14),
+                          if (h.access == HealthAccess.notConnected)
+                            _Action(
+                              label: '건강앱 연결',
+                              busy: h.busy,
+                              onPressed: h.connect,
+                            ),
+                          if (h.access == HealthAccess.needsInstall)
+                            _Action(
+                              label: 'Health Connect 설치',
+                              busy: h.busy,
+                              onPressed: h.install,
+                            ),
+                          if (h.access == HealthAccess.connected)
+                            _Action(
+                              label: '다시 읽기',
+                              busy: h.busy,
+                              onPressed: h.refresh,
+                            ),
                         ],
-                        const SizedBox(height: 14),
-                        if (h.access == HealthAccess.notConnected)
-                          _Action(
-                            label: '건강앱 연결',
-                            busy: h.busy,
-                            onPressed: h.connect,
-                          ),
-                        if (h.access == HealthAccess.needsInstall)
-                          _Action(
-                            label: 'Health Connect 설치',
-                            busy: h.busy,
-                            onPressed: h.install,
-                          ),
-                        if (h.access == HealthAccess.connected)
-                          _Action(
-                            label: '다시 읽기',
-                            busy: h.busy,
-                            onPressed: h.refresh,
-                          ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              AnimatedSize(
-                duration: Motion.of(context, Motion.long),
-                curve: Motion.emphasized,
-                alignment: Alignment.topCenter,
-                child: data == null
-                    ? const SizedBox(width: double.infinity)
-                    : Padding(
-                        padding: const EdgeInsets.only(top: 10),
-                        child: TweenAnimationBuilder<double>(
-                          tween: Tween(begin: 0, end: 1),
-                          duration: Motion.of(context, Motion.long),
-                          curve: Motion.emphasized,
-                          builder: (context, t, child) => Opacity(
-                            opacity: t,
-                            child: Transform.translate(
-                              offset: Offset(0, (1 - t) * 16),
-                              child: child,
-                            ),
-                          ),
-                          child: Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: AppColors.tile,
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.small,
+                AnimatedSize(
+                  duration: Motion.of(context, Motion.long),
+                  curve: Motion.emphasized,
+                  alignment: Alignment.topCenter,
+                  child: data == null
+                      ? const SizedBox(width: double.infinity)
+                      : Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween(begin: 0, end: 1),
+                            duration: Motion.of(context, Motion.long),
+                            curve: Motion.emphasized,
+                            builder: (context, t, child) => Opacity(
+                              opacity: t,
+                              child: Transform.translate(
+                                offset: Offset(0, (1 - t) * 16),
+                                child: child,
                               ),
                             ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                _Row(
-                                  '어젯밤 수면',
-                                  '${data.today.sleepMinutes ~/ 60}시간 ${data.today.sleepMinutes % 60}분',
-                                  baseline == null
-                                      ? null
-                                      : '평소 ${(baseline.sleepMinutes / 60).toStringAsFixed(1)}시간',
+                            child: Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: AppColors.tile,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.small,
                                 ),
-                                _Row(
-                                  '어제 운동',
-                                  '${data.today.exerciseMinutes}분',
-                                  baseline == null
-                                      ? null
-                                      : '평소 ${baseline.exerciseMinutes.round()}분',
-                                ),
-                                _Row(
-                                  '오늘 걸음',
-                                  '${data.today.steps}',
-                                  baseline == null
-                                      ? null
-                                      : '평소 같은 시각 ${baseline.steps.round()}',
-                                ),
-                                _Row(
-                                  'HRV',
-                                  data.today.hrv == null
-                                      ? '기록 없음'
-                                      : '${data.today.hrv!.round()}ms',
-                                  baseline?.hrv == null
-                                      ? null
-                                      : '평소 ${baseline!.hrv!.round()}ms',
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  baselineDays >= minDaysForBaseline
-                                      ? '평소 기준: 기록이 있는 최근 $baselineDays일'
-                                      : '평소 기준을 만드는 중이에요($baselineDays/$minDaysForBaseline일). 7일이 모이면 컨디션 점수가 나와요.',
-                                  style: AppText.body(
-                                    size: 12,
-                                    color: AppColors.subText,
-                                    height: 1.4,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  _Row(
+                                    '어젯밤 수면',
+                                    '${data.today.sleepMinutes ~/ 60}시간 ${data.today.sleepMinutes % 60}분',
+                                    baseline == null
+                                        ? null
+                                        : '평소 ${(baseline.sleepMinutes / 60).toStringAsFixed(1)}시간',
                                   ),
-                                ),
-                              ],
+                                  _Row(
+                                    '어제 운동',
+                                    '${data.today.exerciseMinutes}분',
+                                    baseline == null
+                                        ? null
+                                        : '평소 ${baseline.exerciseMinutes.round()}분',
+                                  ),
+                                  _Row(
+                                    '오늘 걸음',
+                                    '${data.today.steps}',
+                                    baseline == null
+                                        ? null
+                                        : '평소 같은 시각 ${baseline.steps.round()}',
+                                  ),
+                                  _Row(
+                                    'HRV',
+                                    data.today.hrv == null
+                                        ? '기록 없음'
+                                        : '${data.today.hrv!.round()}ms',
+                                    baseline?.hrv == null
+                                        ? null
+                                        : '평소 ${baseline!.hrv!.round()}ms',
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    baselineDays >= minDaysForBaseline
+                                        ? '평소 기준: 기록이 있는 최근 $baselineDays일'
+                                        : '평소 기준을 만드는 중이에요($baselineDays/$minDaysForBaseline일). 7일이 모이면 컨디션 점수가 나와요.',
+                                    style: AppText.body(
+                                      size: 12,
+                                      color: AppColors.subText,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                '삼성 헬스를 쓰면 삼성 헬스 설정에서 Health Connect 동기화를 켜야 값이 들어와요. '
-                '워치가 없으면 HRV가 없어서 회복 타일이 숨겨지고, 컨디션 점수는 수면 0.7, 활동 0.3으로 계산해요.',
-                style: AppText.body(
-                  size: 12,
-                  color: AppColors.subText,
-                  height: 1.5,
                 ),
-              ),
-            ],
+                const SizedBox(height: 16),
+                Text(
+                  '삼성 헬스를 쓰면 삼성 헬스 설정에서 Health Connect 동기화를 켜야 값이 들어와요. '
+                  '워치가 없으면 HRV가 없어서 회복 타일이 숨겨지고, 컨디션 점수는 수면 0.7, 활동 0.3으로 계산해요.',
+                  style: AppText.body(
+                    size: 12,
+                    color: AppColors.subText,
+                    height: 1.5,
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },

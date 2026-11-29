@@ -6,8 +6,11 @@ import 'health_gateway.dart';
 
 /// 건강앱 연결 상태와 읽어 온 값. 연결 전에는 홈이 예시 값을 써요.
 class HealthController extends ChangeNotifier {
-  HealthController({required this.gateway, required this.db, DateTime Function()? clock})
-      : _clock = clock ?? DateTime.now;
+  HealthController({
+    required this.gateway,
+    required this.db,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
 
   final HealthGateway gateway;
   final AppDatabase db;
@@ -23,26 +26,32 @@ class HealthController extends ChangeNotifier {
   bool get isLive => access == HealthAccess.connected && data != null;
 
   Future<bool> _askedBefore() async {
-    final row = await (db.select(db.settings)..where((s) => s.key.equals('healthAsked'))).getSingleOrNull();
+    final row = await (db.select(
+      db.settings,
+    )..where((s) => s.key.equals('healthAsked'))).getSingleOrNull();
     return row?.value == 'on';
   }
 
   Future<void> init() => _run(() async {
-        access = await gateway.access(askedBefore: await _askedBefore());
-        if (access == HealthAccess.connected) await _read();
-      });
+    access = await gateway.access(askedBefore: await _askedBefore());
+    if (access == HealthAccess.connected) await _read();
+  });
 
   Future<void> connect() => _run(() async {
-        await db.into(db.settings).insertOnConflictUpdate(SettingsCompanion.insert(key: 'healthAsked', value: 'on'));
-        await gateway.connect();
-        access = await gateway.access(askedBefore: true);
-        if (access == HealthAccess.connected) await _read();
-      });
+    await db
+        .into(db.settings)
+        .insertOnConflictUpdate(
+          SettingsCompanion.insert(key: 'healthAsked', value: 'on'),
+        );
+    await gateway.connect();
+    access = await gateway.access(askedBefore: true);
+    if (access == HealthAccess.connected) await _read();
+  });
 
   Future<void> install() => _run(() async {
-        await gateway.install();
-        access = await gateway.access(askedBefore: await _askedBefore());
-      });
+    await gateway.install();
+    access = await gateway.access(askedBefore: await _askedBefore());
+  });
 
   Future<void> refresh() => _run(_read);
 

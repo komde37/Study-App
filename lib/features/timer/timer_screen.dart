@@ -132,194 +132,213 @@ class _TimerScreenState extends State<TimerScreen> {
             .toList();
         final label = AppText.body(size: 13, weight: FontWeight.w700);
 
-        return SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  '집중 타이머',
-                  style: AppText.body(size: 22, weight: FontWeight.w800),
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Swap(
-                      value: c.studiedTodayMinutes,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        '오늘 ${minutesLabel(c.studiedTodayMinutes)} / 목표 ${minutesLabel(c.dailyGoalMinutes)}',
-                        style: AppText.body(size: 14, color: AppColors.subText),
-                      ),
+        return CollapsingTitle(
+          title: '집중 타이머',
+          child: SafeArea(
+            bottom: false,
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                24 + MediaQuery.paddingOf(context).bottom,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    '집중 타이머',
+                    style: AppText.body(
+                      size: 28,
+                      weight: FontWeight.w800,
+                      letterSpacing: -0.6,
                     ),
-                    const Spacer(),
-                    AnimatedSwitcher(
-                      duration: Motion.of(context, Motion.medium),
-                      transitionBuilder: (child, a) => FadeTransition(
-                        opacity: a,
-                        child: ScaleTransition(
-                          scale: Tween(begin: 0.8, end: 1.0).animate(a),
-                          child: child,
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Swap(
+                        value: c.studiedTodayMinutes,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '오늘 ${minutesLabel(c.studiedTodayMinutes)} / 목표 ${minutesLabel(c.dailyGoalMinutes)}',
+                          style: AppText.body(
+                            size: 14,
+                            color: AppColors.subText,
+                          ),
                         ),
                       ),
-                      child: running
-                          ? _FocusingBadge(
-                              key: const ValueKey('on'),
-                              color: subject?.color ?? AppColors.strong,
-                            )
-                          : const SizedBox.shrink(key: ValueKey('off')),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Text('과목', style: label),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final s in c.subjects)
-                      ChoiceChip(
-                        label: Text(s.name),
-                        selected: s.id == subjectId,
-                        showCheckmark: false,
-                        selectedColor: s.color,
-                        labelStyle: AppText.body(
-                          size: 14,
-                          weight: FontWeight.w700,
-                          color: s.id == subjectId
-                              ? Colors.white
-                              : AppColors.text,
+                      const Spacer(),
+                      AnimatedSwitcher(
+                        duration: Motion.of(context, Motion.medium),
+                        transitionBuilder: (child, a) => FadeTransition(
+                          opacity: a,
+                          child: ScaleTransition(
+                            scale: Tween(begin: 0.8, end: 1.0).animate(a),
+                            child: child,
+                          ),
                         ),
-                        onSelected: idle
-                            ? (_) => setState(() {
-                                subjectId = s.id;
-                                taskId = null;
-                              })
-                            : null,
+                        child: running
+                            ? _FocusingBadge(
+                                key: const ValueKey('on'),
+                                color: subject?.color ?? AppColors.strong,
+                              )
+                            : const SizedBox.shrink(key: ValueKey('off')),
                       ),
-                  ],
-                ),
-                if (tasks.isNotEmpty) ...[
-                  const SizedBox(height: 14),
-                  Text('할 일 (선택)', style: label),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Text('과목', style: label),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      for (final t in tasks)
+                      for (final s in c.subjects)
                         ChoiceChip(
-                          label: Text(t.title),
-                          selected: t.id == taskId,
+                          label: Text(s.name),
+                          selected: s.id == subjectId,
                           showCheckmark: false,
-                          selectedColor: AppColors.strong,
+                          selectedColor: s.color,
                           labelStyle: AppText.body(
-                            size: 13,
-                            color: t.id == taskId
+                            size: 14,
+                            weight: FontWeight.w700,
+                            color: s.id == subjectId
                                 ? Colors.white
                                 : AppColors.text,
                           ),
                           onSelected: idle
-                              ? (on) =>
-                                    setState(() => taskId = on ? t.id : null)
+                              ? (_) => setState(() {
+                                  subjectId = s.id;
+                                  taskId = null;
+                                })
                               : null,
                         ),
                     ],
                   ),
-                ],
-                const SizedBox(height: 28),
-                Center(
-                  child: AnimatedScale(
-                    // 집중 중에는 링이 살짝 커져서 상태가 바뀐 걸 알려 줘요.
-                    scale: running ? 1.04 : 1.0,
-                    duration: Motion.of(
-                      context,
-                      const Duration(milliseconds: 500),
-                    ),
-                    curve: Motion.springy,
-                    child: ProgressRing(
-                      size: 232,
-                      strokeWidth: 12,
-                      progress: progress,
-                      color: subject?.color ?? AppColors.strong,
-                      duration: const Duration(milliseconds: 1000),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          RollingText(
-                            _clock(stopwatch.elapsed),
-                            style: AppText.number(size: 44, letterSpacing: -1),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            subject == null
-                                ? '과목을 골라 주세요'
-                                : '${subject.name} ${minutesLabel(studied + elapsedMinutes)} / ${minutesLabel(goal)}',
-                            style: AppText.body(
+                  if (tasks.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Text('할 일 (선택)', style: label),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final t in tasks)
+                          ChoiceChip(
+                            label: Text(t.title),
+                            selected: t.id == taskId,
+                            showCheckmark: false,
+                            selectedColor: AppColors.strong,
+                            labelStyle: AppText.body(
                               size: 13,
-                              color: AppColors.subText,
+                              color: t.id == taskId
+                                  ? Colors.white
+                                  : AppColors.text,
+                            ),
+                            onSelected: idle
+                                ? (on) =>
+                                      setState(() => taskId = on ? t.id : null)
+                                : null,
+                          ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 28),
+                  Center(
+                    child: AnimatedScale(
+                      // 집중 중에는 링이 살짝 커져서 상태가 바뀐 걸 알려 줘요.
+                      scale: running ? 1.04 : 1.0,
+                      duration: Motion.of(
+                        context,
+                        const Duration(milliseconds: 500),
+                      ),
+                      curve: Motion.springy,
+                      child: ProgressRing(
+                        size: 232,
+                        strokeWidth: 12,
+                        progress: progress,
+                        color: subject?.color ?? AppColors.strong,
+                        duration: const Duration(milliseconds: 1000),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            RollingText(
+                              _clock(stopwatch.elapsed),
+                              style: AppText.number(
+                                size: 44,
+                                letterSpacing: -1,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              subject == null
+                                  ? '과목을 골라 주세요'
+                                  : '${subject.name} ${minutesLabel(studied + elapsedMinutes)} / ${minutesLabel(goal)}',
+                              style: AppText.body(
+                                size: 13,
+                                color: AppColors.subText,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+                  _Buttons(
+                    idle: idle,
+                    running: running,
+                    color: subject?.color ?? AppColors.strong,
+                    enabled: subject != null,
+                    onMain: running ? pause : start,
+                    onFinish: finish,
+                  ),
+                  const SizedBox(height: 28),
+                  Text('오늘 과목별 기록', style: label),
+                  const SizedBox(height: 8),
+                  for (final s in c.subjects)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 10,
+                            height: 10,
+                            decoration: BoxDecoration(
+                              color: s.color,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(s.name, style: AppText.body(size: 14)),
+                          ),
+                          Swap(
+                            value: c.studiedTodayFor(s.id),
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              '${minutesLabel(c.studiedTodayFor(s.id))} / ${minutesLabel(s.goalMinutes)}',
+                              style: AppText.body(
+                                size: 14,
+                                color: AppColors.subText,
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 28),
-                _Buttons(
-                  idle: idle,
-                  running: running,
-                  color: subject?.color ?? AppColors.strong,
-                  enabled: subject != null,
-                  onMain: running ? pause : start,
-                  onFinish: finish,
-                ),
-                const SizedBox(height: 28),
-                Text('오늘 과목별 기록', style: label),
-                const SizedBox(height: 8),
-                for (final s in c.subjects)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            color: s.color,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(s.name, style: AppText.body(size: 14)),
-                        ),
-                        Swap(
-                          value: c.studiedTodayFor(s.id),
-                          alignment: Alignment.centerRight,
-                          child: Text(
-                            '${minutesLabel(c.studiedTodayFor(s.id))} / ${minutesLabel(s.goalMinutes)}',
-                            style: AppText.body(
-                              size: 14,
-                              color: AppColors.subText,
-                            ),
-                          ),
-                        ),
-                      ],
+                  const SizedBox(height: 8),
+                  Text(
+                    '타이머는 앱이 켜져 있는 동안만 재요. 앱을 완전히 닫으면 진행 중인 기록은 사라져요.',
+                    style: AppText.body(
+                      size: 12,
+                      color: AppColors.subText,
+                      height: 1.4,
                     ),
                   ),
-                const SizedBox(height: 8),
-                Text(
-                  '타이머는 앱이 켜져 있는 동안만 재요. 앱을 완전히 닫으면 진행 중인 기록은 사라져요.',
-                  style: AppText.body(
-                    size: 12,
-                    color: AppColors.subText,
-                    height: 1.4,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );

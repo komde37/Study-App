@@ -22,8 +22,9 @@ NowPick? pickNowTask({
   FocusWindow? focus,
   Map<String, double> subjectProgress = const {},
 }) {
-  bool overlapsEvent(StudyTask t) => events
-      .any((e) => t.startMinute < e.endMinute && e.startMinute < t.endMinute);
+  bool overlapsEvent(StudyTask t) => events.any(
+    (e) => t.startMinute < e.endMinute && e.startMinute < t.endMinute,
+  );
 
   final candidates = tasks.where((t) => !t.done && !overlapsEvent(t)).toList()
     ..sort((a, b) => a.startMinute.compareTo(b.startMinute));
@@ -31,8 +32,11 @@ NowPick? pickNowTask({
 
   final remaining = candidates.where((t) => t.endMinute > nowMinute).toList();
 
-  if (focus != null && focus.containsMinute(nowMinute) && remaining.isNotEmpty) {
-    final byProgress = [...remaining]..sort((a, b) {
+  if (focus != null &&
+      focus.containsMinute(nowMinute) &&
+      remaining.isNotEmpty) {
+    final byProgress = [...remaining]
+      ..sort((a, b) {
         final pa = subjectProgress[a.subjectId] ?? 1.0;
         final pb = subjectProgress[b.subjectId] ?? 1.0;
         final c = pa.compareTo(pb);

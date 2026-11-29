@@ -44,13 +44,13 @@ class StudyTask {
   int get endMinute => startMinute + durationMinutes;
 
   StudyTask copyWith({bool? done}) => StudyTask(
-        id: id,
-        subjectId: subjectId,
-        title: title,
-        startMinute: startMinute,
-        durationMinutes: durationMinutes,
-        done: done ?? this.done,
-      );
+    id: id,
+    subjectId: subjectId,
+    title: title,
+    startMinute: startMinute,
+    durationMinutes: durationMinutes,
+    done: done ?? this.done,
+  );
 }
 
 /// 폰 캘린더에서 읽은 일정 하나(알바, 약속 등).

@@ -5,7 +5,8 @@ import 'models.dart';
 const neutralScore = 70.0;
 
 /// 평소 대비 비율. 평소 값이 0이면 비교할 수 없어서 1(평소와 같음)로 봐요.
-double ratioTo(num value, num baseline) => baseline <= 0 ? 1.0 : value / baseline;
+double ratioTo(num value, num baseline) =>
+    baseline <= 0 ? 1.0 : value / baseline;
 
 /// 비율을 0~100점으로 바꿔요. 1.0 → 70점, 10%p마다 10점씩 오르내려요.
 double itemScore(double ratio) =>
@@ -52,7 +53,8 @@ Condition computeCondition({
   if (base == null) return ConditionBuilding(history.length);
 
   final sleep = itemScore(ratioTo(today.sleepMinutes, base.sleepMinutes));
-  final activityRatio = (ratioTo(today.exerciseMinutes, base.exerciseMinutes) +
+  final activityRatio =
+      (ratioTo(today.exerciseMinutes, base.exerciseMinutes) +
           ratioTo(today.steps, base.steps)) /
       2;
   final activity = itemScore(activityRatio);

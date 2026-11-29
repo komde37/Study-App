@@ -64,7 +64,8 @@ HealthForHome summarizeForHome(Iterable<HealthRecord> records, DateTime now) {
     }
   }
 
-  double? hrvOn(DateTime d) => hrvCount[d] == null ? null : hrvSum[d]! / hrvCount[d]!;
+  double? hrvOn(DateTime d) =>
+      hrvCount[d] == null ? null : hrvSum[d]! / hrvCount[d]!;
 
   final history = <DailyHealth>[];
   for (var k = 28; k >= 1; k--) {
@@ -72,12 +73,14 @@ HealthForHome summarizeForHome(Iterable<HealthRecord> records, DateTime now) {
     final hasData = (sleep[d] ?? 0) > 0 || (stepsSameTime[d] ?? 0) > 0;
     if (!hasData) continue;
     final prev = DateTime(d.year, d.month, d.day - 1);
-    history.add(DailyHealth(
-      sleepMinutes: sleep[d] ?? 0,
-      exerciseMinutes: exercise[prev] ?? 0,
-      steps: (stepsSameTime[d] ?? 0).round(),
-      hrv: hrvOn(d),
-    ));
+    history.add(
+      DailyHealth(
+        sleepMinutes: sleep[d] ?? 0,
+        exerciseMinutes: exercise[prev] ?? 0,
+        steps: (stepsSameTime[d] ?? 0).round(),
+        hrv: hrvOn(d),
+      ),
+    );
   }
 
   final yesterday = DateTime(today.year, today.month, today.day - 1);
