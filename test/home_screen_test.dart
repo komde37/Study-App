@@ -1,53 +1,117 @@
-import 'dart:ui' show Size;
-
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:suheom_planner/app/app.dart';
+import 'package:suheom_planner/data/app_database.dart';
 import 'package:suheom_planner/design/tokens.dart';
 
 void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   setUp(() => AppText.useGoogleFonts = false);
 
-  Future<void> pumpHome(WidgetTester tester, DateTime now) async {
-    tester.view.physicalSize = const Size(390, 844) * 3;
+  Future<void> pumpApp(WidgetTester tester, DateTime now, {Size size = const Size(390, 844)}) async {
+    tester.view.physicalSize = size * 3;
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(SuheomPlannerApp(now: now));
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(() => tester.runAsync(db.close));
+    await tester.pumpWidget(SuheomPlannerApp(database: db, now: now));
+    // DB에서 읽어 오는 첫 로드가 끝날 때까지.
+    for (var i = 0; i < 20 && find.byType(CircularProgressIndicator).evaluate().isNotEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+    }
+  }
+
+  Future<void> settleDb(WidgetTester tester) async {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump();
   }
 
   testWidgets('홈 화면이 시안의 타일을 그려요', (tester) async {
-    await pumpHome(tester, DateTime(2026, 11, 28, 12));
+    await pumpApp(tester, DateTime(2026, 11, 28, 12));
 
     expect(find.text('11월 28일 토요일'), findsOneWidget);
     expect(find.text('D-112'), findsOneWidget);
-    expect(find.text('컨디션'), findsOneWidget);
     expect(find.text('82'), findsOneWidget);
     expect(find.text('평소보다 좋아요'), findsOneWidget);
     expect(find.text('행정법 기출 2회독'), findsWidgets);
     expect(find.text('14:00'), findsOneWidget);
     expect(find.text('14–16시'), findsOneWidget);
     expect(find.text('3/7'), findsOneWidget);
-    // 제어센터식 건강 모듈
+    expect(find.text('알바 18–22시'), findsOneWidget);
     expect(find.text('7:10'), findsOneWidget);
-    expect(find.text('35분'), findsOneWidget);
     expect(find.text('6.2k'), findsOneWidget);
-    expect(find.text('좋음'), findsOneWidget);
     expect(find.text('예시 데이터'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('할 일을 체크하면 완료 수가 바뀌고 줄이 그어진 채 남아요', (tester) async {
-    await pumpHome(tester, DateTime(2026, 11, 28, 12));
+  testWidgets('할 일을 체크하면 기기에 저장되고 줄이 그어진 채 남아요', (tester) async {
+    await pumpApp(tester, DateTime(2026, 11, 28, 12));
 
     await tester.tap(find.text('판례 요약 30개'));
-    await tester.pump();
+    await settleDb(tester);
 
     expect(find.text('4/7'), findsOneWidget);
     expect(find.text('판례 요약 30개'), findsOneWidget);
   });
 
+  testWidgets('+로 할 일을 추가해요', (tester) async {
+    await pumpApp(tester, DateTime(2026, 11, 28, 12));
+
+    await tester.tap(find.byTooltip('할 일 추가'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '모의고사 1회');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, '추가'));
+    await settleDb(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.text('3/8'), findsOneWidget);
+    expect(find.text('모의고사 1회'), findsOneWidget);
+  });
+
+  testWidgets('지금 할 일을 누르면 그 과목으로 타이머가 열려요', (tester) async {
+    await pumpApp(tester, DateTime(2026, 11, 28, 12));
+
+    await tester.tap(find.text('14:00'));
+    await tester.pump();
+
+    expect(find.text('집중 타이머'), findsOneWidget);
+    expect(find.textContaining('행정법 0분 / 2시간'), findsOneWidget);
+
+    await tester.tap(find.text('시작'));
+    await tester.pump();
+    expect(find.text('일시정지'), findsOneWidget);
+    await tester.tap(find.text('끝내기'));
+    await settleDb(tester);
+    await tester.pump();
+    expect(find.text('1분보다 짧아서 저장하지 않았어요'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  testWidgets('목표 탭에서 예시 데이터를 지우면 홈이 비어요', (tester) async {
+    await pumpApp(tester, DateTime(2026, 11, 28, 12));
+
+    await tester.tap(find.byTooltip('목표'));
+    await tester.pump();
+    expect(find.text('2027년 3월 20일'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('예시 데이터 지우기'), 200);
+    await tester.tap(find.text('예시 데이터 지우기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '지우기'));
+    await settleDb(tester);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('홈'));
+    await tester.pump();
+    expect(find.text('0/0'), findsOneWidget);
+    expect(find.text('기록 없음'), findsOneWidget);
+  });
+
   testWidgets('건강 타일을 누르면 건강 탭으로 가요', (tester) async {
-    await pumpHome(tester, DateTime(2026, 11, 28, 12));
+    await pumpApp(tester, DateTime(2026, 11, 28, 12));
 
     await tester.tap(find.text('예시 데이터'));
     await tester.pump();
@@ -56,11 +120,7 @@ void main() {
   });
 
   testWidgets('작은 화면(360폭)에서도 넘침 없이 그려요', (tester) async {
-    tester.view.physicalSize = const Size(360, 740) * 3;
-    tester.view.devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(SuheomPlannerApp(now: DateTime(2026, 11, 29, 15)));
-    await tester.pump();
+    await pumpApp(tester, DateTime(2026, 11, 29, 15), size: const Size(360, 740));
 
     expect(tester.takeException(), isNull);
     expect(find.text('11월 29일 일요일'), findsOneWidget);

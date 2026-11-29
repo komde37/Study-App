@@ -1,14 +1,46 @@
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/app_database.dart';
+import '../data/planner_controller.dart';
 import '../design/tokens.dart';
+import '../domain/models.dart';
+import '../features/goal/goal_screen.dart';
 import '../features/home/home_screen.dart';
+import '../features/timer/timer_screen.dart';
 
-class SuheomPlannerApp extends StatelessWidget {
-  const SuheomPlannerApp({super.key, this.now});
+class SuheomPlannerApp extends StatefulWidget {
+  const SuheomPlannerApp({super.key, this.database, this.now});
+
+  /// 테스트에서 메모리 DB를 넘길 때만 써요. 없으면 기기 안 SQLite 파일.
+  final AppDatabase? database;
 
   /// 테스트에서 시각을 고정할 때만 넘겨요.
   final DateTime? now;
+
+  @override
+  State<SuheomPlannerApp> createState() => _SuheomPlannerAppState();
+}
+
+class _SuheomPlannerAppState extends State<SuheomPlannerApp> {
+  late final AppDatabase db = widget.database ?? AppDatabase();
+  late final PlannerController controller = PlannerController(
+    db,
+    clock: widget.now == null ? null : () => widget.now!,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    controller.load();
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    if (widget.database == null) db.close();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -24,18 +56,20 @@ class SuheomPlannerApp extends StatelessWidget {
       title: '수험 플래너',
       debugShowCheckedModeBanner: false,
       theme: base.copyWith(
-        textTheme: AppText.useGoogleFonts ? GoogleFonts.notoSansKrTextTheme(base.textTheme) : null,
+        textTheme: AppText.useGoogleFonts
+            ? GoogleFonts.notoSansKrTextTheme(base.textTheme)
+            : base.textTheme.apply(fontFamily: AppText.localBodyFamily),
       ),
-      home: AppShell(now: now),
+      home: AppShell(controller: controller),
     );
   }
 }
 
-/// 하단 탭 5개(홈, 캘린더, 타이머, 건강, 목표). 1차 초안은 홈만 완성돼 있어요.
+/// 하단 탭 5개(홈, 캘린더, 타이머, 건강, 목표).
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, this.now});
+  const AppShell({super.key, required this.controller});
 
-  final DateTime? now;
+  final PlannerController controller;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -43,6 +77,9 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int index = AppTab.home;
+
+  /// 홈의 "지금 할 일"을 타이머로 넘길 때 써요.
+  final timerLaunch = ValueNotifier<StudyTask?>(null);
 
   static const _tabs = <(String, IconData, IconData)>[
     ('홈', Icons.home_outlined, Icons.home_rounded),
@@ -52,25 +89,40 @@ class _AppShellState extends State<AppShell> {
     ('목표', Icons.flag_outlined, Icons.flag),
   ];
 
-  static const _comingSoon = <int, String>{
-    AppTab.calendar: '폰 캘린더 일정을 읽고, 일정이 바뀌면 연결된 할 일과 알림을 다시 잡아요.',
-    AppTab.timer: '과목별 집중 타이머예요. 기록이 쌓이면 집중 시간대와 주간 링이 계산돼요.',
-    AppTab.health: '건강앱(Health Connect)의 수면·운동·걸음·HRV를 읽어 평소 기준을 만들어요.',
-    AppTab.goal: '시험일과 과목별 하루 목표 시간을 정해요.',
-  };
+  @override
+  void dispose() {
+    timerLaunch.dispose();
+    super.dispose();
+  }
 
   void open(int i) => setState(() => index = i);
 
+  void startTask(StudyTask task) {
+    timerLaunch.value = task;
+    open(AppTab.timer);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final now = widget.now ?? DateTime.now();
+    final c = widget.controller;
     return Scaffold(
       body: IndexedStack(
         index: index,
         children: [
-          HomeScreen(now: now, onOpenTab: open),
-          for (var i = 1; i < _tabs.length; i++)
-            _ComingSoon(title: _tabs[i].$1, description: _comingSoon[i]!, onBack: () => open(AppTab.home)),
+          HomeScreen(controller: c, onOpenTab: open, onStartTask: startTask),
+          _ComingSoon(
+            title: '캘린더',
+            description: '폰 캘린더 일정을 읽고, 일정이 바뀌면 연결된 할 일과 알림을 다시 잡아요.',
+            onBack: () => open(AppTab.home),
+          ),
+          TimerScreen(controller: c, launch: timerLaunch),
+          _ComingSoon(
+            title: '건강',
+            description: '건강앱(Health Connect)의 수면·운동·걸음·HRV를 읽어 평소 기준을 만들어요. '
+                '지금 홈의 건강 값은 예시예요.',
+            onBack: () => open(AppTab.home),
+          ),
+          GoalScreen(controller: c),
         ],
       ),
       bottomNavigationBar: DecoratedBox(

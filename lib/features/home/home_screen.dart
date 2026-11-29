@@ -8,6 +8,8 @@ import '../../domain/dates.dart';
 import '../../domain/focus_window.dart';
 import '../../domain/models.dart';
 import '../../domain/now_task.dart';
+import '../../data/planner_controller.dart';
+import 'add_task_sheet.dart';
 import 'sample_data.dart';
 
 /// 하단 탭 번호. 타일을 누르면 해당 탭으로 이동해요.
@@ -21,50 +23,71 @@ abstract final class AppTab {
 
 /// 홈(타일 시안). 큰 타일 4개 + 제어센터식 건강 모듈.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.now, required this.onOpenTab});
+  const HomeScreen({
+    super.key,
+    required this.controller,
+    required this.onOpenTab,
+    required this.onStartTask,
+  });
 
-  final DateTime now;
+  final PlannerController controller;
   final ValueChanged<int> onOpenTab;
+
+  /// "지금 할 일" 타일을 누르면 그 할 일로 타이머를 열어요.
+  final ValueChanged<StudyTask> onStartTask;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  late final HomeSampleData data = HomeSampleData(widget.now);
-  late List<StudyTask> tasks = [...data.tasks];
+  /// 건강 데이터는 2단계(건강앱 연결) 전까지 예시 값이에요.
+  final health = HealthSample();
 
   /// 이번에 체크한 할 일은 목록에서 바로 사라지지 않고 줄을 그은 채 남아요.
   final Set<String> checkedThisSession = {};
-  late int selectedDay = widget.now.weekday - 1;
+  late int selectedDay = widget.controller.now.weekday - 1;
 
   Color get accent => AppColors.accentBlue;
 
-  void toggleTask(String id) {
-    setState(() {
-      tasks = [
-        for (final t in tasks) t.id == id ? t.copyWith(done: !t.done) : t,
-      ];
-      checkedThisSession.add(id);
-    });
+  Future<void> toggleTask(String id) async {
+    checkedThisSession.add(id);
+    await widget.controller.toggleTask(id);
   }
+
+  Future<void> addTask() => showAddTaskSheet(context, widget.controller);
 
   @override
   Widget build(BuildContext context) {
-    final now = widget.now;
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        if (!widget.controller.loaded) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        return _buildHome(context);
+      },
+    );
+  }
+
+  Widget _buildHome(BuildContext context) {
+    final c = widget.controller;
+    final now = c.now;
     final nowMinute = now.hour * 60 + now.minute;
-    final focus = data.focusWindow;
-    final condition = computeCondition(today: data.healthToday, history: data.healthHistory);
-    final baseline = HealthBaseline.fromHistory(data.healthHistory);
+    final tasks = c.todayTasks;
+    final events = c.hasSampleData ? health.sampleEvents : const <CalendarEvent>[];
+    final focus = c.focusWindow;
+    final styles = c.subjectById;
+    final week = c.thisWeekProgress;
+    final condition = computeCondition(today: health.today, history: health.history);
+    final baseline = HealthBaseline.fromHistory(health.history);
     final pick = pickNowTask(
       tasks: tasks,
-      events: data.events,
+      events: events,
       nowMinute: nowMinute,
       focus: focus,
-      subjectProgress: data.subjectProgress,
+      subjectProgress: c.subjectProgressToday,
     );
-    final doneCount = tasks.where((t) => t.done).length;
-    final todayProgress = tasks.isEmpty ? 0.0 : doneCount / tasks.length;
 
     return SafeArea(
       bottom: false,
@@ -81,15 +104,15 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 _Header(
                   dateLabel: koreanDateLabel(now),
-                  dday: ddayLabel(daysUntil(now, data.examDate)),
+                  dday: ddayLabel(daysUntil(now, c.examDate)),
                 ),
                 const SizedBox(height: 14),
                 _WeekStrip(
                   monday: mondayOf(now),
                   todayIndex: now.weekday - 1,
                   selectedIndex: selectedDay,
-                  pastProgress: data.pastWeekProgress,
-                  todayProgress: todayProgress,
+                  pastProgress: week,
+                  todayProgress: week[now.weekday - 1],
                   accent: accent,
                   onSelect: (i) => setState(() => selectedDay = i),
                 ),
@@ -106,7 +129,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     _NowTile(
                       size: big,
                       pick: pick,
-                      onTap: () => widget.onOpenTab(AppTab.timer),
+                      subjects: styles,
+                      onTap: pick == null
+                          ? () => widget.onOpenTab(AppTab.timer)
+                          : () => widget.onStartTask(pick.task),
                     ),
                   ],
                 ),
@@ -116,16 +142,18 @@ class _HomeScreenState extends State<HomeScreen> {
                     _TodayListTile(
                       size: big,
                       tasks: tasks,
-                      events: data.events,
+                      events: events,
+                      subjects: styles,
                       checkedThisSession: checkedThisSession,
                       nowTaskId: pick?.task.id,
                       onToggle: toggleTask,
+                      onAdd: addTask,
                     ),
                     const SizedBox(width: AppSpace.gap),
                     _FocusTile(
                       size: big,
                       focus: focus,
-                      byHour: data.focusByHour,
+                      byHour: c.focusByHour,
                       nowHour: now.hour,
                       accent: accent,
                       onTap: () => widget.onOpenTab(AppTab.timer),
@@ -136,7 +164,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 if (baseline != null)
                   _HealthControlCenter(
                     unit: unit,
-                    today: data.healthToday,
+                    today: health.today,
                     baseline: baseline,
                     onTap: () => widget.onOpenTab(AppTab.health),
                   ),
@@ -349,10 +377,11 @@ class _ConditionTile extends StatelessWidget {
 // ── 지금 할 일 ───────────────────────────────────────────────────
 
 class _NowTile extends StatelessWidget {
-  const _NowTile({required this.size, required this.pick, required this.onTap});
+  const _NowTile({required this.size, required this.pick, required this.subjects, required this.onTap});
 
   final double size;
   final NowPick? pick;
+  final Map<String, SubjectStyle> subjects;
   final VoidCallback onTap;
 
   @override
@@ -362,16 +391,18 @@ class _NowTile extends StatelessWidget {
       return _BigTile(
         size: size,
         color: AppColors.tile,
+        onTap: onTap,
         child: Center(
           child: Text(
-            '오늘 할 일을\n모두 끝냈어요',
+            '남은 할 일이 없어요\n타이머 열기',
             textAlign: TextAlign.center,
             style: AppText.body(size: 14, weight: FontWeight.w700),
           ),
         ),
       );
     }
-    final subject = subjects[p.task.subjectId]!;
+    final subject = subjects[p.task.subjectId] ??
+        SubjectStyle(id: p.task.subjectId, name: '과목', color: AppColors.strong, goalMinutes: 0);
     return _BigTile(
       size: size,
       color: subject.color,
@@ -403,7 +434,7 @@ class _NowTile extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(subject.name, style: AppText.body(size: 13, color: subject.onColorSub)),
+              Text(subject.name, style: AppText.body(size: 13, color: const Color(0xD9FFFFFF))),
               const SizedBox(height: 2),
               Text(
                 keepAll(p.task.title),
@@ -454,14 +485,18 @@ class _TodayListTile extends StatelessWidget {
     required this.size,
     required this.tasks,
     required this.events,
+    required this.subjects,
     required this.checkedThisSession,
     required this.nowTaskId,
     required this.onToggle,
+    required this.onAdd,
   });
 
   final double size;
   final List<StudyTask> tasks;
   final List<CalendarEvent> events;
+  final Map<String, SubjectStyle> subjects;
+  final VoidCallback onAdd;
   final Set<String> checkedThisSession;
   final String? nowTaskId;
   final ValueChanged<String> onToggle;
@@ -474,7 +509,7 @@ class _TodayListTile extends StatelessWidget {
         if (!t.done || checkedThisSession.contains(t.id)) _ListItem.task(t),
       for (final e in events) _ListItem.event(e),
     ]..sort((a, b) => a.start.compareTo(b.start));
-    final maxRows = ((size - 28 - 22) / 28).floor().clamp(1, 4);
+    final maxRows = ((size - 28 - 32) / 28).floor().clamp(1, 4);
     final shown = items.take(maxRows).toList();
     final doneCount = tasks.where((t) => t.done).length;
 
@@ -487,12 +522,41 @@ class _TodayListTile extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('오늘 일정', style: AppText.body(size: 13, weight: FontWeight.w700)),
-              Text('$doneCount/${tasks.length}',
-                  style: AppText.number(size: 13, weight: FontWeight.w500, color: AppColors.subText)),
+              Flexible(
+                child: Text('오늘 일정',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.body(size: 13, weight: FontWeight.w700)),
+              ),
+              Row(
+                children: [
+                  Text('$doneCount/${tasks.length}',
+                      style: AppText.number(size: 13, weight: FontWeight.w500, color: AppColors.subText)),
+                  const SizedBox(width: 4),
+                  SizedBox.square(
+                    dimension: 28,
+                    child: IconButton(
+                      onPressed: onAdd,
+                      tooltip: '할 일 추가',
+                      padding: EdgeInsets.zero,
+                      iconSize: 18,
+                      style: IconButton.styleFrom(backgroundColor: Colors.white),
+                      icon: const Icon(Icons.add, color: AppColors.text),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
           const SizedBox(height: 4),
+          if (shown.isEmpty)
+            Expanded(
+              child: Center(
+                child: Text('+를 눌러\n할 일을 추가해요',
+                    textAlign: TextAlign.center,
+                    style: AppText.body(size: 13, color: AppColors.subText, height: 1.4)),
+              ),
+            ),
           for (final item in shown) _row(item),
         ],
       ),

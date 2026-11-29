@@ -1,9 +1,10 @@
 /// 타이머로 기록한 집중 한 번.
 class FocusSession {
-  const FocusSession({required this.start, required this.minutes});
+  const FocusSession({required this.start, required this.minutes, this.subjectId = ''});
 
   final DateTime start;
   final int minutes;
+  final String subjectId;
 }
 
 /// 집중 기록을 1시간 칸으로 나눠 시간대별 집중 분을 더해요.
