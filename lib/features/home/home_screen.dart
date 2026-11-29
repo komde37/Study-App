@@ -132,7 +132,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   static String _healthStatus(HomeViewData d) {
     if (d.healthFailed) return '읽지 못했어요';
     return switch (d.healthAccess) {
-      HealthAccess.granted => d.condition.buildingBaseline ? '평소 기준 모으는 중' : '평소 4주와 비교 중',
+      HealthAccess.granted => d.condition.buildingBaseline ? '기준 쌓는 중' : '연결됨',
       HealthAccess.needsPermission => '연결 안 됨',
       HealthAccess.needsInstall => '설치가 필요해요',
       HealthAccess.unsupported => '이 기기엔 없어요',
