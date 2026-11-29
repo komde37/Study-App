@@ -56,8 +56,6 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>
@@ -74,5 +72,13 @@
 	<string>캘린더 일정을 할 일과 함께 보여 주고, 일정이 옮겨지면 붙여 둔 할 일도 옮길지 물어봐요. 일정을 고치지는 않아요.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>이 앱은 건강 기록을 쓰지 않고 읽기만 해요.</string>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>kr.komde.studyPlanner.schedule-check</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
 </dict>
 </plist>
