@@ -131,7 +131,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 onLongPress: e.task == null ? null : () => c.setTaskDone(e.task!.id, !e.task!.done),
               );
               final add = AddTile(size: grid.small, label: '할 일 추가', onTap: _addTask);
-              return RefreshIndicator(
+              return RefreshIndicator.adaptive(
                 onRefresh: c.refresh,
                 color: AppColors.strong,
                 child: SingleChildScrollView(

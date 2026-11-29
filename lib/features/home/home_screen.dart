@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/home_controller.dart';
+import '../../data/health/health_source.dart';
 import '../../design/motion.dart';
 import '../../design/tokens.dart';
 import '../../design/typography.dart';
@@ -14,7 +15,7 @@ import '../edit/task_sheet.dart';
 import '../health/health_consent.dart';
 import 'home_state.dart';
 import 'widgets/big_tiles.dart';
-import 'widgets/small_tiles.dart';
+import 'widgets/health_controls.dart';
 import 'widgets/week_strip.dart';
 
 /// 홈. [controller]가 있으면 실제 앱이라 할 일·과목·시험·타이머를 고칠 수 있고,
@@ -45,7 +46,31 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
+  /// 첫 화면에서 위에서부터 차례로 떠오르는 등장(약 1초). "동작 줄이기"면 바로 다 보여요.
+  late final AnimationController _entrance = AnimationController(vsync: this, duration: Motion.entrance);
+  bool _entered = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_entered) return;
+    _entered = true;
+    if (Motion.reduced(context)) {
+      _entrance.value = 1;
+    } else {
+      _entrance.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _entrance.dispose();
+    super.dispose();
+  }
+
+  Widget _in(int i, Widget child) => StaggerIn(animation: _entrance, index: i, child: child);
+
   /// 예시 데이터일 때만 화면 안에서 체크를 기억해요. 실제 앱은 데이터베이스에 저장해요.
   late List<StudyTask> _sampleTasks = widget.data.tasks;
   late int _selectedDay = widget.data.now.weekday - 1;
@@ -87,7 +112,32 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _toggleSubject(String id) => setState(() => _selectedSubject = _selectedSubject == id ? null : id);
+  /// 일정 제목을 누르면: 전체 또는 과목 하나를 골라 그 과목 할 일만 봐요(예전 과목 타일 누르기를 옮겨 왔어요).
+  Future<void> _pickSubject() async {
+    final subjects = widget.data.subjects;
+    final picked = await showActionSheet(
+      context,
+      title: '과목별로 보기',
+      actions: [
+        SheetAction('전체 일정', icon: Icons.view_agenda_outlined, selected: _selectedSubject == null),
+        for (final s in subjects) SheetAction(s.name, icon: Icons.circle, selected: _selectedSubject == s.id),
+      ],
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _selectedSubject = picked == 0 ? null : subjects[picked - 1].id);
+  }
+
+  /// 건강 알약 아래 줄. 컨디션 타일이 이미 연결 안내를 하니, 여기서는 상태만 짧게 말해요.
+  static String _healthStatus(HomeViewData d) {
+    if (d.healthFailed) return '읽지 못했어요';
+    return switch (d.healthAccess) {
+      HealthAccess.granted => d.condition.buildingBaseline ? '평소 기준 모으는 중' : '평소 4주와 비교 중',
+      HealthAccess.needsPermission => '연결 안 됨',
+      HealthAccess.needsInstall => '설치가 필요해요',
+      HealthAccess.unsupported => '이 기기엔 없어요',
+      null => '불러오는 중',
+    };
+  }
 
   Future<void> _addTask() async {
     final c = _c;
@@ -129,21 +179,6 @@ class _HomeScreenState extends State<HomeScreen> {
     if (c == null) return;
     final r = await showSubjectSheet(context, nextPalette: widget.data.subjects.length);
     if (r is Saved<SubjectDraft>) await c.saveSubject(draft: r.value);
-  }
-
-  Future<void> _editSubject(Subject s) async {
-    final c = _c;
-    if (c == null) return;
-    final r = await showSubjectSheet(context, initial: s);
-    switch (r) {
-      case Saved(:final value):
-        await c.saveSubject(existing: s, draft: value);
-      case Deleted():
-        if (_selectedSubject == s.id) setState(() => _selectedSubject = null);
-        await c.deleteSubject(s.id);
-      case null:
-        break;
-    }
   }
 
   Future<void> _editExam() async {
@@ -198,18 +233,6 @@ class _HomeScreenState extends State<HomeScreen> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final grid = TileGrid(constraints.maxWidth);
-              final subjectTiles = <Widget>[
-                for (final s in data.subjects)
-                  SubjectTile(
-                    size: grid.small,
-                    subject: s,
-                    progress: data.progressOf(s.id),
-                    selected: _selectedSubject == s.id,
-                    onTap: () => _toggleSubject(s.id),
-                    onLongPress: c == null ? null : () => _editSubject(s),
-                  ),
-                if (c != null) AddTile(size: grid.small, label: '과목 추가', onTap: _addSubject),
-              ];
               final content = SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.fromLTRB(
@@ -221,132 +244,122 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _Header(
-                      date: data.now,
-                      pill: exam == null ? '시험 날짜' : Fmt.dday(data.now, exam.date),
-                      pillLabel: exam == null ? '시험 날짜 정하기' : '${exam.name} ${Fmt.dday(data.now, exam.date)}',
-                      onPill: c == null ? null : _editExam,
-                      changeCount: data.changeCount,
-                      onChanges: widget.onOpenChanges,
-                    ),
-                    const SizedBox(height: AppSpace.section),
-                    WeekStrip(
-                      weekStart: _weekStart,
-                      progress: data.weekProgress,
-                      selectedIndex: _selectedDay,
-                      accent: accent,
-                      onSelect: (i) => setState(() => _selectedDay = i),
-                    ),
-                    const SizedBox(height: AppSpace.section),
-                    TileRow(
-                      children: [
-                        ConditionTile(
-                          size: grid.big,
-                          condition: data.condition,
-                          accent: accent,
-                          prompt: healthPrompt,
-                          onTap: onHealthTap,
-                        ),
-                        if (running != null && c != null)
-                          RunningTile(
-                            size: grid.big,
-                            session: running,
-                            subject: data.subjectOrNull(running.subjectId),
-                            taskTitle: _tasks.where((t) => t.id == running.taskId).firstOrNull?.title,
-                            clock: c.clock,
-                            onStop: c.stopTimer,
-                          )
-                        else
-                          NowTile(
-                            size: grid.big,
-                            task: nowTask,
-                            subject: nowTask == null ? null : data.subjectOrNull(nowTask.subjectId),
-                            isFocusTime: data.nowIsFocusTime,
-                            onTap: nowTask == null || c == null
-                                ? widget.onOpenTimer
-                                : () => c.startTimer(subjectId: nowTask.subjectId, taskId: nowTask.id),
-                            emptyText: data.subjects.isEmpty && c != null
-                                ? '과목을\n추가해요'
-                                : (todayTasks.isEmpty && c != null ? '오늘 할 일을\n추가해요' : '오늘 할 일을\n다 했어요'),
-                            onEmptyTap: c == null ? null : (data.subjects.isEmpty ? _addSubject : _addTask),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpace.gap),
-                    TileRow(
-                      children: [
-                        AgendaTile(
-                          size: grid.big,
-                          title: selected == null ? '$dayName 일정' : '${selected.name} 할 일',
-                          doneCount: doneCount,
-                          totalCount: visibleTasks.length,
-                          entries: agenda,
-                          subjectOf: data.subjectOrNull,
-                          onToggle: _toggleTask,
-                          onAdd: c == null ? null : _addTask,
-                          onEdit: c == null ? null : _editTask,
-                          emptyText: c != null && visibleTasks.isEmpty ? '+를 눌러\n할 일을 추가해요' : '남은 일정이 없어요',
-                          calendarPrompt: c == null || selected != null ? null : data.calendarPrompt,
-                          onCalendarTap: c?.connectCalendar,
-                          day: selectedDate,
-                        ),
-                        FocusTile(
-                          size: grid.big,
-                          focus: data.focus,
-                          minutesByHour: data.focusMinutesByHour,
-                          nowHour: data.now.hour,
-                          accent: accent,
-                          onTap: widget.onOpenTimer,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpace.gap),
-                    TileRow(
-                      children: [
-                        HealthTile(
-                          size: grid.small,
-                          kind: HealthKind.sleep,
-                          value: data.todayHealth.sleepMinutes,
-                          trend: data.condition.sleepTrend,
-                          onTap: onHealthTap,
-                        ),
-                        HealthTile(
-                          size: grid.small,
-                          kind: HealthKind.workout,
-                          value: data.todayHealth.workoutMinutes,
-                          trend: data.condition.workoutTrend,
-                          onTap: onHealthTap,
-                        ),
-                        HealthTile(
-                          size: grid.small,
-                          kind: HealthKind.steps,
-                          value: data.todayHealth.steps,
-                          trend: data.condition.stepsTrend,
-                          onTap: onHealthTap,
-                        ),
-                        HealthTile(
-                          size: grid.small,
-                          kind: HealthKind.recovery,
-                          value: data.todayHealth.hrv,
-                          trend: data.condition.recoveryTrend,
-                          onTap: onHealthTap,
-                        ),
-                      ],
-                    ),
-                    // 과목 타일은 4개씩 줄을 바꿔요. 마지막 줄은 왼쪽부터 채워요.
-                    for (var i = 0; i < subjectTiles.length; i += 4) ...[
-                      const SizedBox(height: AppSpace.gap),
-                      TileRow(
-                        fill: 4,
-                        slot: grid.small,
-                        children: subjectTiles.sublist(i, (i + 4).clamp(0, subjectTiles.length)),
+                    _in(
+                      0,
+                      _Header(
+                        date: data.now,
+                        pill: exam == null ? '시험 날짜' : Fmt.dday(data.now, exam.date),
+                        pillLabel: exam == null ? '시험 날짜 정하기' : '${exam.name} ${Fmt.dday(data.now, exam.date)}',
+                        onPill: c == null ? null : _editExam,
+                        changeCount: data.changeCount,
+                        onChanges: widget.onOpenChanges,
                       ),
-                    ],
+                    ),
+                    const SizedBox(height: AppSpace.section),
+                    _in(
+                      1,
+                      WeekStrip(
+                        weekStart: _weekStart,
+                        progress: data.weekProgress,
+                        selectedIndex: _selectedDay,
+                        accent: accent,
+                        onSelect: (i) => setState(() => _selectedDay = i),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.section),
+                    TileRow(
+                      children: [
+                        _in(
+                          2,
+                          ConditionTile(
+                            size: grid.big,
+                            condition: data.condition,
+                            accent: accent,
+                            prompt: healthPrompt,
+                            onTap: onHealthTap,
+                          ),
+                        ),
+                        _in(
+                          3,
+                          running != null && c != null
+                              ? RunningTile(
+                                  size: grid.big,
+                                  session: running,
+                                  subject: data.subjectOrNull(running.subjectId),
+                                  taskTitle: _tasks.where((t) => t.id == running.taskId).firstOrNull?.title,
+                                  clock: c.clock,
+                                  onStop: c.stopTimer,
+                                )
+                              : NowTile(
+                                  size: grid.big,
+                                  task: nowTask,
+                                  subject: nowTask == null ? null : data.subjectOrNull(nowTask.subjectId),
+                                  isFocusTime: data.nowIsFocusTime,
+                                  onTap: nowTask == null || c == null
+                                      ? widget.onOpenTimer
+                                      : () => c.startTimer(subjectId: nowTask.subjectId, taskId: nowTask.id),
+                                  // 링을 펼친 세 버튼 중 완료·미루기(시작은 위의 onTap과 같아요).
+                                  onDone: nowTask == null || c == null ? null : () => c.setTaskDone(nowTask.id, true),
+                                  onPostpone: nowTask == null || c == null ? null : () => c.postponeTask(nowTask.id),
+                                  emptyText: data.subjects.isEmpty && c != null
+                                      ? '과목을\n추가해요'
+                                      : (todayTasks.isEmpty && c != null ? '오늘 할 일을\n추가해요' : '오늘 할 일을\n다 했어요'),
+                                  onEmptyTap: c == null ? null : (data.subjects.isEmpty ? _addSubject : _addTask),
+                                ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpace.gap),
+                    TileRow(
+                      children: [
+                        _in(
+                          4,
+                          AgendaTile(
+                            size: grid.big,
+                            title: selected == null ? '$dayName 일정' : '${selected.name} 할 일',
+                            doneCount: doneCount,
+                            totalCount: visibleTasks.length,
+                            entries: agenda,
+                            subjectOf: data.subjectOrNull,
+                            onToggle: _toggleTask,
+                            onAdd: c == null ? null : _addTask,
+                            onEdit: c == null ? null : _editTask,
+                            emptyText: c != null && visibleTasks.isEmpty ? '+를 눌러\n할 일을 추가해요' : '남은 일정이 없어요',
+                            calendarPrompt: c == null || selected != null ? null : data.calendarPrompt,
+                            onCalendarTap: c?.connectCalendar,
+                            onTitleTap: data.subjects.isEmpty ? null : _pickSubject,
+                            day: selectedDate,
+                          ),
+                        ),
+                        _in(
+                          5,
+                          FocusTile(
+                            size: grid.big,
+                            focus: data.focus,
+                            minutesByHour: data.focusMinutesByHour,
+                            nowHour: data.now.hour,
+                            accent: accent,
+                            onTap: widget.onOpenTimer,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpace.gap),
+                    // 확정 시안: iOS 제어센터처럼 세로 막대(수면·운동), 원(걸음·회복), 알약(건강 앱).
+                    HealthControls(
+                      unit: grid.small,
+                      health: data.todayHealth,
+                      condition: data.condition,
+                      status: _healthStatus(data),
+                      entrance: _entrance,
+                      onTap: onHealthTap,
+                    ),
                   ],
                 ),
               );
               if (c == null) return content;
-              return RefreshIndicator(onRefresh: c.refresh, color: AppColors.strong, child: content);
+              // 당겨서 새로 고침: iOS는 회전 표시, 안드로이드는 머티리얼 원.
+              return RefreshIndicator.adaptive(onRefresh: c.refresh, color: AppColors.strong, child: content);
             },
           ),
         ),

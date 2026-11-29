@@ -33,25 +33,38 @@ void main() {
     expect(find.text('오늘 일정'), findsOneWidget);
     expect(find.text('14–16시'), findsOneWidget);
     expect(find.text('7:10'), findsOneWidget);
-    for (final name in ['행정법', '영어', '국어', '한국사']) {
-      expect(find.text(name), findsWidgets);
+    // 확정 시안의 건강 모듈: 세로 막대 둘, 원 둘, 알약 하나.
+    for (final label in ['수면 7:10', '어제 운동', '걸음', '회복']) {
+      expect(find.bySemanticsLabel(RegExp('^$label')), findsOneWidget, reason: label);
     }
+    expect(find.text('건강 앱'), findsOneWidget);
+    expect(find.text('평소'), findsNWidgets(2));
   });
 
-  testWidgets('과목 타일을 누르면 오늘 일정이 그 과목 할 일로 바뀌어요', (tester) async {
+  testWidgets('일정 제목을 누르면 과목을 골라 그 과목 할 일만 봐요', (tester) async {
     await pumpAt(tester, const Size(390, 844));
     expect(find.text('편의점 알바 18–22시'), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel(RegExp('^영어 오늘')));
+    await tester.tap(find.text('오늘 일정'));
+    await tester.pumpAndSettle();
+    expect(find.text('과목별로 보기'), findsOneWidget);
+    for (final name in ['전체 일정', '행정법', '영어', '국어', '한국사']) {
+      expect(find.text(name), findsWidgets, reason: name);
+    }
+    await tester.tap(find.text('영어').last);
     await tester.pumpAndSettle();
     expect(find.text('영어 할 일'), findsOneWidget);
     expect(find.text('영어 단어 Day 23'), findsOneWidget);
     expect(find.text('편의점 알바 18–22시'), findsNothing);
 
-    // 다시 누르면 전체로 돌아가요.
-    await tester.tap(find.bySemanticsLabel(RegExp('^영어 오늘')));
+    // 전체 일정을 고르면 돌아가요.
+    await tester.tap(find.text('영어 할 일'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('전체 일정'));
     await tester.pumpAndSettle();
     expect(find.text('오늘 일정'), findsOneWidget);
+    expect(find.text('편의점 알바 18–22시'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('건강 앱을 연결하면 컨디션과 건강 타일에 내 값이 들어가요', (tester) async {

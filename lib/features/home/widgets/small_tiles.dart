@@ -24,6 +24,32 @@ enum HealthKind {
   String get spokenLabel => spoken ?? label;
 }
 
+/// 건강 값을 화면에 보이는 글로. 값이 없으면 "—".
+String healthValueText(HealthKind kind, double? value, Trend? trend) {
+  final v = value;
+  if (v == null) return '—';
+  return switch (kind) {
+    HealthKind.sleep => Fmt.hoursMinutes(v),
+    HealthKind.workout => Fmt.duration(v),
+    HealthKind.steps => Fmt.steps(v),
+    // HRV 숫자는 사람마다 기준이 달라 의미가 적어서, 평소 대비 말로 보여 줘요.
+    HealthKind.recovery => switch (trend) {
+      Trend.up => '좋음',
+      Trend.flat => '보통',
+      Trend.down => '낮음',
+      null => '—',
+    },
+  };
+}
+
+/// 평소 대비를 말로(화면 읽기용).
+String healthTrendWords(Trend? trend) => switch (trend) {
+  Trend.up => '평소보다 높음',
+  Trend.flat => '평소와 비슷',
+  Trend.down => '평소보다 낮음',
+  null => '평소 기준 없음',
+};
+
 /// 건강 작은 타일: 아이콘, 평소 대비 화살표, 값, 이름.
 class HealthTile extends StatelessWidget {
   const HealthTile({
@@ -41,29 +67,8 @@ class HealthTile extends StatelessWidget {
   final Trend? trend;
   final VoidCallback? onTap;
 
-  String get _valueText {
-    final v = value;
-    if (v == null) return '—';
-    return switch (kind) {
-      HealthKind.sleep => Fmt.hoursMinutes(v),
-      HealthKind.workout => Fmt.duration(v),
-      HealthKind.steps => Fmt.steps(v),
-      // HRV 숫자는 사람마다 기준이 달라 의미가 적어서, 평소 대비 말로 보여 줘요.
-      HealthKind.recovery => switch (trend) {
-        Trend.up => '좋음',
-        Trend.flat => '보통',
-        Trend.down => '낮음',
-        null => '—',
-      },
-    };
-  }
-
-  String get _trendWords => switch (trend) {
-    Trend.up => '평소보다 높음',
-    Trend.flat => '평소와 비슷',
-    Trend.down => '평소보다 낮음',
-    null => '평소 기준 없음',
-  };
+  String get _valueText => healthValueText(kind, value, trend);
+  String get _trendWords => healthTrendWords(trend);
 
   @override
   Widget build(BuildContext context) {

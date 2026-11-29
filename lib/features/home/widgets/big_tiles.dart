@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../design/motion.dart';
 import '../../../design/tokens.dart';
 import '../../../design/typography.dart';
 import '../../../design/widgets/progress_ring.dart';
@@ -66,14 +68,24 @@ class ConditionTile extends StatelessWidget {
                 trackColor: AppColors.trackOnStrong,
                 child: prompt != null
                     ? Icon(Icons.add_link_rounded, size: ring * 0.36, color: AppColors.onStrong)
-                    : Text(score?.toString() ?? '—', style: AppType.number(ring * 0.36, color: AppColors.onStrong)),
+                    : (score == null
+                          ? Text('—', style: AppType.number(ring * 0.36, color: AppColors.onStrong))
+                          : CountUp(
+                              value: score,
+                              style: AppType.number(ring * 0.36, color: AppColors.onStrong),
+                              duration: const Duration(milliseconds: 1100),
+                            )),
               ),
             ),
-            Text(
-              summary,
-              style: AppType.text(14, weight: FontWeight.w700, color: AppColors.onStrong),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            Swap(
+              value: summary,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                summary,
+                style: AppType.text(14, weight: FontWeight.w700, color: AppColors.onStrong),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ],
         ),
@@ -83,7 +95,10 @@ class ConditionTile extends StatelessWidget {
 }
 
 /// 지금 할 일: 과목 색 타일.
-class NowTile extends StatelessWidget {
+///
+/// 오른쪽 아래 링 위로 0·1이 피어오르고(ZEN.COM), 링을 누르면 시작·완료·미루기 세 버튼으로 쪼개져요.
+/// 타일의 다른 곳을 누르면 예전처럼 바로 타이머를 재요(펼친 상태에서는 접혀요).
+class NowTile extends StatefulWidget {
   const NowTile({
     super.key,
     required this.size,
@@ -91,6 +106,8 @@ class NowTile extends StatelessWidget {
     required this.subject,
     required this.isFocusTime,
     this.onTap,
+    this.onDone,
+    this.onPostpone,
     this.emptyText = '오늘 할 일을\n다 했어요',
     this.onEmptyTap,
   });
@@ -103,27 +120,77 @@ class NowTile extends StatelessWidget {
   /// 할 일이 있을 때 누르면(타이머 시작).
   final VoidCallback? onTap;
 
+  /// 링을 펼쳐 "완료"·"미루기"를 눌렀을 때. 둘 다 없으면 링 대신 재생 단추만 보여요.
+  final VoidCallback? onDone;
+  final VoidCallback? onPostpone;
+
   /// 할 일이 없을 때 보여 줄 말과, 누르면 할 일(예: 할 일 추가).
   final String emptyText;
   final VoidCallback? onEmptyTap;
 
   @override
+  State<NowTile> createState() => _NowTileState();
+}
+
+class _NowTileState extends State<NowTile> with SingleTickerProviderStateMixin {
+  // ZEN.COM 녹화에서 잰 시간표: 약 0.73초(겹친 덩어리 → 벌어짐 → 아이콘 → 라벨).
+  late final AnimationController _split = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 730),
+    reverseDuration: const Duration(milliseconds: 360),
+  );
+
+  static const _ring = 40.0;
+  static const _circle = 38.0;
+
+  bool get _expanded => _split.status == AnimationStatus.forward || _split.status == AnimationStatus.completed;
+  bool get _hasActions => widget.onTap != null && (widget.onDone != null || widget.onPostpone != null);
+
+  @override
+  void didUpdateWidget(NowTile old) {
+    super.didUpdateWidget(old);
+    if (old.task?.id != widget.task?.id) _split.value = 0;
+  }
+
+  @override
+  void dispose() {
+    _split.dispose();
+    super.dispose();
+  }
+
+  void _toggle() {
+    HapticFeedback.mediumImpact();
+    _split
+      ..duration = Motion.of(context, const Duration(milliseconds: 730))
+      ..reverseDuration = Motion.of(context, const Duration(milliseconds: 360));
+    _expanded ? _split.reverse() : _split.forward();
+  }
+
+  void _run(VoidCallback? action) {
+    if (action == null) return;
+    HapticFeedback.lightImpact();
+    _split.reverse();
+    action();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final t = task;
-    final s = subject;
+    final t = widget.task;
+    final s = widget.subject;
+    final size = widget.size;
     if (t == null || s == null) {
       return SquareTile(
         size: size,
         color: AppColors.tile,
         radius: AppRadius.bigTile,
         padding: AppSpace.bigTilePadding,
-        onTap: onEmptyTap,
-        semanticLabel: '지금 할 일 없음, ${emptyText.replaceAll('\n', ' ')}',
+        onTap: widget.onEmptyTap,
+        semanticLabel: '지금 할 일 없음, ${widget.emptyText.replaceAll('\n', ' ')}',
         child: ExcludeSemantics(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (onEmptyTap != null) ...[
+              if (widget.onEmptyTap != null) ...[
                 const Icon(Icons.add_circle_rounded, size: 32, color: AppColors.ink),
                 const SizedBox(height: 8),
               ],
@@ -131,7 +198,7 @@ class NowTile extends StatelessWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  emptyText,
+                  widget.emptyText,
                   textAlign: TextAlign.center,
                   style: AppType.text(17, weight: FontWeight.w700),
                 ),
@@ -141,20 +208,75 @@ class NowTile extends StatelessWidget {
         ),
       );
     }
+    return AnimatedBuilder(
+      animation: _split,
+      builder: (context, _) {
+        final v = _split.value;
+        final inner = size - AppSpace.bigTilePadding * 2;
+        return SizedBox.square(
+          dimension: size,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              _tile(t, s, v),
+              if (_hasActions) ...[
+                Positioned(
+                  right: AppSpace.bigTilePadding,
+                  bottom: AppSpace.bigTilePadding,
+                  child: _Ring(t: v, onTap: _toggle),
+                ),
+                if (v > 0)
+                  Positioned(
+                    left: AppSpace.bigTilePadding,
+                    right: AppSpace.bigTilePadding,
+                    bottom: AppSpace.bigTilePadding,
+                    child: Opacity(
+                      opacity: (v / 0.12).clamp(0.0, 1.0),
+                      child: SplitActions(
+                        t: v,
+                        circle: _circle,
+                        spacing: (inner - _circle) / 2,
+                        fill: AppColors.onStrong,
+                        iconColor: s.palette.main,
+                        labelColor: AppColors.onStrong,
+                        // 링 자리(오른쪽 아래)에서 겹친 채 출발해 제자리로 벌어져요.
+                        // 링 상자(지름+4)의 가운데 → 가운데 원의 가운데까지 거리.
+                        origin: Offset(inner / 2 - (_ring + 4) / 2, (_circle + 22) - (_ring + 4) / 2 - _circle / 2),
+                        actions: [
+                          (Icons.play_arrow_rounded, '시작', () => _run(widget.onTap)),
+                          if (widget.onDone != null) (Icons.check_rounded, '완료', () => _run(widget.onDone)),
+                          if (widget.onPostpone != null && t.start != null)
+                            (Icons.update_rounded, '미루기', () => _run(widget.onPostpone)),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _tile(StudyTask t, Subject s, double v) {
     final main = s.palette.main;
     final start = t.start;
+    final size = widget.size;
+    final fadeOut = (1 - v / 0.4).clamp(0.0, 1.0);
     return SquareTile(
       size: size,
       color: main,
       radius: AppRadius.bigTile,
       padding: AppSpace.bigTilePadding,
-      onTap: onTap,
+      // 펼친 상태에서 빈 곳을 누르면 접히고, 접힌 상태에서 누르면 타이머를 재요.
+      onTap: _expanded ? _toggle : widget.onTap,
       semanticLabel: [
         '지금 할 일',
         s.name,
         t.title,
         if (start != null) '${Fmt.time(start)} 시작',
-        if (isFocusTime) '집중이 잘 되는 시간',
+        if (widget.isFocusTime) '집중이 잘 되는 시간',
       ].join(', '),
       child: ExcludeSemantics(
         child: Column(
@@ -175,51 +297,121 @@ class NowTile extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
-                if (isFocusTime) const Icon(Icons.bolt, size: 18, color: AppColors.onStrong),
+                if (widget.isFocusTime) const Icon(Icons.bolt, size: 18, color: AppColors.onStrong),
               ],
             ),
             Flexible(
-              child: ScaleDownBox(
-                width: size - AppSpace.bigTilePadding * 2,
-                alignment: Alignment.centerLeft,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(s.name, style: AppType.text(13, color: AppColors.onStrong.withValues(alpha: 0.85))),
-                    const SizedBox(height: 2),
-                    Text(
-                      _shortTitle(t.title, s.name),
-                      style: AppType.text(22, weight: FontWeight.w800, color: AppColors.onStrong),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
+              child: Opacity(
+                opacity: fadeOut,
+                child: ScaleDownBox(
+                  width: size - AppSpace.bigTilePadding * 2,
+                  alignment: Alignment.centerLeft,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(s.name, style: AppType.text(13, color: AppColors.onStrong.withValues(alpha: 0.85))),
+                      const SizedBox(height: 2),
+                      Text(
+                        _shortTitle(t.title, s.name),
+                        style: AppType.text(22, weight: FontWeight.w800, color: AppColors.onStrong),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-            Row(
-              children: [
-                if (start != null) Text(Fmt.time(start), style: AppType.number(16, color: AppColors.onStrong)),
-                const Spacer(),
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: const BoxDecoration(color: AppColors.onStrong, shape: BoxShape.circle),
-                  child: Icon(Icons.play_arrow_rounded, color: main, size: 22),
-                ),
-              ],
+            SizedBox(
+              height: _ring,
+              child: Row(
+                children: [
+                  if (start != null)
+                    Opacity(
+                      opacity: fadeOut,
+                      child: Text(Fmt.time(start), style: AppType.number(16, color: AppColors.onStrong)),
+                    ),
+                  const Spacer(),
+                  // 링이 없을 때(시안 비교용)는 예전처럼 재생 단추를 그려요.
+                  if (!_hasActions)
+                    Container(
+                      width: _ring,
+                      height: _ring,
+                      decoration: const BoxDecoration(color: AppColors.onStrong, shape: BoxShape.circle),
+                      child: Icon(Icons.play_arrow_rounded, color: main, size: 22),
+                    ),
+                ],
+              ),
             ),
           ],
         ),
       ),
     );
   }
+}
 
-  /// "행정법 기출 2회독"처럼 과목 이름으로 시작하면 위에 과목이 이미 있으니 빼요.
-  static String _shortTitle(String title, String subjectName) {
-    if (title.startsWith('$subjectName ')) return title.substring(subjectName.length + 1);
-    return title;
+/// "행정법 기출 2회독"처럼 과목 이름으로 시작하면 위에 과목이 이미 있으니 빼요.
+String _shortTitle(String title, String subjectName) {
+  if (title.startsWith('$subjectName ')) return title.substring(subjectName.length + 1);
+  return title;
+}
+
+/// 흰 링 버튼. 쉬는 동안 위로 0·1이 피어오르고, 누르면 꽉 찬 원이 되며 쪼개질 준비를 해요.
+class _Ring extends StatelessWidget {
+  const _Ring({required this.t, required this.onTap});
+
+  final double t;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const d = _NowTileState._ring;
+    final fill = (t / 0.12).clamp(0.0, 1.0);
+    return Semantics(
+      button: true,
+      label: t > 0.5 ? '할 일 동작 접기' : '할 일 동작 펼치기: 시작, 완료, 미루기',
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: SizedBox(
+          width: d + 4,
+          height: d + 4,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              if (t == 0)
+                const Positioned(
+                  left: -6,
+                  right: -6,
+                  bottom: d - 2,
+                  height: 34,
+                  child: FloatingDigits(color: Color(0xE6FFFFFF)),
+                ),
+              Opacity(
+                opacity: (1 - t / 0.18).clamp(0.0, 1.0),
+                child: Container(
+                  width: d,
+                  height: d,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Color.lerp(const Color(0x00FFFFFF), AppColors.onStrong, fill),
+                    border: Border.all(color: AppColors.onStrong, width: 4),
+                  ),
+                  child: Icon(
+                    Icons.more_horiz_rounded,
+                    size: 20,
+                    color: Color.lerp(AppColors.onStrong, const Color(0x00FFFFFF), fill),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -282,9 +474,16 @@ class _RunningTileState extends State<RunningTile> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
               decoration: BoxDecoration(color: AppColors.onStrong, borderRadius: BorderRadius.circular(AppRadius.pill)),
-              child: Text(
-                '공부 중',
-                style: AppType.text(12, weight: FontWeight.w700, color: main),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Pulse(color: main, size: 6),
+                  const SizedBox(width: 5),
+                  Text(
+                    '공부 중',
+                    style: AppType.text(12, weight: FontWeight.w700, color: main),
+                  ),
+                ],
               ),
             ),
             Column(
@@ -299,7 +498,8 @@ class _RunningTileState extends State<RunningTile> {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(text, style: AppType.number(30, color: AppColors.onStrong)),
+                  // 바뀐 자리만 한 칸씩 굴러가요(1초마다 끝자리만).
+                  child: RollingText(text, style: AppType.number(30, color: AppColors.onStrong)),
                 ),
               ],
             ),
@@ -335,8 +535,12 @@ class AgendaTile extends StatelessWidget {
     this.emptyText = '남은 일정이 없어요',
     this.calendarPrompt,
     this.onCalendarTap,
+    this.onTitleTap,
     this.day,
   });
+
+  /// 제목을 눌렀을 때(과목별로 보기). 없으면 제목은 글자만이에요.
+  final VoidCallback? onTitleTap;
 
   /// 보여 주는 날. 그날 밖으로 이어지는 일정은 그날 몫만 말해요("~9시", "23시~").
   final DateTime? day;
@@ -385,20 +589,17 @@ class AgendaTile extends StatelessWidget {
                 height: header,
                 child: Row(
                   children: [
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: AppType.text(13, weight: FontWeight.w700),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
+                    Expanded(child: _title()),
                     Semantics(
                       label: '$totalCount개 중 $doneCount개 완료',
                       excludeSemantics: true,
-                      child: Text(
-                        '$doneCount/$totalCount',
-                        style: AppType.number(13, weight: FontWeight.w500, color: AppColors.inkMuted),
+                      child: Swap(
+                        value: '$doneCount/$totalCount',
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          '$doneCount/$totalCount',
+                          style: AppType.number(13, weight: FontWeight.w500, color: AppColors.inkMuted),
+                        ),
                       ),
                     ),
                     if (onAdd != null) ...[
@@ -419,31 +620,88 @@ class AgendaTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 6),
-              if (shown.isEmpty)
-                Expanded(
-                  child: Center(
-                    child: Text(
-                      emptyText,
-                      textAlign: TextAlign.center,
-                      style: AppType.text(13, color: AppColors.inkMuted),
-                    ),
-                  ),
+              // 줄이 들고 날 때 높이가 접히고 펼쳐져요. 바뀌는 동안 잠깐 넘치는 높이는 잘라서 감춰요.
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: Motion.of(context, Motion.medium),
+                  layoutBuilder: (current, previous) =>
+                      Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+                  child: shown.isEmpty
+                      ? Center(
+                          key: const ValueKey('empty'),
+                          child: Text(
+                            emptyText,
+                            textAlign: TextAlign.center,
+                            style: AppType.text(13, color: AppColors.inkMuted),
+                          ),
+                        )
+                      : ClipRect(
+                          key: const ValueKey('rows'),
+                          child: OverflowBox(
+                            alignment: Alignment.topCenter,
+                            maxHeight: double.infinity,
+                            child: AnimatedKeyedColumn(
+                              children: [
+                                for (final e in shown)
+                                  SizedBox(
+                                    key: ValueKey(e.task?.id ?? 'event:${e.event!.id}'),
+                                    height: _rowHeight,
+                                    child: _AgendaRow(
+                                      entry: e,
+                                      day: day,
+                                      subjectOf: subjectOf,
+                                      onToggle: onToggle,
+                                      onEdit: onEdit,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
                 ),
-              for (final e in shown)
-                SizedBox(
-                  height: _rowHeight,
-                  child: _AgendaRow(entry: e, day: day, subjectOf: subjectOf, onToggle: onToggle, onEdit: onEdit),
-                ),
-              if (showPrompt) ...[
-                if (shown.isNotEmpty) const Spacer(),
+              ),
+              if (showPrompt)
                 SizedBox(
                   height: _rowHeight,
                   child: _PromptRow(label: prompt, onTap: onCalendarTap),
                 ),
-              ],
             ],
           );
         },
+      ),
+    );
+  }
+
+  /// 제목. 누를 수 있으면 옆에 ▾를 붙여 과목별 보기를 열어요.
+  Widget _title() {
+    final text = Swap(
+      value: title,
+      alignment: Alignment.centerLeft,
+      child: Text(
+        title,
+        style: AppType.text(13, weight: FontWeight.w700),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+    final tap = onTitleTap;
+    if (tap == null) return Align(alignment: Alignment.centerLeft, child: text);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Semantics(
+        button: true,
+        hint: '과목별로 보기',
+        child: InkWell(
+          onTap: tap,
+          borderRadius: BorderRadius.circular(6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(child: text),
+              const Icon(Icons.expand_more_rounded, size: 18, color: AppColors.inkMuted),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -499,7 +757,8 @@ class _AgendaRow extends StatelessWidget {
         child: Row(
           children: [
             AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
+              duration: Motion.of(context, Motion.short),
+              curve: Motion.standard,
               width: 16,
               height: 16,
               decoration: BoxDecoration(
@@ -507,7 +766,13 @@ class _AgendaRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(5),
                 border: Border.all(color: color, width: 2),
               ),
-              child: task.done ? const Icon(Icons.check, size: 12, color: AppColors.onStrong) : null,
+              // 체크는 살짝 넘치게 튀어나오고, 풀 때는 빠르게 줄어들어요.
+              child: AnimatedScale(
+                scale: task.done ? 1 : 0,
+                duration: Motion.of(context, Motion.medium),
+                curve: task.done ? Motion.springy : Curves.easeIn,
+                child: task.done ? const Icon(Icons.check, size: 12, color: AppColors.onStrong) : null,
+              ),
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -604,38 +869,66 @@ class FocusTile extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text('집중 시간대', style: AppType.text(13, weight: FontWeight.w700)),
-            Text(
-              f?.label ?? '기록 모으는 중',
-              style: f == null
-                  ? AppType.text(15, weight: FontWeight.w700, color: AppColors.inkMuted)
-                  : AppType.number(24),
+            Swap(
+              value: f?.label ?? '',
+              alignment: Alignment.centerLeft,
+              child: Text(
+                f?.label ?? '기록 모으는 중',
+                style: f == null
+                    ? AppType.text(15, weight: FontWeight.w700, color: AppColors.inkMuted)
+                    : AppType.number(24),
+              ),
             ),
             SizedBox(
               height: 56,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  for (final h in hours) ...[
-                    Expanded(
-                      child: FractionallySizedBox(
-                        heightFactor: (minutesByHour[h] / maxMinutes).clamp(0.08, 1.0),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: h == nowHour
-                                ? accent
-                                : (f != null && f.containsHour(h) ? AppColors.strong : AppColors.barIdle),
-                            borderRadius: BorderRadius.circular(3),
-                          ),
+              // 처음 보일 때 막대가 왼쪽(아침)부터 차례로 자라요.
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 1),
+                duration: Motion.of(context, const Duration(milliseconds: 1100)),
+                builder: (context, grow, _) => Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (var i = 0; i < hours.length; i++) ...[
+                      Expanded(
+                        child: _Bar(
+                          ratio: (minutesByHour[hours[i]] / maxMinutes).clamp(0.08, 1.0),
+                          grow: Motion.emphasized.transform(((grow - i * 0.035) / 0.45).clamp(0.0, 1.0)),
+                          color: hours[i] == nowHour
+                              ? accent
+                              : (f != null && f.containsHour(hours[i]) ? AppColors.strong : AppColors.barIdle),
                         ),
                       ),
-                    ),
-                    if (h != lastHour) const SizedBox(width: 3),
+                      if (i != hours.length - 1) const SizedBox(width: 3),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// 집중 시간대 막대 하나. 값이 바뀌면 그 높이로, 색이 바뀌면 그 색으로 부드럽게 옮겨 가요.
+class _Bar extends StatelessWidget {
+  const _Bar({required this.ratio, required this.grow, required this.color});
+
+  final double ratio;
+  final double grow;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: ratio),
+      duration: Motion.of(context, Motion.medium),
+      curve: Motion.emphasized,
+      builder: (context, r, child) => FractionallySizedBox(heightFactor: r * grow, child: child),
+      child: AnimatedContainer(
+        duration: Motion.of(context, Motion.medium),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
       ),
     );
   }

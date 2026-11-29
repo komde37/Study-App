@@ -1,10 +1,14 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../design/motion.dart';
 import '../../../design/tokens.dart';
 import '../../../design/typography.dart';
 import '../../../design/widgets/progress_ring.dart';
 
 /// 이번 주 날짜 7개. 링이 그날 공부 목표 달성률이에요.
+///
+/// 처음 보일 때 링이 월요일부터 차례로 차오르고, 누르면 스프링처럼 눌렸다 돌아와요.
 class WeekStrip extends StatelessWidget {
   const WeekStrip({
     super.key,
@@ -37,7 +41,12 @@ class WeekStrip extends StatelessWidget {
               selected: i == selectedIndex,
               isSunday: i == 6,
               accent: accent,
-              onTap: () => onSelect(i),
+              // 월요일부터 60ms씩 늦게 끝나서 물결처럼 차올라요.
+              fillDuration: Duration(milliseconds: 700 + i * 60),
+              onTap: () {
+                if (i != selectedIndex) HapticFeedback.selectionClick();
+                onSelect(i);
+              },
             ),
           ),
       ],
@@ -53,9 +62,11 @@ class _Day extends StatelessWidget {
     required this.selected,
     required this.isSunday,
     required this.accent,
+    required this.fillDuration,
     required this.onTap,
   });
 
+  final Duration fillDuration;
   final DateTime date;
   final String weekdayName;
   final double progress;
@@ -72,20 +83,28 @@ class _Day extends StatelessWidget {
       selected: selected,
       label: '${date.month}월 ${date.day}일 $weekdayName요일, 달성 ${(progress * 100).round()}%',
       excludeSemantics: true,
-      child: InkResponse(
-        onTap: onTap,
-        radius: 24,
-        child: SizedBox(
-          height: 44,
-          child: Center(
-            child: ProgressRing(
-              size: 40,
-              value: progress,
-              strokeWidth: 3,
-              color: selected ? accent : AppColors.strong,
-              trackColor: AppColors.track,
-              fill: selected ? AppColors.strong : AppColors.background,
-              child: Text('${date.day}', style: AppType.number(14, color: numberColor)),
+      child: Pressable(
+        scale: 0.88,
+        child: InkResponse(
+          onTap: onTap,
+          radius: 24,
+          child: SizedBox(
+            height: 44,
+            child: Center(
+              child: ProgressRing(
+                size: 40,
+                value: progress,
+                strokeWidth: 3,
+                duration: fillDuration,
+                color: selected ? accent : AppColors.strong,
+                trackColor: AppColors.track,
+                fill: selected ? AppColors.strong : AppColors.background,
+                child: TweenAnimationBuilder<Color?>(
+                  tween: ColorTween(end: numberColor),
+                  duration: Motion.of(context, Motion.short),
+                  builder: (context, color, _) => Text('${date.day}', style: AppType.number(14, color: color ?? numberColor)),
+                ),
+              ),
             ),
           ),
         ),

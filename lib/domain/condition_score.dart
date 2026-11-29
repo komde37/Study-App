@@ -49,6 +49,7 @@ class ConditionResult {
     required this.workoutTrend,
     required this.stepsTrend,
     required this.recoveryTrend,
+    required this.usual,
   });
 
   /// 0~100. 계산할 데이터가 없으면 null.
@@ -61,6 +62,9 @@ class ConditionResult {
   final Trend? workoutTrend;
   final Trend? stepsTrend;
   final Trend? recoveryTrend;
+
+  /// 내 평소(최근 28일 평균). 홈 건강 막대의 "평소" 선에 써요.
+  final Baseline usual;
 
   /// 점수에 따른 하루 목표 조정 제안(분). 바꾸기 전에 항상 사용자에게 물어봐요.
   int get goalAdjustmentMinutes {
@@ -114,6 +118,7 @@ ConditionResult computeCondition({required DailyHealth today, required List<Dail
       workoutTrend: trends.workout,
       stepsTrend: trends.steps,
       recoveryTrend: trends.recovery,
+      usual: base,
     );
   }
 
@@ -151,5 +156,6 @@ ConditionResult computeCondition({required DailyHealth today, required List<Dail
     workoutTrend: trends.workout,
     stepsTrend: trends.steps,
     recoveryTrend: trends.recovery,
+    usual: base,
   );
 }

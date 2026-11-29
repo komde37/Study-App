@@ -386,6 +386,18 @@ class HomeController extends ChangeNotifier {
 
   Future<void> deleteTask(String id) => _change(() => study.deleteTask(id));
 
+  /// 할 일을 [by]만큼 뒤로 미뤄요(홈 "지금 할 일"의 미루기). 시각이 없는 할 일은 그대로예요.
+  /// 일정에 붙은 할 일은 일정과의 차이만 늘어나고 연결은 그대로예요. 그날 23:59를 넘기지 않아요.
+  Future<void> postponeTask(String id, {Duration by = const Duration(minutes: 30)}) async {
+    final task = data.tasks.where((t) => t.id == id).firstOrNull;
+    final start = task?.start;
+    if (task == null || start == null) return;
+    final latest = DateTime(start.year, start.month, start.day, 23, 59);
+    final next = start.add(by).isAfter(latest) ? latest : start.add(by);
+    if (!next.isAfter(start)) return;
+    await _change(() => study.updateTask(task.copyWith(start: next)));
+  }
+
   Future<void> saveSubject({Subject? existing, required SubjectDraft draft}) => _change(() async {
     if (existing == null) {
       await study.addSubject(

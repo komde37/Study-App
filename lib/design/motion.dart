@@ -959,3 +959,51 @@ class SplitActions extends StatelessWidget {
     );
   }
 }
+
+/// 숨 쉬듯 천천히 밝아졌다 어두워지는 점("공부 중", "집중 중" 표시).
+/// 테스트와 "동작 줄이기"에서는 멈춘 채 보여요.
+class Pulse extends StatefulWidget {
+  const Pulse({super.key, required this.color, this.size = 8});
+
+  final Color color;
+  final double size;
+
+  @override
+  State<Pulse> createState() => _PulseState();
+}
+
+class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
+  late final AnimationController c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+  late final Animation<double> opacity = Tween(
+    begin: 0.25,
+    end: 1.0,
+  ).animate(CurvedAnimation(parent: c, curve: Curves.easeInOut));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!Ambient.enabled || Motion.reduced(context)) {
+      c.value = 1;
+    } else if (!c.isAnimating) {
+      c.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: opacity,
+      child: Container(
+        width: widget.size,
+        height: widget.size,
+        decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle),
+      ),
+    );
+  }
+}

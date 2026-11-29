@@ -68,7 +68,7 @@ class _HealthScreenState extends State<HealthScreen> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final grid = TileGrid(constraints.maxWidth);
-              return RefreshIndicator(
+              return RefreshIndicator.adaptive(
                 onRefresh: c.refresh,
                 color: AppColors.strong,
                 child: SingleChildScrollView(
