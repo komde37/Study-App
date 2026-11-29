@@ -27,6 +27,9 @@ class ExamInfo {
   const ExamInfo({required this.name, required this.date});
   final String name;
   final DateTime date;
+
+  /// 화면에 보이는 이름. 이름을 비워 두고 날짜만 정했으면 "시험"이에요.
+  String get label => name.trim().isEmpty ? '시험' : name.trim();
 }
 
 /// 타이머로 공부한 구간. [end]가 null이면 지금 재는 중이에요.
