@@ -222,9 +222,7 @@ void main() {
 
     // 첫 등장 애니메이션 없이 처음부터 다 보여요.
     final faded = tester
-        .widgetList<FadeTransition>(
-          find.descendant(of: find.byType(HomeScreen), matching: find.byType(FadeTransition)),
-        )
+        .widgetList<FadeTransition>(find.descendant(of: find.byType(HomeScreen), matching: find.byType(FadeTransition)))
         .where((f) => f.opacity.value < 1);
     expect(faded, isEmpty);
 
@@ -234,6 +232,42 @@ void main() {
     await tester.tap(find.bySemanticsLabel('완료'));
     await settle(tester);
     expect(c.data.tasks.firstWhere((t) => t.title == '기출 2회독').done, isTrue);
+  });
+
+  testWidgets('손대지 않고 20초가 지나면 장식 움직임이 쉬고(배터리), 만지면 다시 움직여요', (tester) async {
+    setUpView(tester);
+    final c = await seed(tester);
+    Ambient.enabled = true;
+    addTearDown(() {
+      Ambient.enabled = false;
+      Ambient.awake.value = true;
+    });
+    await tester.pumpWidget(StudyPlannerApp(controller: c));
+    await frames(tester, 1200);
+
+    double digits() => tester
+        .widget<AnimatedOpacity>(
+          find.descendant(of: find.byType(FloatingDigits), matching: find.byType(AnimatedOpacity)),
+        )
+        .opacity;
+    expect(digits(), 1);
+    expect(tester.binding.hasScheduledFrame, isTrue, reason: '깨어 있으면 숫자가 계속 피어올라요');
+
+    await tester.pump(Ambient.restAfter);
+    await frames(tester, 800);
+    expect(Ambient.awake.value, isFalse);
+    expect(digits(), 0);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(tester.binding.hasScheduledFrame, isFalse, reason: '쉬는 동안에는 화면을 다시 그리지 않아요');
+
+    // 누르는 것만으로 깨어나요(아무 동작 없는 날짜 글씨).
+    await tester.tap(find.text('11월 28일 토요일'));
+    await frames(tester, 600);
+    expect(Ambient.awake.value, isTrue);
+    expect(digits(), 1);
+    expect(tester.binding.hasScheduledFrame, isTrue);
+
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('안드로이드: 과목 고르기는 머티리얼 시트, 스크롤은 시스템 기본(늘어나는 끝)', (tester) async {
@@ -257,28 +291,24 @@ void main() {
     expect(find.text('행정법 할 일'), findsOneWidget);
   });
 
-  testWidgets(
-    'iOS: 과목 고르기는 iOS 액션 시트(따로 떨어진 취소), 스크롤은 고무줄처럼 튕겨요',
-    (tester) async {
-      setUpView(tester);
-      final c = await seed(tester);
-      await open(tester, c);
+  testWidgets('iOS: 과목 고르기는 iOS 액션 시트(따로 떨어진 취소), 스크롤은 고무줄처럼 튕겨요', (tester) async {
+    setUpView(tester);
+    final c = await seed(tester);
+    await open(tester, c);
 
-      final scroll = tester.state<ScrollableState>(
-        find.descendant(of: find.byType(HomeScreen), matching: find.byType(Scrollable)).first,
-      );
-      expect(scroll.position.physics.parent, isA<BouncingScrollPhysics>());
+    final scroll = tester.state<ScrollableState>(
+      find.descendant(of: find.byType(HomeScreen), matching: find.byType(Scrollable)).first,
+    );
+    expect(scroll.position.physics.parent, isA<BouncingScrollPhysics>());
 
-      await tester.tap(find.text('오늘 일정'));
-      await tester.pumpAndSettle();
-      expect(find.text('과목별로 보기'), findsOneWidget);
-      expect(find.text('취소'), findsOneWidget);
-      await tester.tap(find.text('취소'));
-      await tester.pumpAndSettle();
-      expect(find.text('과목별로 보기'), findsNothing);
-      expect(find.text('오늘 일정'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
-  );
+    await tester.tap(find.text('오늘 일정'));
+    await tester.pumpAndSettle();
+    expect(find.text('과목별로 보기'), findsOneWidget);
+    expect(find.text('취소'), findsOneWidget);
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(find.text('과목별로 보기'), findsNothing);
+    expect(find.text('오늘 일정'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 }

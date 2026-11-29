@@ -54,7 +54,10 @@ class StudyPlannerApp extends StatelessWidget {
       // 타일은 정사각형 고정이라 아주 큰 글씨에서는 넘쳐요. 시스템 글씨 크기는 1.3배까지만 따라가요.
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: _systemBars,
-        child: MediaQuery.withClampedTextScaling(maxScaleFactor: maxTextScale, child: child!),
+        // 화면을 만지면 장식 움직임이 깨어나고, 한동안 손대지 않으면 쉬어요(배터리).
+        child: AmbientScope(
+          child: MediaQuery.withClampedTextScaling(maxScaleFactor: maxTextScale, child: child!),
+        ),
       ),
       home: c != null
           ? _LiveHome(controller: c)

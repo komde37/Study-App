@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/physics.dart';
@@ -779,6 +780,60 @@ class _MaterialActionSheet extends StatelessWidget {
 /// 계속 도는 장식 애니메이션을 켤지(테스트에서는 끄기: 화면이 멈추지 않으면 테스트가 끝나지 않아요).
 abstract final class Ambient {
   static bool enabled = true;
+
+  /// 손을 대지 않고 이만큼 지나면 장식 움직임(피어오르는 숫자, 숨 쉬는 점)이 쉬어요.
+  /// 계속 움직이면 화면을 1초에 60번 넘게 다시 그리고 유리 흐림도 매번 다시 계산해서,
+  /// 타이머를 켜 두고 오래 공부할 때 배터리와 발열이 커지기 때문이에요. 만지면 다시 움직여요.
+  static const restAfter = Duration(seconds: 20);
+
+  /// 지금 장식 움직임을 보여 줄지. [AmbientScope]가 바꿔요.
+  static final awake = ValueNotifier<bool>(true);
+}
+
+/// 앱 전체를 감싸서, 화면을 만지거나 앱으로 돌아올 때마다 장식 움직임을 깨우고
+/// [Ambient.restAfter] 동안 손대지 않으면 쉬게 해요.
+class AmbientScope extends StatefulWidget {
+  const AmbientScope({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<AmbientScope> createState() => _AmbientScopeState();
+}
+
+class _AmbientScopeState extends State<AmbientScope> with WidgetsBindingObserver {
+  Timer? _rest;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _wake();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _wake();
+  }
+
+  void _wake() {
+    if (!Ambient.enabled) return;
+    Ambient.awake.value = true;
+    _rest?.cancel();
+    _rest = Timer(Ambient.restAfter, () => Ambient.awake.value = false);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _rest?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(behavior: HitTestBehavior.translucent, onPointerDown: (_) => _wake(), child: widget.child);
+  }
 }
 
 /// 링 버튼 위로 작은 숫자(0, 1)가 하나씩 피어올라 흐려지며 사라져요.
@@ -809,26 +864,56 @@ class _FloatingDigitsState extends State<FloatingDigits> with SingleTickerProvid
   static const count = 4;
   late final AnimationController c = AnimationController(vsync: this, duration: cycle);
 
+  bool get _on => Ambient.enabled && !Motion.reduced(context);
+
+  @override
+  void initState() {
+    super.initState();
+    Ambient.awake.addListener(_sync);
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final on = Ambient.enabled && !Motion.reduced(context);
-    if (on && !c.isAnimating) c.repeat();
-    if (!on) c.stop();
+    _sync();
+  }
+
+  /// 깨어 있으면 돌리고, 쉬면 흐려진 뒤(아래 AnimatedOpacity가 끝난 뒤) 멈춰요.
+  void _sync() {
+    if (!mounted) return;
+    if (_on && Ambient.awake.value) {
+      if (!c.isAnimating) c.repeat();
+    } else if (!_on) {
+      c.stop();
+    }
+    setState(() {});
   }
 
   @override
   void dispose() {
+    Ambient.awake.removeListener(_sync);
     c.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!Ambient.enabled || Motion.reduced(context)) {
-      return const SizedBox.shrink();
-    }
+    if (!_on) return const SizedBox.shrink();
+    final awake = Ambient.awake.value;
     return IgnorePointer(
+      child: AnimatedOpacity(
+        opacity: awake ? 1 : 0,
+        duration: const Duration(milliseconds: 500),
+        onEnd: () {
+          if (!Ambient.awake.value) c.stop();
+        },
+        child: _digits(),
+      ),
+    );
+  }
+
+  Widget _digits() {
+    return RepaintBoundary(
       child: AnimatedBuilder(
         animation: c,
         builder: (context, _) {
@@ -989,10 +1074,24 @@ class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
   ).animate(CurvedAnimation(parent: c, curve: Curves.easeInOut));
 
   @override
+  void initState() {
+    super.initState();
+    Ambient.awake.addListener(_sync);
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _sync();
+  }
+
+  /// 쉬는 동안에는 또렷하게 켜진 채 멈춰요.
+  void _sync() {
+    if (!mounted) return;
     if (!Ambient.enabled || Motion.reduced(context)) {
       c.value = 1;
+    } else if (!Ambient.awake.value) {
+      if (c.value != 1) c.animateTo(1, duration: const Duration(milliseconds: 400));
     } else if (!c.isAnimating) {
       c.repeat(reverse: true);
     }
@@ -1000,6 +1099,7 @@ class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
+    Ambient.awake.removeListener(_sync);
     c.dispose();
     super.dispose();
   }
