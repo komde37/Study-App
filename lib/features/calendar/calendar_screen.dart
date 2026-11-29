@@ -150,12 +150,30 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         trailing: _WeekSwitch(next: _week == 0, onTap: _switchWeek),
                       ),
                       const SizedBox(height: AppSpace.section),
-                      WeekStrip(
-                        weekStart: _weekStart,
-                        progress: progress,
-                        selectedIndex: _selectedDay,
-                        accent: data.accent.color,
-                        onSelect: (i) => setState(() => _selectedDay = i),
+                      // 주를 바꾸면 날짜 줄이 그 방향으로 밀려 넘어가요(다음 주는 오른쪽에서).
+                      AnimatedSwitcher(
+                        duration: Motion.of(context, Motion.medium),
+                        switchInCurve: Motion.emphasized,
+                        switchOutCurve: Curves.easeIn,
+                        transitionBuilder: (child, a) {
+                          final incoming = child.key == ValueKey(_week);
+                          final from = (incoming ? 1 : -1) * (_week == 1 ? 0.3 : -0.3);
+                          return FadeTransition(
+                            opacity: a,
+                            child: SlideTransition(
+                              position: Tween(begin: Offset(from, 0), end: Offset.zero).animate(a),
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: WeekStrip(
+                          key: ValueKey(_week),
+                          weekStart: _weekStart,
+                          progress: progress,
+                          selectedIndex: _selectedDay,
+                          accent: data.accent.color,
+                          onSelect: (i) => setState(() => _selectedDay = i),
+                        ),
                       ),
                       const SizedBox(height: AppSpace.section),
                       TileRow(
@@ -196,16 +214,51 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           ],
                         ),
                       ],
-                      SectionLabel('$dayName 시간표'),
-                      TileWrap(
-                        perRow: 4,
-                        slot: grid.small,
-                        children: [for (final e in timed) tile(e), if (untimed.isEmpty) add],
+                      // 날짜를 고르면 시간표가 살짝 올라오며 바뀌고, 높이는 새 날에 맞춰 미끄러져요.
+                      AnimatedSize(
+                        duration: Motion.of(context, Motion.medium),
+                        curve: Motion.emphasized,
+                        alignment: Alignment.topCenter,
+                        child: AnimatedSwitcher(
+                          duration: Motion.of(context, Motion.medium),
+                          switchInCurve: Motion.emphasized,
+                          switchOutCurve: Curves.easeIn,
+                          layoutBuilder: (current, previous) => Stack(
+                            alignment: Alignment.topCenter,
+                            children: [
+                              for (final p in previous) Positioned(top: 0, left: 0, right: 0, child: p),
+                              ?current,
+                            ],
+                          ),
+                          transitionBuilder: (child, a) => FadeTransition(
+                            opacity: a,
+                            child: SlideTransition(
+                              position: Tween(begin: const Offset(0, 0.04), end: Offset.zero).animate(a),
+                              child: child,
+                            ),
+                          ),
+                          child: Column(
+                            key: ValueKey(_selectedDate),
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              SectionLabel('$dayName 시간표'),
+                              TileWrap(
+                                perRow: 4,
+                                slot: grid.small,
+                                children: [for (final e in timed) tile(e), if (untimed.isEmpty) add],
+                              ),
+                              if (untimed.isNotEmpty) ...[
+                                const SectionLabel('시간 없이'),
+                                TileWrap(
+                                  perRow: 4,
+                                  slot: grid.small,
+                                  children: [for (final e in untimed) tile(e), add],
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
                       ),
-                      if (untimed.isNotEmpty) ...[
-                        const SectionLabel('시간 없이'),
-                        TileWrap(perRow: 4, slot: grid.small, children: [for (final e in untimed) tile(e), add]),
-                      ],
                     ],
                   ),
                 ),
@@ -325,7 +378,10 @@ class _DayTile extends StatelessWidget {
                   color: accent,
                   trackColor: AppColors.background,
                   strokeWidth: 6,
-                  child: Text('$pct', style: AppType.number(13)),
+                  child: Swap(
+                    value: pct,
+                    child: Text('$pct', style: AppType.number(13)),
+                  ),
                 ),
               ],
             ),
@@ -351,7 +407,10 @@ class _Count extends StatelessWidget {
         children: [
           Text(label, style: AppType.text(12, color: AppColors.inkMuted)),
           const SizedBox(width: 6),
-          Text(value, style: AppType.number(15)),
+          Swap(
+            value: value,
+            child: Text(value, style: AppType.number(15)),
+          ),
         ],
       ),
     );

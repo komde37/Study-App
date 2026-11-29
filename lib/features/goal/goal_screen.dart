@@ -191,7 +191,11 @@ class _ExamTile extends StatelessWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
-                child: Text(dday, style: AppType.number(34, color: AppColors.onStrong)),
+                child: Swap(
+                  value: dday,
+                  alignment: Alignment.centerLeft,
+                  child: Text(dday, style: AppType.number(34, color: AppColors.onStrong)),
+                ),
               ),
               const SizedBox(height: 4),
               Text(date!, style: AppType.text(13, color: AppColors.onStrongMuted), maxLines: 2),
@@ -239,13 +243,26 @@ class _DailyGoalTile extends StatelessWidget {
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text(Fmt.hoursMinutes(base.toDouble()), style: AppType.number(34)),
+              // 과목 목표를 바꾸면 합계가 위아래로 바뀌어요.
+              child: Swap(
+                value: base,
+                alignment: Alignment.centerLeft,
+                child: Text(Fmt.hoursMinutes(base.toDouble()), style: AppType.number(34)),
+              ),
             ),
             const SizedBox(height: 4),
-            Text(
-              note,
-              style: AppType.text(13, weight: diff == 0 ? FontWeight.w400 : FontWeight.w700, color: AppColors.inkMuted),
-              maxLines: 2,
+            Swap(
+              value: note,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                note,
+                style: AppType.text(
+                  13,
+                  weight: diff == 0 ? FontWeight.w400 : FontWeight.w700,
+                  color: AppColors.inkMuted,
+                ),
+                maxLines: 2,
+              ),
             ),
           ],
         ),
@@ -329,43 +346,58 @@ class _NudgeTile extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Text(
-                      _body,
-                      style: AppType.text(
-                        13,
-                        color: n == null ? AppColors.inkMuted : AppColors.ink,
-                      ).copyWith(height: 1.4),
+                    // 답하면 제안 문구가 결과 문구로 살짝 밀려 바뀌어요.
+                    Swap(
+                      value: _body,
+                      alignment: Alignment.topLeft,
+                      distance: 0.15,
+                      child: Text(
+                        _body,
+                        style: AppType.text(
+                          13,
+                          color: n == null ? AppColors.inkMuted : AppColors.ink,
+                        ).copyWith(height: 1.4),
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
           ),
-          if (n != null) const SizedBox(height: 6),
-          if (n != null)
-            Row(
-              children: [
-                Expanded(
-                  child: _SmallButton(
-                    label: n == GoalNudge.up ? '늘리기' : '줄이기',
-                    spoken: n == GoalNudge.up ? '오늘 목표 30분 늘리기' : '오늘 목표 30분 줄이기',
-                    color: AppColors.strong,
-                    textColor: AppColors.onStrong,
-                    onTap: () => onAnswer(true),
+          // 답하면 버튼 줄이 접혀 들어가요.
+          AnimatedSize(
+            duration: Motion.of(context, Motion.medium),
+            curve: Motion.emphasized,
+            alignment: Alignment.topCenter,
+            child: n == null
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _SmallButton(
+                            label: n == GoalNudge.up ? '늘리기' : '줄이기',
+                            spoken: n == GoalNudge.up ? '오늘 목표 30분 늘리기' : '오늘 목표 30분 줄이기',
+                            color: AppColors.strong,
+                            textColor: AppColors.onStrong,
+                            onTap: () => onAnswer(true),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: _SmallButton(
+                            label: '그대로',
+                            spoken: '오늘 목표 그대로 두기',
+                            color: AppColors.tile,
+                            textColor: AppColors.ink,
+                            onTap: () => onAnswer(false),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: _SmallButton(
-                    label: '그대로',
-                    spoken: '오늘 목표 그대로 두기',
-                    color: AppColors.tile,
-                    textColor: AppColors.ink,
-                    onTap: () => onAnswer(false),
-                  ),
-                ),
-              ],
-            ),
+          ),
         ],
       ),
     );
@@ -393,18 +425,20 @@ class _SmallButton extends StatelessWidget {
       button: true,
       label: spoken,
       excludeSemantics: true,
-      child: Material(
-        color: color,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
+      child: Pressable(
+        child: Material(
+          color: color,
           borderRadius: BorderRadius.circular(14),
-          onTap: onTap,
-          child: SizedBox(
-            height: 40,
-            child: Center(
-              child: Text(
-                label,
-                style: AppType.text(13, weight: FontWeight.w800, color: textColor),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: onTap,
+            child: SizedBox(
+              height: 40,
+              child: Center(
+                child: Text(
+                  label,
+                  style: AppType.text(13, weight: FontWeight.w800, color: textColor),
+                ),
               ),
             ),
           ),
@@ -470,8 +504,10 @@ class _Switch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 손잡이가 살짝 넘쳤다가 제자리에 붙어요(스프링 느낌).
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 150),
+      duration: Motion.of(context, Motion.short),
+      curve: Motion.springy,
       width: 40,
       height: 24,
       padding: const EdgeInsets.all(3),

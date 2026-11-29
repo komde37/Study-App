@@ -80,40 +80,64 @@ class TimerScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: AppSpace.section),
-                    if (running != null)
-                      _RunningHero(
-                        size: full,
-                        session: running,
-                        subject: data.subjectOrNull(running.subjectId),
-                        task: todayTasks.where((t) => t.id == running.taskId).firstOrNull,
-                        subjectProgress: data.subjectOrNull(running.subjectId) == null
-                            ? 0
-                            : data.progressOf(running.subjectId),
-                        clock: c.clock,
-                        onStop: c.stopTimer,
-                        onDone: running.taskId == null
-                            ? null
-                            : () async {
-                                await c.stopTimer();
-                                await c.setTaskDone(running.taskId!, true);
-                              },
-                      )
-                    else
-                      TileRow(
-                        children: [
-                          NowTile(
-                            size: grid.big,
-                            task: nowTask,
-                            subject: nowTask == null ? null : data.subjectOrNull(nowTask.subjectId),
-                            isFocusTime: data.nowIsFocusTime,
-                            onTap: nowTask == null
-                                ? null
-                                : () => c.startTimer(subjectId: nowTask.subjectId, taskId: nowTask.id),
-                            emptyText: '아래에서 과목을\n골라 시작해요',
-                          ),
-                          _TodayTile(size: grid.big, studied: studied, goal: goal, accent: data.accent.color),
-                        ],
+                    // 재기 시작하면 위 칸이 화면 폭 시계로 커지고, 멈추면 다시 두 칸으로 접혀요.
+                    AnimatedSize(
+                      duration: Motion.of(context, Motion.medium),
+                      curve: Motion.emphasized,
+                      alignment: Alignment.topCenter,
+                      child: AnimatedSwitcher(
+                        duration: Motion.of(context, Motion.medium),
+                        switchInCurve: Motion.emphasized,
+                        switchOutCurve: Curves.easeIn,
+                        // 사라지는 쪽은 크기에 끼지 않아서, 높이가 바로 새 쪽으로 움직여요.
+                        layoutBuilder: (current, previous) => Stack(
+                          alignment: Alignment.topCenter,
+                          children: [
+                            for (final p in previous) Positioned(top: 0, left: 0, right: 0, child: p),
+                            ?current,
+                          ],
+                        ),
+                        transitionBuilder: (child, a) => FadeTransition(
+                          opacity: a,
+                          child: ScaleTransition(scale: Tween(begin: 0.96, end: 1.0).animate(a), child: child),
+                        ),
+                        child: running != null
+                            ? _RunningHero(
+                                key: const ValueKey('running'),
+                                size: full,
+                                session: running,
+                                subject: data.subjectOrNull(running.subjectId),
+                                task: todayTasks.where((t) => t.id == running.taskId).firstOrNull,
+                                subjectProgress: data.subjectOrNull(running.subjectId) == null
+                                    ? 0
+                                    : data.progressOf(running.subjectId),
+                                clock: c.clock,
+                                onStop: c.stopTimer,
+                                onDone: running.taskId == null
+                                    ? null
+                                    : () async {
+                                        await c.stopTimer();
+                                        await c.setTaskDone(running.taskId!, true);
+                                      },
+                              )
+                            : TileRow(
+                                key: const ValueKey('idle'),
+                                children: [
+                                  NowTile(
+                                    size: grid.big,
+                                    task: nowTask,
+                                    subject: nowTask == null ? null : data.subjectOrNull(nowTask.subjectId),
+                                    isFocusTime: data.nowIsFocusTime,
+                                    onTap: nowTask == null
+                                        ? null
+                                        : () => c.startTimer(subjectId: nowTask.subjectId, taskId: nowTask.id),
+                                    emptyText: '아래에서 과목을\n골라 시작해요',
+                                  ),
+                                  _TodayTile(size: grid.big, studied: studied, goal: goal, accent: data.accent.color),
+                                ],
+                              ),
                       ),
+                    ),
                     SectionLabel(running == null ? '과목 골라 시작하기' : '과목'),
                     TileWrap(
                       perRow: 4,
@@ -163,6 +187,7 @@ class TimerScreen extends StatelessWidget {
 /// 재는 중: 화면 폭 정사각형 타일 하나에 과목 색 링과 큰 시계.
 class _RunningHero extends StatefulWidget {
   const _RunningHero({
+    super.key,
     required this.size,
     required this.session,
     required this.subject,
@@ -258,11 +283,19 @@ class _RunningHeroState extends State<_RunningHero> {
                     children: [
                       FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text(text, style: AppType.number(40, color: AppColors.onStrong)),
+                        // 1초마다 바뀐 자리만 굴러가요(10초·1분 자리가 넘어갈 때 함께).
+                        child: RollingText(text, style: AppType.number(40, color: AppColors.onStrong)),
                       ),
-                      Text(
-                        '공부 중',
-                        style: AppType.text(13, weight: FontWeight.w700, color: AppColors.onStrongMuted),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Pulse(color: s == null ? AppColors.onStrong : s.palette.tint, size: 7),
+                          const SizedBox(width: 6),
+                          Text(
+                            '공부 중',
+                            style: AppType.text(13, weight: FontWeight.w700, color: AppColors.onStrongMuted),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -304,24 +337,26 @@ class _HeroButton extends StatelessWidget {
       button: true,
       label: label,
       excludeSemantics: true,
-      child: Material(
-        color: primary ? AppColors.onStrong : AppColors.trackOnStrong,
-        borderRadius: BorderRadius.circular(AppRadius.smallTile),
-        child: InkWell(
+      child: Pressable(
+        child: Material(
+          color: primary ? AppColors.onStrong : AppColors.trackOnStrong,
           borderRadius: BorderRadius.circular(AppRadius.smallTile),
-          onTap: onTap,
-          child: SizedBox(
-            height: 52,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 20, color: fg),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: AppType.text(15, weight: FontWeight.w800, color: fg),
-                ),
-              ],
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.smallTile),
+            onTap: onTap,
+            child: SizedBox(
+              height: 52,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 20, color: fg),
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style: AppType.text(15, weight: FontWeight.w800, color: fg),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -360,7 +395,13 @@ class _TodayTile extends StatelessWidget {
                 color: accent,
                 trackColor: AppColors.track,
                 strokeWidth: 8,
-                child: Text('${(p * 100).round()}%', style: AppType.number(17)),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CountUp(value: (p * 100).round(), style: AppType.number(17)),
+                    Text('%', style: AppType.number(17)),
+                  ],
+                ),
               ),
             ),
             const Spacer(),

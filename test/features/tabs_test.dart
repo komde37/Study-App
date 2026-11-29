@@ -476,7 +476,8 @@ void main() {
 
     now = now.add(const Duration(minutes: 20));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('20:00'), findsOneWidget);
+    // 시계는 자리마다 따로 굴러가서, 화면 읽기 문구로 확인해요.
+    expect(find.bySemanticsLabel(RegExp('^영어 타이머 20:00')), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.bySemanticsLabel('멈추기'));
