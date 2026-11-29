@@ -1,16 +1,28 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/planner_controller.dart';
+import '../../design/motion.dart';
 import '../../design/tokens.dart';
 import '../../domain/dates.dart';
 
 /// 오늘 할 일을 추가하는 아래쪽 시트.
-Future<void> showAddTaskSheet(BuildContext context, PlannerController controller) {
+Future<void> showAddTaskSheet(
+  BuildContext context,
+  PlannerController controller,
+) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     backgroundColor: AppColors.background,
+    // 길게 미끄러지듯 올라오고, 닫을 땐 빠르게 내려가요.
+    sheetAnimationStyle: AnimationStyle(
+      duration: Motion.of(context, const Duration(milliseconds: 460)),
+      reverseDuration: Motion.of(context, const Duration(milliseconds: 260)),
+      curve: Motion.emphasized,
+      reverseCurve: Curves.easeIn,
+    ),
     builder: (_) => _AddTaskSheet(controller: controller),
   );
 }
@@ -51,13 +63,16 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
         child: child!,
       ),
     );
-    if (picked != null) setState(() => startMinute = picked.hour * 60 + picked.minute);
+    if (picked != null) {
+      setState(() => startMinute = picked.hour * 60 + picked.minute);
+    }
   }
 
   Future<void> save() async {
     final text = title.text.trim();
     if (text.isEmpty || saving) return;
     setState(() => saving = true);
+    HapticFeedback.mediumImpact();
     await widget.controller.addTask(
       subjectId: subjectId,
       title: text,
@@ -71,12 +86,20 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
   Widget build(BuildContext context) {
     final label = AppText.body(size: 13, weight: FontWeight.w700);
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.viewInsetsOf(context).bottom + 16),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        0,
+        16,
+        MediaQuery.viewInsetsOf(context).bottom + 16,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('할 일 추가', style: AppText.body(size: 19, weight: FontWeight.w800)),
+          Text(
+            '할 일 추가',
+            style: AppText.body(size: 19, weight: FontWeight.w800),
+          ),
           const SizedBox(height: 12),
           TextField(
             controller: title,
@@ -159,7 +182,14 @@ class _AddTaskSheetState extends State<_AddTaskSheet> {
                 backgroundColor: AppColors.strong,
                 minimumSize: const Size.fromHeight(52),
               ),
-              child: Text('추가', style: AppText.body(size: 15, weight: FontWeight.w700, color: Colors.white)),
+              child: Text(
+                '추가',
+                style: AppText.body(
+                  size: 15,
+                  weight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
             ),
           ),
         ],

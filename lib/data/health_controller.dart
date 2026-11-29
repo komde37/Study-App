@@ -62,6 +62,8 @@ class HealthController extends ChangeNotifier {
       await body();
     } catch (e) {
       error = '건강 데이터를 읽지 못했어요. 잠시 뒤 다시 해 주세요.';
+      // 상태 확인부터 실패하면(예: iOS에서 HealthKit 권한 설정이 빠진 빌드) 연결할 수 없는 것으로 보여요.
+      if (access == HealthAccess.unknown) access = HealthAccess.unavailable;
       debugPrint('health error: $e');
     } finally {
       busy = false;

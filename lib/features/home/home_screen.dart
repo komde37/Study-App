@@ -1,5 +1,7 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../design/motion.dart';
 import '../../design/progress_ring.dart';
 import '../../design/tokens.dart';
 import '../../domain/baseline.dart';
@@ -43,9 +45,23 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen>
+    with SingleTickerProviderStateMixin {
   /// 건강앱을 연결하기 전에 쓰는 예시 값.
   final sample = HealthSample();
+
+  /// 첫 화면 진입 때 타일이 순서대로 떠오르는 애니메이션.
+  late final AnimationController entrance = AnimationController(
+    vsync: this,
+    duration: Motion.entrance,
+  );
+  bool entranceStarted = false;
+
+  @override
+  void dispose() {
+    entrance.dispose();
+    super.dispose();
+  }
 
   /// 이번에 체크한 할 일은 목록에서 바로 사라지지 않고 줄을 그은 채 남아요.
   final Set<String> checkedThisSession = {};
@@ -54,6 +70,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Color get accent => AppColors.accentBlue;
 
   Future<void> toggleTask(String id) async {
+    HapticFeedback.lightImpact();
     checkedThisSession.add(id);
     await widget.controller.toggleTask(id);
   }
@@ -61,14 +78,21 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> addTask() => showAddTaskSheet(context, widget.controller);
 
   Future<void> deleteTask(StudyTask task) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
+    HapticFeedback.mediumImpact();
+    final ok = await showAppDialog<bool>(
+      context,
+      (context) => AlertDialog(
         title: const Text('할 일을 지울까요?'),
         content: Text(task.title),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('취소')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('지우기')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('취소'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('지우기'),
+          ),
         ],
       ),
     );
@@ -83,6 +107,13 @@ class _HomeScreenState extends State<HomeScreen> {
         if (!widget.controller.loaded) {
           return const Center(child: CircularProgressIndicator());
         }
+        if (!entranceStarted) {
+          entranceStarted = true;
+          entrance.duration = Motion.of(context, Motion.entrance);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) entrance.forward();
+          });
+        }
         return _buildHome(context);
       },
     );
@@ -93,7 +124,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final now = c.now;
     final nowMinute = now.hour * 60 + now.minute;
     final tasks = c.todayTasks;
-    final events = c.hasSampleData ? sample.sampleEvents : const <CalendarEvent>[];
+    final events = c.hasSampleData
+        ? sample.sampleEvents
+        : const <CalendarEvent>[];
     final h = widget.health;
     final live = h.isLive;
     final healthToday = live ? h.data!.today : sample.today;
@@ -101,14 +134,18 @@ class _HomeScreenState extends State<HomeScreen> {
     final healthSubtitle = !live
         ? '예시 데이터'
         : healthHistory.length < minDaysForBaseline
-            ? '기준 만드는 중'
-            : '${hhmm(h.syncedAt!.hour * 60 + h.syncedAt!.minute)} 동기화';
+        ? '기준 만드는 중'
+        : '${hhmm(h.syncedAt!.hour * 60 + h.syncedAt!.minute)} 동기화';
     final focus = c.focusWindow;
     final styles = c.subjectById;
     final week = c.thisWeekProgress;
-    final condition = computeCondition(today: healthToday, history: healthHistory);
+    final condition = computeCondition(
+      today: healthToday,
+      history: healthHistory,
+    );
     // 기준이 아직 없으면(7일 미만) 오늘 값을 기준선으로 두어 화살표가 "비슷"으로 보여요.
-    final baseline = HealthBaseline.fromHistory(healthHistory) ??
+    final baseline =
+        HealthBaseline.fromHistory(healthHistory) ??
         HealthBaseline(
           sleepMinutes: healthToday.sleepMinutes.toDouble(),
           exerciseMinutes: healthToday.exerciseMinutes.toDouble(),
@@ -133,66 +170,98 @@ class _HomeScreenState extends State<HomeScreen> {
           final unit = (inner - AppSpace.gap * 3) / 4;
 
           return SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(AppSpace.side, 12, AppSpace.side, 24),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.side,
+              12,
+              AppSpace.side,
+              24,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _Header(
-                  dateLabel: koreanDateLabel(now),
-                  dday: ddayLabel(daysUntil(now, c.examDate)),
+                StaggerIn(
+                  animation: entrance,
+                  index: 0,
+                  child: _Header(
+                    dateLabel: koreanDateLabel(now),
+                    dday: ddayLabel(daysUntil(now, c.examDate)),
+                  ),
                 ),
                 const SizedBox(height: 14),
-                _WeekStrip(
-                  monday: mondayOf(now),
-                  todayIndex: now.weekday - 1,
-                  selectedIndex: selectedDay,
-                  pastProgress: week,
-                  todayProgress: week[now.weekday - 1],
-                  accent: accent,
-                  onSelect: (i) => setState(() => selectedDay = i),
+                StaggerIn(
+                  animation: entrance,
+                  index: 1,
+                  child: _WeekStrip(
+                    monday: mondayOf(now),
+                    todayIndex: now.weekday - 1,
+                    selectedIndex: selectedDay,
+                    pastProgress: week,
+                    todayProgress: week[now.weekday - 1],
+                    accent: accent,
+                    onSelect: (i) {
+                      HapticFeedback.selectionClick();
+                      setState(() => selectedDay = i);
+                    },
+                  ),
                 ),
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    _ConditionTile(
-                      size: big,
-                      condition: condition,
-                      accent: accent,
-                      onTap: () => widget.onOpenTab(AppTab.health),
+                    StaggerIn(
+                      animation: entrance,
+                      index: 2,
+                      child: _ConditionTile(
+                        size: big,
+                        condition: condition,
+                        accent: accent,
+                        onTap: () => widget.onOpenTab(AppTab.health),
+                      ),
                     ),
                     const SizedBox(width: AppSpace.gap),
-                    _NowTile(
-                      size: big,
-                      pick: pick,
-                      subjects: styles,
-                      onTap: pick == null
-                          ? () => widget.onOpenTab(AppTab.timer)
-                          : () => widget.onStartTask(pick.task),
+                    StaggerIn(
+                      animation: entrance,
+                      index: 3,
+                      child: _NowTile(
+                        size: big,
+                        pick: pick,
+                        subjects: styles,
+                        onTap: pick == null
+                            ? () => widget.onOpenTab(AppTab.timer)
+                            : () => widget.onStartTask(pick.task),
+                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: AppSpace.gap),
                 Row(
                   children: [
-                    _TodayListTile(
-                      size: big,
-                      tasks: tasks,
-                      events: events,
-                      subjects: styles,
-                      checkedThisSession: checkedThisSession,
-                      nowTaskId: pick?.task.id,
-                      onToggle: toggleTask,
-                      onDelete: deleteTask,
-                      onAdd: addTask,
+                    StaggerIn(
+                      animation: entrance,
+                      index: 4,
+                      child: _TodayListTile(
+                        size: big,
+                        tasks: tasks,
+                        events: events,
+                        subjects: styles,
+                        checkedThisSession: checkedThisSession,
+                        nowTaskId: pick?.task.id,
+                        onToggle: toggleTask,
+                        onDelete: deleteTask,
+                        onAdd: addTask,
+                      ),
                     ),
                     const SizedBox(width: AppSpace.gap),
-                    _FocusTile(
-                      size: big,
-                      focus: focus,
-                      byHour: c.focusByHour,
-                      nowHour: now.hour,
-                      accent: accent,
-                      onTap: () => widget.onOpenTab(AppTab.timer),
+                    StaggerIn(
+                      animation: entrance,
+                      index: 5,
+                      child: _FocusTile(
+                        size: big,
+                        focus: focus,
+                        byHour: c.focusByHour,
+                        nowHour: now.hour,
+                        accent: accent,
+                        onTap: () => widget.onOpenTab(AppTab.timer),
+                      ),
                     ),
                   ],
                 ),
@@ -202,6 +271,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   today: healthToday,
                   baseline: baseline,
                   sourceLabel: healthSubtitle,
+                  entrance: entrance,
                   onTap: () => widget.onOpenTab(AppTab.health),
                 ),
               ],
@@ -232,7 +302,11 @@ class _Header extends StatelessWidget {
             header: true,
             child: Text(
               dateLabel,
-              style: AppText.body(size: 19, weight: FontWeight.w800, letterSpacing: -0.4),
+              style: AppText.body(
+                size: 19,
+                weight: FontWeight.w800,
+                letterSpacing: -0.4,
+              ),
             ),
           ),
           Container(
@@ -241,7 +315,13 @@ class _Header extends StatelessWidget {
               color: AppColors.strong,
               borderRadius: BorderRadius.all(Radius.circular(999)),
             ),
-            child: Text(dday, style: AppText.number(size: 13, color: Colors.white)),
+            child: Swap(
+              value: dday,
+              child: Text(
+                dday,
+                style: AppText.number(size: 13, color: Colors.white),
+              ),
+            ),
           ),
         ],
       ),
@@ -273,16 +353,15 @@ class _WeekStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-      children: [
-        for (var i = 0; i < 7; i++)
-          Expanded(child: _dayButton(i)),
-      ],
+      children: [for (var i = 0; i < 7; i++) Expanded(child: _dayButton(i))],
     );
   }
 
   Widget _dayButton(int i) {
     final day = DateTime(monday.year, monday.month, monday.day + i);
-    final pct = i < todayIndex ? pastProgress[i] : (i == todayIndex ? todayProgress : 0.0);
+    final pct = i < todayIndex
+        ? pastProgress[i]
+        : (i == todayIndex ? todayProgress : 0.0);
     final selected = i == selectedIndex;
     final numberColor = selected
         ? Colors.white
@@ -292,19 +371,28 @@ class _WeekStrip extends StatelessWidget {
       selected: selected,
       label: '${day.month}월 ${day.day}일, 달성 ${(pct * 100).round()}%',
       excludeSemantics: true,
-      child: InkResponse(
-        onTap: () => onSelect(i),
-        radius: 24,
-        child: SizedBox(
-          height: 44,
-          child: Center(
-            child: ProgressRing(
-              size: 40,
-              strokeWidth: 3,
-              progress: pct,
-              color: selected ? accent : AppColors.strong,
-              fillColor: selected ? AppColors.strong : Colors.white,
-              child: Text('${day.day}', style: AppText.number(size: 14, color: numberColor)),
+      child: Pressable(
+        scale: 0.9,
+        child: InkResponse(
+          onTap: () => onSelect(i),
+          radius: 24,
+          child: SizedBox(
+            height: 44,
+            child: Center(
+              child: ProgressRing(
+                size: 40,
+                strokeWidth: 3,
+                progress: pct,
+                color: selected ? accent : AppColors.strong,
+                fillColor: selected ? AppColors.strong : Colors.white,
+                duration: Duration(milliseconds: 700 + i * 60),
+                child: AnimatedDefaultTextStyle(
+                  style: AppText.number(size: 14, color: numberColor),
+                  duration: Motion.medium,
+                  curve: Motion.standard,
+                  child: Text('${day.day}'),
+                ),
+              ),
             ),
           ),
         ),
@@ -333,19 +421,26 @@ class _BigTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final body = Padding(padding: const EdgeInsets.all(14), child: child);
-    return SizedBox.square(
+    final tile = SizedBox.square(
       dimension: size,
       child: Semantics(
         button: onTap != null,
         label: semanticsLabel,
-        child: Material(
-          color: color,
-          borderRadius: BorderRadius.circular(AppRadius.big),
-          clipBehavior: Clip.antiAlias,
+        child: TweenAnimationBuilder<Color?>(
+          tween: ColorTween(end: color),
+          duration: Motion.of(context, Motion.medium),
+          curve: Motion.standard,
+          builder: (context, c, child) => Material(
+            color: c,
+            borderRadius: BorderRadius.circular(AppRadius.big),
+            clipBehavior: Clip.antiAlias,
+            child: child,
+          ),
           child: onTap == null ? body : InkWell(onTap: onTap, child: body),
         ),
       ),
     );
+    return onTap == null ? tile : Pressable(child: tile);
   }
 }
 
@@ -367,13 +462,21 @@ class _ConditionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ringSize = (size * 0.48).clamp(56.0, 84.0);
-    final (double progress, String center, String headline) = switch (condition) {
-      ConditionScore(:final score, :final headline) => (score / 100, '$score', headline),
+    final (
+      double progress,
+      String center,
+      String headline,
+    ) = switch (condition) {
+      ConditionScore(:final score, :final headline) => (
+        score / 100,
+        '$score',
+        headline,
+      ),
       ConditionBuilding(:final daysCollected, :final daysNeeded) => (
-          daysCollected / daysNeeded,
-          '$daysCollected/$daysNeeded',
-          '기준 만드는 중',
-        ),
+        daysCollected / daysNeeded,
+        '$daysCollected/$daysNeeded',
+        '기준 만드는 중',
+      ),
     };
     return _BigTile(
       size: size,
@@ -387,7 +490,10 @@ class _ConditionTile extends StatelessWidget {
             children: [
               Icon(Icons.monitor_heart_outlined, size: 16, color: accent),
               const SizedBox(width: 6),
-              Text('컨디션', style: AppText.body(size: 13, color: AppColors.onStrongSub)),
+              Text(
+                '컨디션',
+                style: AppText.body(size: 13, color: AppColors.onStrongSub),
+              ),
             ],
           ),
           Center(
@@ -397,13 +503,30 @@ class _ConditionTile extends StatelessWidget {
               progress: progress,
               color: accent,
               trackColor: AppColors.darkRingTrack,
-              child: Text(
-                center,
-                style: AppText.number(size: center.length > 3 ? 20 : 30, color: Colors.white),
+              child: condition is ConditionScore
+                  ? CountUp(
+                      value: (condition as ConditionScore).score,
+                      style: AppText.number(size: 30, color: Colors.white),
+                      duration: const Duration(milliseconds: 1100),
+                    )
+                  : Text(
+                      center,
+                      style: AppText.number(size: 20, color: Colors.white),
+                    ),
+            ),
+          ),
+          Swap(
+            value: headline,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              headline,
+              style: AppText.body(
+                size: 14,
+                weight: FontWeight.w700,
+                color: Colors.white,
               ),
             ),
           ),
-          Text(headline, style: AppText.body(size: 14, weight: FontWeight.w700, color: Colors.white)),
         ],
       ),
     );
@@ -413,7 +536,12 @@ class _ConditionTile extends StatelessWidget {
 // ── 지금 할 일 ───────────────────────────────────────────────────
 
 class _NowTile extends StatelessWidget {
-  const _NowTile({required this.size, required this.pick, required this.subjects, required this.onTap});
+  const _NowTile({
+    required this.size,
+    required this.pick,
+    required this.subjects,
+    required this.onTap,
+  });
 
   final double size;
   final NowPick? pick;
@@ -437,69 +565,118 @@ class _NowTile extends StatelessWidget {
         ),
       );
     }
-    final subject = subjects[p.task.subjectId] ??
-        SubjectStyle(id: p.task.subjectId, name: '과목', color: AppColors.strong, goalMinutes: 0);
+    final subject =
+        subjects[p.task.subjectId] ??
+        SubjectStyle(
+          id: p.task.subjectId,
+          name: '과목',
+          color: AppColors.strong,
+          goalMinutes: 0,
+        );
     return _BigTile(
       size: size,
       color: subject.color,
       onTap: onTap,
-      semanticsLabel: '지금 할 일: ${subject.name} ${p.task.title}, ${hhmm(p.task.startMinute)} 시작. 타이머 열기',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.all(Radius.circular(999)),
-                ),
-                child: Text('지금',
-                    style: AppText.body(size: 12, weight: FontWeight.w700, color: subject.color)),
-              ),
-              if (p.byFocus)
-                const Tooltip(
-                  message: '집중이 가장 잘 되는 시간',
-                  child: Icon(Icons.bolt, size: 18, color: Colors.white),
-                ),
-            ],
+      semanticsLabel:
+          '지금 할 일: ${subject.name} ${p.task.title}, ${hhmm(p.task.startMinute)} 시작. 타이머 열기',
+      // 할 일이 바뀌면 내용이 옆으로 밀려나며 바뀌어요.
+      child: AnimatedSwitcher(
+        duration: Motion.of(context, Motion.medium),
+        switchInCurve: Motion.emphasized,
+        switchOutCurve: Curves.easeIn,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween(
+              begin: const Offset(0.08, 0),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(subject.name, style: AppText.body(size: 13, color: const Color(0xD9FFFFFF))),
-              const SizedBox(height: 2),
-              Text(
-                keepAll(p.task.title),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.body(
-                  size: size >= 170 ? 22 : 18,
-                  weight: FontWeight.w800,
-                  color: Colors.white,
-                  height: 1.2,
-                  letterSpacing: -0.4,
-                ),
-              ),
-            ],
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(hhmm(p.task.startMinute), style: AppText.number(size: 16, color: Colors.white)),
-              Container(
-                width: size >= 170 ? 40 : 34,
-                height: size >= 170 ? 40 : 34,
-                decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                child: Icon(Icons.play_arrow_rounded, size: 22, color: subject.color),
-              ),
-            ],
-          ),
-        ],
+        ),
+        child: KeyedSubtree(
+          key: ValueKey(p.task.id),
+          child: _nowContent(p, subject),
+        ),
       ),
+    );
+  }
+
+  Widget _nowContent(NowPick p, SubjectStyle subject) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.all(Radius.circular(999)),
+              ),
+              child: Text(
+                '지금',
+                style: AppText.body(
+                  size: 12,
+                  weight: FontWeight.w700,
+                  color: subject.color,
+                ),
+              ),
+            ),
+            if (p.byFocus)
+              const Tooltip(
+                message: '집중이 가장 잘 되는 시간',
+                child: Icon(Icons.bolt, size: 18, color: Colors.white),
+              ),
+          ],
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              subject.name,
+              style: AppText.body(size: 13, color: const Color(0xD9FFFFFF)),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              keepAll(p.task.title),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.body(
+                size: size >= 170 ? 22 : 18,
+                weight: FontWeight.w800,
+                color: Colors.white,
+                height: 1.2,
+                letterSpacing: -0.4,
+              ),
+            ),
+          ],
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              hhmm(p.task.startMinute),
+              style: AppText.number(size: 16, color: Colors.white),
+            ),
+            Container(
+              width: size >= 170 ? 40 : 34,
+              height: size >= 170 ? 40 : 34,
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.play_arrow_rounded,
+                size: 22,
+                color: subject.color,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -514,6 +691,7 @@ class _ListItem {
   final CalendarEvent? event;
 
   int get start => task?.startMinute ?? event!.startMinute;
+  String get key => task != null ? 'task-${task!.id}' : 'event-${event!.id}';
 }
 
 class _TodayListTile extends StatelessWidget {
@@ -563,15 +741,26 @@ class _TodayListTile extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Flexible(
-                child: Text('오늘 일정',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.body(size: 13, weight: FontWeight.w700)),
+                child: Text(
+                  '오늘 일정',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.body(size: 13, weight: FontWeight.w700),
+                ),
               ),
               Row(
                 children: [
-                  Text('$doneCount/${tasks.length}',
-                      style: AppText.number(size: 13, weight: FontWeight.w500, color: AppColors.subText)),
+                  Swap(
+                    value: '$doneCount/${tasks.length}',
+                    child: Text(
+                      '$doneCount/${tasks.length}',
+                      style: AppText.number(
+                        size: 13,
+                        weight: FontWeight.w500,
+                        color: AppColors.subText,
+                      ),
+                    ),
+                  ),
                   const SizedBox(width: 4),
                   SizedBox.square(
                     dimension: 28,
@@ -580,7 +769,9 @@ class _TodayListTile extends StatelessWidget {
                       tooltip: '할 일 추가',
                       padding: EdgeInsets.zero,
                       iconSize: 18,
-                      style: IconButton.styleFrom(backgroundColor: Colors.white),
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.white,
+                      ),
                       icon: const Icon(Icons.add, color: AppColors.text),
                     ),
                   ),
@@ -589,15 +780,44 @@ class _TodayListTile extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
-          if (shown.isEmpty)
-            Expanded(
-              child: Center(
-                child: Text('+를 눌러\n할 일을 추가해요',
-                    textAlign: TextAlign.center,
-                    style: AppText.body(size: 13, color: AppColors.subText, height: 1.4)),
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: Motion.of(context, Motion.medium),
+              layoutBuilder: (current, previous) => Stack(
+                alignment: Alignment.topCenter,
+                children: [...previous, ?current],
               ),
+              child: shown.isEmpty
+                  ? Center(
+                      key: const ValueKey('empty'),
+                      child: Text(
+                        '+를 눌러\n할 일을 추가해요',
+                        textAlign: TextAlign.center,
+                        style: AppText.body(
+                          size: 13,
+                          color: AppColors.subText,
+                          height: 1.4,
+                        ),
+                      ),
+                    )
+                  : ClipRect(
+                      key: const ValueKey('rows'),
+                      child: OverflowBox(
+                        alignment: Alignment.topCenter,
+                        maxHeight: double.infinity,
+                        child: AnimatedKeyedColumn(
+                          children: [
+                            for (final item in shown)
+                              KeyedSubtree(
+                                key: ValueKey(item.key),
+                                child: _row(item),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
             ),
-          for (final item in shown) _row(item),
+          ),
         ],
       ),
     );
@@ -610,13 +830,19 @@ class _TodayListTile extends StatelessWidget {
         height: 28,
         child: Row(
           children: [
-            const Icon(Icons.calendar_today_outlined, size: 15, color: AppColors.subText),
+            const Icon(
+              Icons.calendar_today_outlined,
+              size: 15,
+              color: AppColors.subText,
+            ),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(event.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.body(size: 13, color: AppColors.subText)),
+              child: Text(
+                event.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.body(size: 13, color: AppColors.subText),
+              ),
             ),
           ],
         ),
@@ -625,7 +851,11 @@ class _TodayListTile extends StatelessWidget {
     final t = item.task!;
     final color = subjects[t.subjectId]?.color ?? AppColors.strong;
     final style = t.done
-        ? AppText.body(size: 13, color: AppColors.faint, decoration: TextDecoration.lineThrough)
+        ? AppText.body(
+            size: 13,
+            color: AppColors.faint,
+            decoration: TextDecoration.lineThrough,
+          )
         : AppText.body(
             size: 13,
             weight: t.id == nowTaskId ? FontWeight.w700 : FontWeight.w400,
@@ -645,23 +875,52 @@ class _TodayListTile extends StatelessWidget {
           height: 28,
           child: Row(
             children: [
-              Container(
-                width: 16,
-                height: 16,
-                decoration: BoxDecoration(
-                  color: t.done ? color : Colors.white,
-                  border: Border.all(color: color, width: 1.6),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: t.done ? const Icon(Icons.check, size: 12, color: Colors.white) : null,
-              ),
+              _CheckBox(done: t.done, color: color),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+                child: AnimatedDefaultTextStyle(
+                  style: style,
+                  duration: Motion.medium,
+                  curve: Motion.standard,
+                  child: Text(
+                    t.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 체크하면 색이 차오르고 체크 표시가 튀어나와요.
+class _CheckBox extends StatelessWidget {
+  const _CheckBox({required this.done, required this.color});
+
+  final bool done;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: Motion.of(context, Motion.short),
+      curve: Motion.standard,
+      width: 16,
+      height: 16,
+      decoration: BoxDecoration(
+        color: done ? color : Colors.white,
+        border: Border.all(color: color, width: 1.6),
+        borderRadius: BorderRadius.circular(done ? 5 : 4),
+      ),
+      child: AnimatedScale(
+        scale: done ? 1 : 0,
+        duration: Motion.of(context, Motion.medium),
+        curve: done ? Motion.springy : Curves.easeIn,
+        child: const Icon(Icons.check, size: 12, color: Colors.white),
       ),
     );
   }
@@ -703,11 +962,21 @@ class _FocusTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text('집중 시간대', style: AppText.body(size: 13, weight: FontWeight.w700)),
+          Text(
+            '집중 시간대',
+            style: AppText.body(size: 13, weight: FontWeight.w700),
+          ),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(f?.label ?? '기록 없음', style: AppText.number(size: 24, letterSpacing: -0.5)),
+            child: Swap(
+              value: f?.label ?? '기록 없음',
+              alignment: Alignment.centerLeft,
+              child: Text(
+                f?.label ?? '기록 없음',
+                style: AppText.number(size: 24, letterSpacing: -0.5),
+              ),
+            ),
           ),
           SizedBox(
             height: size >= 170 ? 56 : 48,
@@ -716,7 +985,9 @@ class _FocusTile extends StatelessWidget {
               children: [
                 for (var i = 0; i < hours; i++) ...[
                   if (i > 0) const SizedBox(width: 3),
-                  Expanded(child: _bar(firstHour + i, maxMinutes, f)),
+                  Expanded(
+                    child: _bar(context, i, firstHour + i, maxMinutes, f),
+                  ),
                 ],
               ],
             ),
@@ -726,7 +997,13 @@ class _FocusTile extends StatelessWidget {
     );
   }
 
-  Widget _bar(int hour, int maxMinutes, FocusWindow? f) {
+  Widget _bar(
+    BuildContext context,
+    int index,
+    int hour,
+    int maxMinutes,
+    FocusWindow? f,
+  ) {
     final minutes = byHour[hour] ?? 0;
     final h = (minutes / maxMinutes * (size >= 170 ? 54 : 46)).clamp(4.0, 54.0);
     final Color color;
@@ -737,9 +1014,19 @@ class _FocusTile extends StatelessWidget {
     } else {
       color = AppColors.line;
     }
-    return Container(
-      height: h,
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
+    // 막대가 왼쪽부터 차례로 자라 올라와요.
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: h),
+      duration: Motion.of(context, Duration(milliseconds: 650 + index * 45)),
+      curve: Motion.emphasized,
+      builder: (context, v, _) => AnimatedContainer(
+        duration: Motion.of(context, Motion.medium),
+        height: v < 4 ? 4 : v,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(3),
+        ),
+      ),
     );
   }
 }
@@ -753,6 +1040,7 @@ class _HealthControlCenter extends StatelessWidget {
     required this.today,
     required this.baseline,
     required this.sourceLabel,
+    required this.entrance,
     required this.onTap,
   });
 
@@ -760,6 +1048,7 @@ class _HealthControlCenter extends StatelessWidget {
   final DailyHealth today;
   final HealthBaseline baseline;
   final String sourceLabel;
+  final Animation<double> entrance;
   final VoidCallback onTap;
 
   static const sleepScaleMinutes = 12 * 60;
@@ -767,12 +1056,20 @@ class _HealthControlCenter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sleepTrend = compareToBaseline(today.sleepMinutes, baseline.sleepMinutes);
-    final exerciseTrend = compareToBaseline(today.exerciseMinutes, baseline.exerciseMinutes);
+    final sleepTrend = compareToBaseline(
+      today.sleepMinutes,
+      baseline.sleepMinutes,
+    );
+    final exerciseTrend = compareToBaseline(
+      today.exerciseMinutes,
+      baseline.exerciseMinutes,
+    );
     final stepsTrend = compareToBaseline(today.steps, baseline.steps);
     final hrv = today.hrv;
     final baseHrv = baseline.hrv;
-    final recoveryTrend = (hrv != null && baseHrv != null) ? compareToBaseline(hrv, baseHrv) : null;
+    final recoveryTrend = (hrv != null && baseHrv != null)
+        ? compareToBaseline(hrv, baseHrv)
+        : null;
 
     final sleepH = today.sleepMinutes ~/ 60;
     final sleepM = today.sleepMinutes % 60;
@@ -784,29 +1081,39 @@ class _HealthControlCenter extends StatelessWidget {
         children: [
           SizedBox(
             width: unit,
-            child: _HealthSlider(
-              name: '수면',
-              value: '$sleepH:${sleepM.toString().padLeft(2, '0')}',
-              ratio: today.sleepMinutes / sleepScaleMinutes,
-              baseRatio: baseline.sleepMinutes / sleepScaleMinutes,
-              icon: Icons.bedtime_outlined,
-              tint: const Color(0xFFA5B4FC),
-              semantics: '어젯밤 수면 $sleepH시간 $sleepM분, ${_trendWords(sleepTrend, '많음', '적음')}',
-              onTap: onTap,
+            child: StaggerIn(
+              animation: entrance,
+              index: 6,
+              child: _HealthSlider(
+                name: '수면',
+                value: '$sleepH:${sleepM.toString().padLeft(2, '0')}',
+                ratio: today.sleepMinutes / sleepScaleMinutes,
+                baseRatio: baseline.sleepMinutes / sleepScaleMinutes,
+                icon: Icons.bedtime_outlined,
+                tint: const Color(0xFFA5B4FC),
+                semantics:
+                    '어젯밤 수면 $sleepH시간 $sleepM분, ${_trendWords(sleepTrend, '많음', '적음')}',
+                onTap: onTap,
+              ),
             ),
           ),
           const SizedBox(width: AppSpace.gap),
           SizedBox(
             width: unit,
-            child: _HealthSlider(
-              name: '운동',
-              value: '${today.exerciseMinutes}분',
-              ratio: today.exerciseMinutes / exerciseScaleMinutes,
-              baseRatio: baseline.exerciseMinutes / exerciseScaleMinutes,
-              icon: Icons.local_fire_department_outlined,
-              tint: const Color(0xFFFFB020),
-              semantics: '어제 운동 ${today.exerciseMinutes}분, ${_trendWords(exerciseTrend, '많음', '적음')}',
-              onTap: onTap,
+            child: StaggerIn(
+              animation: entrance,
+              index: 7,
+              child: _HealthSlider(
+                name: '운동',
+                value: '${today.exerciseMinutes}분',
+                ratio: today.exerciseMinutes / exerciseScaleMinutes,
+                baseRatio: baseline.exerciseMinutes / exerciseScaleMinutes,
+                icon: Icons.local_fire_department_outlined,
+                tint: const Color(0xFFFFB020),
+                semantics:
+                    '어제 운동 ${today.exerciseMinutes}분, ${_trendWords(exerciseTrend, '많음', '적음')}',
+                onTap: onTap,
+              ),
             ),
           ),
           const SizedBox(width: AppSpace.gap),
@@ -818,35 +1125,52 @@ class _HealthControlCenter extends StatelessWidget {
                   height: unit,
                   child: Row(
                     children: [
-                      _HealthCircle(
-                        size: unit,
-                        name: '걸음',
-                        value: _compactSteps(today.steps),
-                        icon: Icons.directions_walk,
-                        trend: stepsTrend,
-                        semantics: '오늘 걸음 ${today.steps}, ${_trendWords(stepsTrend, '많음', '적음')}',
-                        onTap: onTap,
+                      StaggerIn(
+                        animation: entrance,
+                        index: 8,
+                        child: _HealthCircle(
+                          size: unit,
+                          name: '걸음',
+                          value: _compactSteps(today.steps),
+                          icon: Icons.directions_walk,
+                          trend: stepsTrend,
+                          semantics:
+                              '오늘 걸음 ${today.steps}, ${_trendWords(stepsTrend, '많음', '적음')}',
+                          onTap: onTap,
+                        ),
                       ),
                       const SizedBox(width: AppSpace.gap),
                       if (recoveryTrend != null)
-                        _HealthCircle(
-                          size: unit,
-                          name: '회복',
-                          value: switch (recoveryTrend) {
-                            Trend.up => '좋음',
-                            Trend.flat => '보통',
-                            Trend.down => '낮음',
-                          },
-                          icon: Icons.favorite_border,
-                          trend: recoveryTrend,
-                          semantics: '회복 상태 ${_trendWords(recoveryTrend, '좋음', '낮음')}',
-                          onTap: onTap,
+                        StaggerIn(
+                          animation: entrance,
+                          index: 9,
+                          child: _HealthCircle(
+                            size: unit,
+                            name: '회복',
+                            value: switch (recoveryTrend) {
+                              Trend.up => '좋음',
+                              Trend.flat => '보통',
+                              Trend.down => '낮음',
+                            },
+                            icon: Icons.favorite_border,
+                            trend: recoveryTrend,
+                            semantics:
+                                '회복 상태 ${_trendWords(recoveryTrend, '좋음', '낮음')}',
+                            onTap: onTap,
+                          ),
                         ),
                     ],
                   ),
                 ),
                 const SizedBox(height: AppSpace.gap),
-                SizedBox(height: unit, child: _HealthPill(subtitle: sourceLabel, onTap: onTap)),
+                SizedBox(
+                  height: unit,
+                  child: StaggerIn(
+                    animation: entrance,
+                    index: 10,
+                    child: _HealthPill(subtitle: sourceLabel, onTap: onTap),
+                  ),
+                ),
               ],
             ),
           ),
@@ -856,10 +1180,10 @@ class _HealthControlCenter extends StatelessWidget {
   }
 
   static String _trendWords(Trend t, String more, String less) => switch (t) {
-        Trend.up => '평소보다 $more',
-        Trend.flat => '평소와 비슷',
-        Trend.down => '평소보다 $less',
-      };
+    Trend.up => '평소보다 $more',
+    Trend.flat => '평소와 비슷',
+    Trend.down => '평소보다 $less',
+  };
 
   static String _compactSteps(int steps) =>
       steps >= 1000 ? '${(steps / 1000).toStringAsFixed(1)}k' : '$steps';
@@ -889,10 +1213,23 @@ class _HealthSlider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
-      builder: (context, c) {
+      builder: (context, c) => TweenAnimationBuilder<double>(
+        // 처음엔 바닥에서 차오르고, 값이 바뀌면 그 높이까지 부드럽게 움직여요.
+        tween: Tween(begin: 0, end: ratio.clamp(0.0, 1.0)),
+        duration: Motion.of(context, const Duration(milliseconds: 1100)),
+        curve: Motion.emphasized,
+        builder: (context, animatedRatio, _) =>
+            _slider(context, c, animatedRatio),
+      ),
+    );
+  }
+
+  Widget _slider(BuildContext context, BoxConstraints c, double animatedRatio) {
+    {
+      {
         final h = c.maxHeight;
         final w = c.maxWidth;
-        final fill = h * ratio.clamp(0.0, 1.0);
+        final fill = h * animatedRatio;
         final base = h * baseRatio.clamp(0.0, 1.0);
         final topOnFill = fill > h - 64;
         final tickOnFill = base < fill;
@@ -901,79 +1238,103 @@ class _HealthSlider extends StatelessWidget {
           button: true,
           label: semantics,
           excludeSemantics: true,
-          child: Material(
-            color: AppColors.tile,
-            borderRadius: BorderRadius.circular(w / 2),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onTap,
-              child: Stack(
-                children: [
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    height: fill,
-                    child: const ColoredBox(color: AppColors.strong),
-                  ),
-                  // 평소 기준선
-                  Positioned(
-                    left: 14,
-                    right: 10,
-                    bottom: base - 7,
-                    height: 14,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Container(
-                            height: 2,
-                            decoration: BoxDecoration(
-                              color: tickOnFill ? const Color(0x99FFFFFF) : AppColors.faint,
-                              borderRadius: BorderRadius.circular(1),
+          child: Pressable(
+            child: Material(
+              color: AppColors.tile,
+              borderRadius: BorderRadius.circular(w / 2),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                child: Stack(
+                  children: [
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      height: fill,
+                      child: const ColoredBox(color: AppColors.strong),
+                    ),
+                    // 평소 기준선
+                    Positioned(
+                      left: 14,
+                      right: 10,
+                      bottom: base - 7,
+                      height: 14,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Container(
+                              height: 2,
+                              decoration: BoxDecoration(
+                                color: tickOnFill
+                                    ? const Color(0x99FFFFFF)
+                                    : AppColors.faint,
+                                borderRadius: BorderRadius.circular(1),
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          '평소',
-                          style: AppText.body(
-                            size: 12,
-                            height: 1.1,
-                            color: tickOnFill ? AppColors.onStrongSub : AppColors.subText,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Positioned(
-                    top: 16,
-                    left: 0,
-                    right: 0,
-                    child: Column(
-                      children: [
-                        Text(value,
-                            style: AppText.number(
-                                size: 18, height: 1.1, color: topOnFill ? Colors.white : AppColors.text)),
-                        const SizedBox(height: 2),
-                        Text(name,
+                          const SizedBox(width: 4),
+                          Text(
+                            '평소',
                             style: AppText.body(
-                                size: 12, color: topOnFill ? AppColors.onStrongSub : AppColors.subText)),
-                      ],
+                              size: 12,
+                              height: 1.1,
+                              color: tickOnFill
+                                  ? AppColors.onStrongSub
+                                  : AppColors.subText,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  Positioned(
-                    bottom: 18,
-                    left: 0,
-                    right: 0,
-                    child: Icon(icon, size: 24, color: iconOnFill ? tint : AppColors.text),
-                  ),
-                ],
+                    Positioned(
+                      top: 16,
+                      left: 0,
+                      right: 0,
+                      child: Column(
+                        children: [
+                          Text(
+                            value,
+                            style: AppText.number(
+                              size: 18,
+                              height: 1.1,
+                              color: topOnFill ? Colors.white : AppColors.text,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            name,
+                            style: AppText.body(
+                              size: 12,
+                              color: topOnFill
+                                  ? AppColors.onStrongSub
+                                  : AppColors.subText,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Positioned(
+                      bottom: 18,
+                      left: 0,
+                      right: 0,
+                      child: TweenAnimationBuilder<Color?>(
+                        tween: ColorTween(
+                          end: iconOnFill ? tint : AppColors.text,
+                        ),
+                        duration: Motion.of(context, Motion.short),
+                        builder: (context, color, _) =>
+                            Icon(icon, size: 24, color: color),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         );
-      },
-    );
+      }
+    }
   }
 }
 
@@ -1012,30 +1373,55 @@ class _HealthCircle extends StatelessWidget {
         button: true,
         label: semantics,
         excludeSemantics: true,
-        child: Material(
-          color: good ? AppColors.good : AppColors.tile,
-          shape: const CircleBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 18, color: fg),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(value, style: AppText.number(size: 15, height: 1.2, color: fg)),
-                      const SizedBox(width: 2),
-                      Icon(arrow, size: 13, color: fg),
-                    ],
+        child: Pressable(
+          scale: 0.92,
+          child: TweenAnimationBuilder<Color?>(
+            tween: ColorTween(
+              begin: AppColors.tile,
+              end: good ? AppColors.good : AppColors.tile,
+            ),
+            duration: Motion.of(context, const Duration(milliseconds: 900)),
+            curve: Motion.emphasized,
+            builder: (context, bg, child) => Material(
+              color: bg,
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: child,
+            ),
+            child: InkWell(
+              onTap: onTap,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, size: 18, color: fg),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          value,
+                          style: AppText.number(
+                            size: 15,
+                            height: 1.2,
+                            color: fg,
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        Icon(arrow, size: 13, color: fg),
+                      ],
+                    ),
                   ),
-                ),
-                Text(name,
-                    style: AppText.body(size: 12, height: 1.2, color: good ? AppColors.onGoodSub : AppColors.subText)),
-              ],
+                  Text(
+                    name,
+                    style: AppText.body(
+                      size: 12,
+                      height: 1.2,
+                      color: good ? AppColors.onGoodSub : AppColors.subText,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -1056,40 +1442,65 @@ class _HealthPill extends StatelessWidget {
       button: true,
       label: '건강 앱: $subtitle',
       excludeSemantics: true,
-      child: Material(
-        color: AppColors.tile,
-        shape: const StadiumBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 10, 0),
-            child: Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                  child: const Icon(Icons.sync, size: 22, color: AppColors.text),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('건강 앱',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.body(size: 14, weight: FontWeight.w700, height: 1.2)),
-                      Text(subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.body(size: 12, height: 1.3, color: AppColors.subText)),
-                    ],
+      child: Pressable(
+        child: Material(
+          color: AppColors.tile,
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 10, 0),
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.sync,
+                      size: 22,
+                      color: AppColors.text,
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '건강 앱',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.body(
+                            size: 14,
+                            weight: FontWeight.w700,
+                            height: 1.2,
+                          ),
+                        ),
+                        Swap(
+                          value: subtitle,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.body(
+                              size: 12,
+                              height: 1.3,
+                              color: AppColors.subText,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

@@ -31,11 +31,14 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pump();
     }
+    // 첫 화면 애니메이션(타일 떠오르기, 링 차오르기, 숫자 올라가기)이 끝날 때까지.
+    await tester.pumpAndSettle();
   }
 
   Future<void> settleDb(WidgetTester tester) async {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump();
+    await tester.pumpAndSettle();
   }
 
   testWidgets('홈 화면이 시안의 타일을 그려요', (tester) async {
@@ -98,14 +101,17 @@ void main() {
     await pumpApp(tester, DateTime(2026, 11, 28, 12));
 
     await tester.tap(find.text('14:00'));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.text('집중 타이머'), findsOneWidget);
     expect(find.textContaining('행정법 0분 / 2시간'), findsOneWidget);
 
     await tester.tap(find.text('시작'));
     await tester.pump();
+    // "끝내기" 버튼이 옆에서 펼쳐질 시간.
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('일시정지'), findsOneWidget);
+    expect(find.text('집중 중'), findsOneWidget);
     await tester.tap(find.text('끝내기'));
     await settleDb(tester);
     await tester.pump();
@@ -117,7 +123,7 @@ void main() {
     await pumpApp(tester, DateTime(2026, 11, 28, 12));
 
     await tester.tap(find.byTooltip('목표'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('2027년 3월 20일'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('예시 데이터 지우기'), 200);
     await tester.tap(find.text('예시 데이터 지우기'));
@@ -127,7 +133,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('홈'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('0/0'), findsOneWidget);
     expect(find.text('기록 없음'), findsOneWidget);
   });
@@ -136,7 +142,7 @@ void main() {
     await pumpApp(tester, DateTime(2026, 11, 28, 12));
 
     await tester.tap(find.text('예시 데이터'));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.text('이 기기에서는 연결할 수 없어요'), findsOneWidget);
   });
@@ -157,7 +163,7 @@ void main() {
     await pumpApp(tester, now, health: gateway);
 
     await tester.tap(find.byTooltip('건강'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('건강앱 연결'));
     await settleDb(tester);
     await tester.pump();
@@ -165,7 +171,7 @@ void main() {
     expect(find.text('연결됐어요'), findsOneWidget);
 
     await tester.tap(find.byTooltip('홈'));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(find.text('8:00'), findsOneWidget);
     expect(find.text('2.0k'), findsOneWidget);
     expect(find.text('12:00 동기화'), findsOneWidget);

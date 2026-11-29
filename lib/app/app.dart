@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +6,7 @@ import '../data/app_database.dart';
 import '../data/health_controller.dart';
 import '../data/health_gateway.dart';
 import '../data/planner_controller.dart';
+import '../design/motion.dart';
 import '../design/tokens.dart';
 import '../domain/models.dart';
 import '../features/goal/goal_screen.dart';
@@ -13,7 +15,12 @@ import '../features/home/home_screen.dart';
 import '../features/timer/timer_screen.dart';
 
 class SuheomPlannerApp extends StatefulWidget {
-  const SuheomPlannerApp({super.key, this.database, this.now, this.healthGateway});
+  const SuheomPlannerApp({
+    super.key,
+    this.database,
+    this.now,
+    this.healthGateway,
+  });
 
   /// 테스트에서 메모리 DB를 넘길 때만 써요. 없으면 기기 안 SQLite 파일.
   final AppDatabase? database;
@@ -75,6 +82,14 @@ class _SuheomPlannerAppState extends State<SuheomPlannerApp> {
         textTheme: AppText.useGoogleFonts
             ? GoogleFonts.notoSansKrTextTheme(base.textTheme)
             : base.textTheme.apply(fontFamily: AppText.localBodyFamily),
+        // 알림 막대는 떠 있는 둥근 모양으로, 아래에서 미끄러져 올라와요.
+        snackBarTheme: const SnackBarThemeData(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: AppColors.strong,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(16)),
+          ),
+        ),
       ),
       home: AppShell(controller: controller, health: health),
     );
@@ -112,7 +127,11 @@ class _AppShellState extends State<AppShell> {
     super.dispose();
   }
 
-  void open(int i) => setState(() => index = i);
+  void open(int i) {
+    if (i == index) return;
+    HapticFeedback.selectionClick();
+    setState(() => index = i);
+  }
 
   void startTask(StudyTask task) {
     timerLaunch.value = task;
@@ -123,10 +142,15 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     final c = widget.controller;
     return Scaffold(
-      body: IndexedStack(
+      body: FadeThroughStack(
         index: index,
         children: [
-          HomeScreen(controller: c, health: widget.health, onOpenTab: open, onStartTask: startTask),
+          HomeScreen(
+            controller: c,
+            health: widget.health,
+            onOpenTab: open,
+            onStartTask: startTask,
+          ),
           _ComingSoon(
             title: '캘린더',
             description: '폰 캘린더 일정을 읽고, 일정이 바뀌면 연결된 할 일과 알림을 다시 잡아요.',
@@ -145,19 +169,218 @@ class _AppShellState extends State<AppShell> {
         child: SafeArea(
           top: false,
           child: SizedBox(
-            height: 56,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
+            height: 60,
+            child: _NavBar(tabs: _tabs, index: index, onTap: open),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 탭 전환: 머티리얼 "페이드 스루". 나가는 화면이 먼저 빠르게 사라지고,
+/// 들어오는 화면이 살짝 작은 크기에서 커지며 나타나요. 모든 탭의 상태(스크롤, 타이머)는 유지돼요.
+class FadeThroughStack extends StatefulWidget {
+  const FadeThroughStack({
+    super.key,
+    required this.index,
+    required this.children,
+  });
+
+  final int index;
+  final List<Widget> children;
+
+  @override
+  State<FadeThroughStack> createState() => _FadeThroughStackState();
+}
+
+class _FadeThroughStackState extends State<FadeThroughStack>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController c = AnimationController(
+    vsync: this,
+    duration: Motion.medium,
+    value: 1,
+  );
+  late int current = widget.index;
+  int? previous;
+
+  late final Animation<double> outOpacity = Tween(begin: 1.0, end: 0.0).animate(
+    CurvedAnimation(
+      parent: c,
+      curve: const Interval(0, 0.35, curve: Curves.easeIn),
+    ),
+  );
+  late final Animation<double> inOpacity = CurvedAnimation(
+    parent: c,
+    curve: const Interval(0.3, 1, curve: Curves.easeOut),
+  );
+  late final Animation<double> inScale = Tween(begin: 0.94, end: 1.0).animate(
+    CurvedAnimation(
+      parent: c,
+      curve: const Interval(0.3, 1, curve: Motion.emphasized),
+    ),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    c.addStatusListener((status) {
+      if (status == AnimationStatus.completed && previous != null) {
+        setState(() => previous = null);
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(FadeThroughStack old) {
+    super.didUpdateWidget(old);
+    if (widget.index != current) {
+      previous = current;
+      current = widget.index;
+      c.duration = Motion.of(context, const Duration(milliseconds: 380));
+      c.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [for (var i = 0; i < widget.children.length; i++) _slot(i)],
+    );
+  }
+
+  Widget _slot(int i) {
+    final isCurrent = i == current;
+    final isLeaving = i == previous;
+    final visible = isCurrent || isLeaving;
+    // 모든 탭이 같은 구조를 유지해야 상태가 보존돼요.
+    return Offstage(
+      offstage: !visible,
+      child: TickerMode(
+        enabled: visible,
+        child: IgnorePointer(
+          ignoring: !isCurrent,
+          child: FadeTransition(
+            opacity: isCurrent
+                ? inOpacity
+                : (isLeaving ? outOpacity : kAlwaysCompleteAnimation),
+            child: ScaleTransition(
+              scale: isCurrent ? inScale : kAlwaysCompleteAnimation,
+              child: RepaintBoundary(child: widget.children[i]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 하단 탭바: 선택 표시가 미끄러지듯 따라가고, 고른 아이콘은 튀어 오르며 채워져요.
+class _NavBar extends StatelessWidget {
+  const _NavBar({required this.tabs, required this.index, required this.onTap});
+
+  final List<(String, IconData, IconData)> tabs;
+  final int index;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        final w = c.maxWidth / tabs.length;
+        const pillW = 56.0;
+        const pillH = 36.0;
+        return Stack(
+          children: [
+            AnimatedPositioned(
+              duration: Motion.of(context, const Duration(milliseconds: 420)),
+              curve: Motion.emphasized,
+              left: index * w + (w - pillW) / 2,
+              top: (c.maxHeight - pillH) / 2,
+              width: pillW,
+              height: pillH,
+              child: const DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Color(0xFFF0F0F2),
+                  borderRadius: BorderRadius.all(Radius.circular(18)),
+                ),
+              ),
+            ),
+            Row(
               children: [
-                for (var i = 0; i < _tabs.length; i++)
-                  IconButton(
-                    tooltip: _tabs[i].$1,
-                    isSelected: i == index,
-                    onPressed: () => open(i),
-                    icon: Icon(_tabs[i].$2, color: AppColors.faint),
-                    selectedIcon: Icon(_tabs[i].$3, color: AppColors.strong),
+                for (var i = 0; i < tabs.length; i++)
+                  SizedBox(
+                    width: w,
+                    height: c.maxHeight,
+                    child: _NavButton(
+                      label: tabs[i].$1,
+                      icon: tabs[i].$2,
+                      selectedIcon: tabs[i].$3,
+                      selected: i == index,
+                      onTap: () => onTap(i),
+                    ),
                   ),
               ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _NavButton extends StatelessWidget {
+  const _NavButton({
+    required this.label,
+    required this.icon,
+    required this.selectedIcon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        excludeSemantics: true,
+        child: InkResponse(
+          onTap: onTap,
+          radius: 30,
+          child: Center(
+            child: AnimatedSwitcher(
+              duration: Motion.of(context, Motion.medium),
+              switchInCurve: Motion.springy,
+              switchOutCurve: Curves.easeIn,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: ScaleTransition(
+                  scale: Tween(begin: 0.6, end: 1.0).animate(animation),
+                  child: child,
+                ),
+              ),
+              child: Icon(
+                selected ? selectedIcon : icon,
+                key: ValueKey(selected),
+                size: 24,
+                color: selected ? AppColors.strong : AppColors.faint,
+              ),
             ),
           ),
         ),
@@ -167,7 +390,11 @@ class _AppShellState extends State<AppShell> {
 }
 
 class _ComingSoon extends StatelessWidget {
-  const _ComingSoon({required this.title, required this.description, required this.onBack});
+  const _ComingSoon({
+    required this.title,
+    required this.description,
+    required this.onBack,
+  });
 
   final String title;
   final String description;
@@ -184,14 +411,34 @@ class _ComingSoon extends StatelessWidget {
           children: [
             Text(title, style: AppText.body(size: 22, weight: FontWeight.w800)),
             const SizedBox(height: 8),
-            Text(description, style: AppText.body(size: 14, color: AppColors.subText, height: 1.5)),
+            Text(
+              description,
+              style: AppText.body(
+                size: 14,
+                color: AppColors.subText,
+                height: 1.5,
+              ),
+            ),
             const SizedBox(height: 4),
-            Text('다음 단계에서 만들어요.', style: AppText.body(size: 14, color: AppColors.subText)),
+            Text(
+              '다음 단계에서 만들어요.',
+              style: AppText.body(size: 14, color: AppColors.subText),
+            ),
             const SizedBox(height: 20),
             FilledButton(
               onPressed: onBack,
-              style: FilledButton.styleFrom(backgroundColor: AppColors.strong, minimumSize: const Size(120, 48)),
-              child: Text('홈으로', style: AppText.body(size: 14, weight: FontWeight.w700, color: Colors.white)),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.strong,
+                minimumSize: const Size(120, 48),
+              ),
+              child: Text(
+                '홈으로',
+                style: AppText.body(
+                  size: 14,
+                  weight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
             ),
           ],
         ),
