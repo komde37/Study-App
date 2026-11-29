@@ -940,13 +940,16 @@ class SplitActions extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Opacity(
-                      opacity: label,
-                      child: Transform.translate(
-                        offset: Offset(0, (1 - label) * 4),
-                        child: Text(
-                          actions[i].$2,
-                          style: AppType.text(12, weight: FontWeight.w700, color: labelColor),
+                    // 버튼이 이미 이름을 읽어 주니, 아래 글은 화면 읽기에서 빼요(두 번 읽지 않게).
+                    ExcludeSemantics(
+                      child: Opacity(
+                        opacity: label,
+                        child: Transform.translate(
+                          offset: Offset(0, (1 - label) * 4),
+                          child: Text(
+                            actions[i].$2,
+                            style: AppType.text(12, weight: FontWeight.w700, color: labelColor),
+                          ),
                         ),
                       ),
                     ),

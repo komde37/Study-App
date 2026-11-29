@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:study_planner/app/home_controller.dart';
 import 'package:study_planner/data/health/health_source.dart';
+import 'package:study_planner/data/study/study_repository.dart';
 
 import '../support/fake_health_source.dart';
 
@@ -80,5 +81,29 @@ void main() {
     await Future.wait([first, second]);
     expect(c.access, HealthAccess.granted);
     expect(c.data.todayHealth.sleepMinutes, 430);
+  });
+
+  test('미루기는 30분 뒤로 옮기고, 그날 23:59를 넘기지 않아요', () async {
+    final db = memoryDb();
+    addTearDown(db.close);
+    final c = controllerWith(FakeHealthSource(), clock: () => now, db: db);
+    final repo = StudyRepository(db);
+    final s = await repo.addSubject(name: '행정법');
+    await repo.addTask(subjectId: s.id, title: '기출', day: lastDay, start: DateTime(2026, 11, 28, 16));
+    await repo.addTask(subjectId: s.id, title: '늦은 복습', day: lastDay, start: DateTime(2026, 11, 28, 23, 45));
+    await repo.addTask(subjectId: s.id, title: '시간 없음', day: lastDay);
+    await c.refresh();
+    String id(String title) => c.data.tasks.firstWhere((t) => t.title == title).id;
+    DateTime? start(String title) => c.data.tasks.firstWhere((t) => t.title == title).start;
+
+    await c.postponeTask(id('기출'));
+    expect(start('기출'), DateTime(2026, 11, 28, 16, 30));
+    await c.postponeTask(id('늦은 복습'));
+    expect(start('늦은 복습'), DateTime(2026, 11, 28, 23, 59));
+    // 이미 끝 시각이면 더 못 미뤄요. 시간 없는 할 일은 그대로예요.
+    await c.postponeTask(id('늦은 복습'));
+    expect(start('늦은 복습'), DateTime(2026, 11, 28, 23, 59));
+    await c.postponeTask(id('시간 없음'));
+    expect(start('시간 없음'), isNull);
   });
 }
