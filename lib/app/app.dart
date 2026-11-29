@@ -2,21 +2,27 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_database.dart';
+import '../data/health_controller.dart';
+import '../data/health_gateway.dart';
 import '../data/planner_controller.dart';
 import '../design/tokens.dart';
 import '../domain/models.dart';
 import '../features/goal/goal_screen.dart';
+import '../features/health/health_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/timer/timer_screen.dart';
 
 class SuheomPlannerApp extends StatefulWidget {
-  const SuheomPlannerApp({super.key, this.database, this.now});
+  const SuheomPlannerApp({super.key, this.database, this.now, this.healthGateway});
 
   /// 테스트에서 메모리 DB를 넘길 때만 써요. 없으면 기기 안 SQLite 파일.
   final AppDatabase? database;
 
   /// 테스트에서 시각을 고정할 때만 넘겨요.
   final DateTime? now;
+
+  /// 테스트에서 가짜 건강앱을 넘길 때만 써요. 없으면 기기의 Health Connect / HealthKit.
+  final HealthGateway? healthGateway;
 
   @override
   State<SuheomPlannerApp> createState() => _SuheomPlannerAppState();
@@ -28,16 +34,22 @@ class _SuheomPlannerAppState extends State<SuheomPlannerApp> {
     db,
     clock: widget.now == null ? null : () => widget.now!,
   );
+  late final HealthController health = HealthController(
+    gateway: widget.healthGateway ?? DeviceHealthGateway(),
+    db: db,
+    clock: widget.now == null ? null : () => widget.now!,
+  );
 
   @override
   void initState() {
     super.initState();
-    controller.load();
+    controller.load().then((_) => health.init());
   }
 
   @override
   void dispose() {
     controller.dispose();
+    health.dispose();
     if (widget.database == null) db.close();
     super.dispose();
   }
@@ -60,16 +72,17 @@ class _SuheomPlannerAppState extends State<SuheomPlannerApp> {
             ? GoogleFonts.notoSansKrTextTheme(base.textTheme)
             : base.textTheme.apply(fontFamily: AppText.localBodyFamily),
       ),
-      home: AppShell(controller: controller),
+      home: AppShell(controller: controller, health: health),
     );
   }
 }
 
 /// 하단 탭 5개(홈, 캘린더, 타이머, 건강, 목표).
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.controller});
+  const AppShell({super.key, required this.controller, required this.health});
 
   final PlannerController controller;
+  final HealthController health;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -109,19 +122,14 @@ class _AppShellState extends State<AppShell> {
       body: IndexedStack(
         index: index,
         children: [
-          HomeScreen(controller: c, onOpenTab: open, onStartTask: startTask),
+          HomeScreen(controller: c, health: widget.health, onOpenTab: open, onStartTask: startTask),
           _ComingSoon(
             title: '캘린더',
             description: '폰 캘린더 일정을 읽고, 일정이 바뀌면 연결된 할 일과 알림을 다시 잡아요.',
             onBack: () => open(AppTab.home),
           ),
           TimerScreen(controller: c, launch: timerLaunch),
-          _ComingSoon(
-            title: '건강',
-            description: '건강앱(Health Connect)의 수면·운동·걸음·HRV를 읽어 평소 기준을 만들어요. '
-                '지금 홈의 건강 값은 예시예요.',
-            onBack: () => open(AppTab.home),
-          ),
+          HealthScreen(health: widget.health),
           GoalScreen(controller: c),
         ],
       ),

@@ -4,19 +4,28 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:suheom_planner/app/app.dart';
 import 'package:suheom_planner/data/app_database.dart';
+import 'package:suheom_planner/data/health_gateway.dart';
 import 'package:suheom_planner/design/tokens.dart';
+import 'package:suheom_planner/domain/health_summary.dart';
+
+import 'fake_health_gateway.dart';
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   setUp(() => AppText.useGoogleFonts = false);
 
-  Future<void> pumpApp(WidgetTester tester, DateTime now, {Size size = const Size(390, 844)}) async {
+  Future<void> pumpApp(
+    WidgetTester tester,
+    DateTime now, {
+    Size size = const Size(390, 844),
+    FakeHealthGateway? health,
+  }) async {
     tester.view.physicalSize = size * 3;
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(() => tester.runAsync(db.close));
-    await tester.pumpWidget(SuheomPlannerApp(database: db, now: now));
+    await tester.pumpWidget(SuheomPlannerApp(database: db, now: now, healthGateway: health ?? FakeHealthGateway()));
     // DB에서 읽어 오는 첫 로드가 끝날 때까지.
     for (var i = 0; i < 20 && find.byType(CircularProgressIndicator).evaluate().isNotEmpty; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
@@ -116,7 +125,37 @@ void main() {
     await tester.tap(find.text('예시 데이터'));
     await tester.pump();
 
-    expect(find.textContaining('Health Connect'), findsOneWidget);
+    expect(find.text('이 기기에서는 연결할 수 없어요'), findsOneWidget);
+  });
+
+  testWidgets('건강앱을 연결하면 홈이 실제 값으로 바뀌어요', (tester) async {
+    final now = DateTime(2026, 11, 28, 12);
+    final records = <HealthRecord>[
+      // 지난 10일: 매일 밤 6시간 수면, 오전 걸음 5000
+      for (var k = 1; k <= 10; k++) ...[
+        HealthRecord(HealthKind.sleep, DateTime(2026, 11, 28 - k, 1), DateTime(2026, 11, 28 - k, 7)),
+        HealthRecord(HealthKind.steps, DateTime(2026, 11, 28 - k, 9), DateTime(2026, 11, 28 - k, 10), 5000),
+      ],
+      // 어젯밤 8시간, 오늘 걸음 2000
+      HealthRecord(HealthKind.sleep, DateTime(2026, 11, 27, 23), DateTime(2026, 11, 28, 7)),
+      HealthRecord(HealthKind.steps, DateTime(2026, 11, 28, 9), DateTime(2026, 11, 28, 10), 2000),
+    ];
+    final gateway = FakeHealthGateway(status: HealthAccess.notConnected, records: records);
+    await pumpApp(tester, now, health: gateway);
+
+    await tester.tap(find.byTooltip('건강'));
+    await tester.pump();
+    await tester.tap(find.text('건강앱 연결'));
+    await settleDb(tester);
+    await tester.pump();
+    expect(gateway.connectCalls, 1);
+    expect(find.text('연결됐어요'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('홈'));
+    await tester.pump();
+    expect(find.text('8:00'), findsOneWidget);
+    expect(find.text('2.0k'), findsOneWidget);
+    expect(find.text('12:00 동기화'), findsOneWidget);
   });
 
   testWidgets('작은 화면(360폭)에서도 넘침 없이 그려요', (tester) async {

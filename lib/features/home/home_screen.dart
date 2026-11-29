@@ -8,6 +8,7 @@ import '../../domain/dates.dart';
 import '../../domain/focus_window.dart';
 import '../../domain/models.dart';
 import '../../domain/now_task.dart';
+import '../../data/health_controller.dart';
 import '../../data/planner_controller.dart';
 import 'add_task_sheet.dart';
 import 'sample_data.dart';
@@ -26,11 +27,13 @@ class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
     required this.controller,
+    required this.health,
     required this.onOpenTab,
     required this.onStartTask,
   });
 
   final PlannerController controller;
+  final HealthController health;
   final ValueChanged<int> onOpenTab;
 
   /// "지금 할 일" 타일을 누르면 그 할 일로 타이머를 열어요.
@@ -41,8 +44,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  /// 건강 데이터는 2단계(건강앱 연결) 전까지 예시 값이에요.
-  final health = HealthSample();
+  /// 건강앱을 연결하기 전에 쓰는 예시 값.
+  final sample = HealthSample();
 
   /// 이번에 체크한 할 일은 목록에서 바로 사라지지 않고 줄을 그은 채 남아요.
   final Set<String> checkedThisSession = {};
@@ -60,7 +63,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.controller,
+      listenable: Listenable.merge([widget.controller, widget.health]),
       builder: (context, _) {
         if (!widget.controller.loaded) {
           return const Center(child: CircularProgressIndicator());
@@ -75,12 +78,29 @@ class _HomeScreenState extends State<HomeScreen> {
     final now = c.now;
     final nowMinute = now.hour * 60 + now.minute;
     final tasks = c.todayTasks;
-    final events = c.hasSampleData ? health.sampleEvents : const <CalendarEvent>[];
+    final events = c.hasSampleData ? sample.sampleEvents : const <CalendarEvent>[];
+    final h = widget.health;
+    final live = h.isLive;
+    final healthToday = live ? h.data!.today : sample.today;
+    final healthHistory = live ? h.data!.history : sample.history;
+    final healthSubtitle = !live
+        ? '예시 데이터'
+        : healthHistory.length < minDaysForBaseline
+            ? '기준 만드는 중'
+            : '${hhmm(h.syncedAt!.hour * 60 + h.syncedAt!.minute)} 동기화';
     final focus = c.focusWindow;
     final styles = c.subjectById;
     final week = c.thisWeekProgress;
-    final condition = computeCondition(today: health.today, history: health.history);
-    final baseline = HealthBaseline.fromHistory(health.history);
+    final condition = computeCondition(today: healthToday, history: healthHistory);
+    // 기준이 아직 없으면(7일 미만) 오늘 값을 기준선으로 두어 화살표가 "비슷"으로 보여요.
+    final baseline = HealthBaseline.fromHistory(healthHistory) ??
+        HealthBaseline(
+          sleepMinutes: healthToday.sleepMinutes.toDouble(),
+          exerciseMinutes: healthToday.exerciseMinutes.toDouble(),
+          steps: healthToday.steps.toDouble(),
+          hrv: healthToday.hrv,
+          days: 0,
+        );
     final pick = pickNowTask(
       tasks: tasks,
       events: events,
@@ -161,13 +181,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                if (baseline != null)
-                  _HealthControlCenter(
-                    unit: unit,
-                    today: health.today,
-                    baseline: baseline,
-                    onTap: () => widget.onOpenTab(AppTab.health),
-                  ),
+                _HealthControlCenter(
+                  unit: unit,
+                  today: healthToday,
+                  baseline: baseline,
+                  sourceLabel: healthSubtitle,
+                  onTap: () => widget.onOpenTab(AppTab.health),
+                ),
               ],
             ),
           );
@@ -709,12 +729,14 @@ class _HealthControlCenter extends StatelessWidget {
     required this.unit,
     required this.today,
     required this.baseline,
+    required this.sourceLabel,
     required this.onTap,
   });
 
   final double unit;
   final DailyHealth today;
   final HealthBaseline baseline;
+  final String sourceLabel;
   final VoidCallback onTap;
 
   static const sleepScaleMinutes = 12 * 60;
@@ -801,7 +823,7 @@ class _HealthControlCenter extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpace.gap),
-                SizedBox(height: unit, child: _HealthPill(onTap: onTap)),
+                SizedBox(height: unit, child: _HealthPill(subtitle: sourceLabel, onTap: onTap)),
               ],
             ),
           ),
@@ -1000,15 +1022,16 @@ class _HealthCircle extends StatelessWidget {
 }
 
 class _HealthPill extends StatelessWidget {
-  const _HealthPill({required this.onTap});
+  const _HealthPill({required this.subtitle, required this.onTap});
 
+  final String subtitle;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: '건강 앱 연결. 지금은 예시 데이터',
+      label: '건강 앱: $subtitle',
       excludeSemantics: true,
       child: Material(
         color: AppColors.tile,
@@ -1036,7 +1059,7 @@ class _HealthPill extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppText.body(size: 14, weight: FontWeight.w700, height: 1.2)),
-                      Text('예시 데이터',
+                      Text(subtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppText.body(size: 12, height: 1.3, color: AppColors.subText)),
