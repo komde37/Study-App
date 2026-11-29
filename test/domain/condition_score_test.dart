@@ -1,92 +1,87 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:suheom_planner/domain/baseline.dart';
-import 'package:suheom_planner/domain/condition_score.dart';
-import 'package:suheom_planner/domain/models.dart';
+import 'package:study_planner/domain/condition_score.dart';
+import 'package:study_planner/domain/models.dart';
 
-List<DailyHealth> history(int days, {double? hrv = 42}) => List.generate(
-      days,
-      (_) => DailyHealth(sleepMinutes: 390, exerciseMinutes: 32, steps: 7500, hrv: hrv),
-    );
+List<DailyHealth> sameDays(int n, DailyHealth d) => List.filled(n, d);
 
 void main() {
-  group('평소 기준 비교(10% 규칙)', () {
-    test('10% 넘게 많으면 up, 적으면 down, 그 사이는 flat', () {
-      expect(compareToBaseline(111, 100), Trend.up);
-      expect(compareToBaseline(110, 100), Trend.flat);
-      expect(compareToBaseline(90, 100), Trend.flat);
-      expect(compareToBaseline(89, 100), Trend.down);
-    });
+  const usual = DailyHealth(sleepMinutes: 400, workoutMinutes: 30, steps: 8000, hrv: 50);
 
-    test('평소 값이 0이면 오늘 값이 있을 때만 up', () {
-      expect(compareToBaseline(10, 0), Trend.up);
-      expect(compareToBaseline(0, 0), Trend.flat);
+  group('itemScore', () {
+    test('평소와 같으면 70점', () => expect(itemScore(400, 400), 70));
+    test('평소의 1.5배면 100점, 그 이상도 100점', () {
+      expect(itemScore(600, 400), 100);
+      expect(itemScore(900, 400), 100);
     });
-
-    test('기준은 최근 28일만 써요', () {
-      final old = List.generate(
-        10,
-        (_) => const DailyHealth(sleepMinutes: 100, exerciseMinutes: 0, steps: 0),
-      );
-      final base = HealthBaseline.fromHistory([...old, ...history(28)])!;
-      expect(base.days, 28);
-      expect(base.sleepMinutes, 390);
+    test('평소의 절반이면 40점', () => expect(itemScore(200, 400), 40));
+    test('값이나 기준이 없으면 null', () {
+      expect(itemScore(null, 400), isNull);
+      expect(itemScore(400, null), isNull);
+      expect(itemScore(400, 0), isNull);
     });
   });
 
-  group('컨디션 점수', () {
-    test('평소와 똑같으면 70점', () {
-      final result = computeCondition(
-        today: const DailyHealth(sleepMinutes: 390, exerciseMinutes: 32, steps: 7500, hrv: 42),
-        history: history(28),
-      );
-      expect((result as ConditionScore).score, 70);
-      expect(result.headline, '평소와 비슷해요');
+  group('trendOf', () {
+    test('10% 넘게 많으면 up', () => expect(trendOf(441, 400), Trend.up));
+    test('10% 안이면 flat', () => expect(trendOf(430, 400), Trend.flat));
+    test('10% 넘게 적으면 down', () => expect(trendOf(350, 400), Trend.down));
+  });
+
+  group('computeCondition', () {
+    test('기록이 7일보다 적으면 기준 만드는 중', () {
+      final r = computeCondition(today: usual, history: sameDays(6, usual));
+      expect(r.buildingBaseline, isTrue);
+      expect(r.score, isNull);
+      expect(r.summary, '기준 만드는 중');
     });
 
-    test('예시 데이터(수면 7:10, 운동 35분, 걸음 6,200, HRV 53)는 82점', () {
-      final result = computeCondition(
-        today: const DailyHealth(sleepMinutes: 430, exerciseMinutes: 35, steps: 6200, hrv: 53),
-        history: history(28),
-      );
-      expect((result as ConditionScore).score, 82);
-      expect(result.headline, '평소보다 좋아요');
-    });
-
-    test('워치가 없으면 수면 0.7, 활동 0.3으로 계산', () {
-      // 수면 비율 1.2 → 90점, 활동 비율 1.0 → 70점 → 0.7*90 + 0.3*70 = 84
-      final result = computeCondition(
-        today: const DailyHealth(sleepMinutes: 468, exerciseMinutes: 32, steps: 7500),
-        history: history(28, hrv: null),
-      );
-      expect((result as ConditionScore).score, 84);
-    });
-
-    test('기록이 7일보다 적으면 "기준 만드는 중"', () {
-      final result = computeCondition(
-        today: const DailyHealth(sleepMinutes: 430, exerciseMinutes: 35, steps: 6200),
-        history: history(6),
-      );
-      expect(result, isA<ConditionBuilding>());
-      expect((result as ConditionBuilding).daysCollected, 6);
-    });
-
-    test('항목 점수는 0~100을 넘지 않아요', () {
-      expect(itemScore(3.0), 100);
-      expect(itemScore(0.0), 0);
+    test('모든 항목이 평소와 같으면 70점', () {
+      final r = computeCondition(today: usual, history: sameDays(28, usual));
+      expect(r.score, 70);
+      expect(r.summary, '평소와 비슷해요');
+      expect(r.goalAdjustmentMinutes, 0);
     });
 
     test('같은 입력에는 항상 같은 점수', () {
-      const today = DailyHealth(sleepMinutes: 401, exerciseMinutes: 17, steps: 9123, hrv: 38.5);
-      final a = computeCondition(today: today, history: history(28)) as ConditionScore;
-      final b = computeCondition(today: today, history: history(28)) as ConditionScore;
-      expect(a.score, b.score);
+      final h = sameDays(28, usual);
+      const today = DailyHealth(sleepMinutes: 470, workoutMinutes: 10, steps: 9000, hrv: 40);
+      final a = computeCondition(today: today, history: h).score;
+      final b = computeCondition(today: today, history: h).score;
+      expect(a, b);
     });
 
-    test('80 이상이면 +30분, 50 미만이면 -30분 제안', () {
-      expect(goalAdjustmentMinutes(80), 30);
-      expect(goalAdjustmentMinutes(79), 0);
-      expect(goalAdjustmentMinutes(50), 0);
-      expect(goalAdjustmentMinutes(49), -30);
+    test('가중치: 수면 0.5, 회복 0.3, 활동 0.2', () {
+      // 수면 1.5배(100), 회복 평소(70), 운동·걸음 평소(70) → 0.5*100 + 0.3*70 + 0.2*70 = 85
+      const today = DailyHealth(sleepMinutes: 600, workoutMinutes: 30, steps: 8000, hrv: 50);
+      final r = computeCondition(today: today, history: sameDays(28, usual));
+      expect(r.score, 85);
+      expect(r.goalAdjustmentMinutes, 30);
+      expect(r.sleepTrend, Trend.up);
+    });
+
+    test('워치가 없어 HRV가 없으면 수면 0.7, 활동 0.3', () {
+      const noWatch = DailyHealth(sleepMinutes: 400, workoutMinutes: 30, steps: 8000);
+      const today = DailyHealth(sleepMinutes: 200, workoutMinutes: 30, steps: 8000);
+      // 수면 40점, 활동 70점 → 0.7*40 + 0.3*70 = 49
+      final r = computeCondition(today: today, history: sameDays(28, noWatch));
+      expect(r.score, 49);
+      expect(r.recoveryTrend, isNull);
+      expect(r.goalAdjustmentMinutes, -30);
+      expect(r.summary, '평소보다 낮아요');
+    });
+
+    test('평소 기준은 최근 28일만 써요', () {
+      const old = DailyHealth(sleepMinutes: 100, workoutMinutes: 30, steps: 8000, hrv: 50);
+      final h = [...sameDays(10, old), ...sameDays(28, usual)];
+      final r = computeCondition(today: usual, history: h);
+      expect(r.score, 70);
+    });
+
+    test('운동 기록이 0인 사람은 운동을 빼고 걸음으로 활동을 봐요', () {
+      const lazy = DailyHealth(sleepMinutes: 400, workoutMinutes: 0, steps: 8000, hrv: 50);
+      final r = computeCondition(today: lazy, history: sameDays(28, lazy));
+      expect(r.score, 70);
+      expect(r.workoutTrend, isNull);
     });
   });
 }

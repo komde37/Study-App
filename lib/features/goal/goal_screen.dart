@@ -1,329 +1,617 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../data/planner_controller.dart';
+import '../../app/home_controller.dart';
 import '../../design/motion.dart';
 import '../../design/tokens.dart';
-import '../../domain/dates.dart';
-import '../timer/timer_screen.dart' show minutesLabel;
+import '../../design/typography.dart';
+import '../../design/widgets/screen_parts.dart';
+import '../../design/widgets/sheet.dart';
+import '../../design/widgets/square_tile.dart';
+import '../../domain/format.dart';
+import '../../domain/goal_nudge.dart';
+import '../../domain/models.dart';
+import '../edit/exam_sheet.dart';
+import '../edit/subject_sheet.dart';
 
-/// 시험일, 하루 목표, 과목별 목표, 예시 데이터 지우기.
+/// 목표 탭: 시험 날짜, 하루 목표, 컨디션 제안, 과목별 목표, 포인트 색.
 class GoalScreen extends StatelessWidget {
-  const GoalScreen({super.key, required this.controller});
+  const GoalScreen({super.key, required this.controller, this.tabBar});
 
-  final PlannerController controller;
+  final HomeController controller;
+  final Widget? tabBar;
 
-  Future<void> pickExamDate(BuildContext context) async {
-    final today = controller.today;
-    final initial = controller.examDate.isBefore(today)
-        ? today
-        : controller.examDate;
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: today,
-      lastDate: DateTime(today.year + 3, today.month, today.day),
-    );
-    if (picked != null) await controller.setExamDate(picked);
+  static const _accentNames = {AccentColor.blue: '파랑', AccentColor.red: '빨강', AccentColor.purple: '보라'};
+
+  Future<void> _editExam(BuildContext context) async {
+    final data = controller.data;
+    final exam = await showExamSheet(context, initial: data.exam, today: data.now);
+    if (exam != null) await controller.saveExam(exam);
   }
 
-  Future<void> confirmClearSample(BuildContext context) async {
-    final ok = await showAppDialog<bool>(
-      context,
-      (context) => AlertDialog(
-        title: const Text('예시 데이터를 지울까요?'),
-        content: const Text('처음에 넣어 둔 예시 할 일과 집중 기록만 지워요. 과목과 직접 넣은 기록은 남아요.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('취소'),
+  Future<void> _addSubject(BuildContext context) async {
+    final r = await showSubjectSheet(context, nextPalette: controller.data.subjects.length);
+    if (r is Saved<SubjectDraft>) await controller.saveSubject(draft: r.value);
+  }
+
+  Future<void> _editSubject(BuildContext context, Subject s) async {
+    final r = await showSubjectSheet(context, initial: s);
+    switch (r) {
+      case Saved(:final value):
+        await controller.saveSubject(existing: s, draft: value);
+      case Deleted():
+        await controller.deleteSubject(s.id);
+      case null:
+        break;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    final data = c.data;
+    final study = c.studyState;
+    final today = data.today;
+    final base = study.dailyGoalMinutes;
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      extendBody: true,
+      bottomNavigationBar: tabBar,
+      body: CollapsingTitle(
+        title: '목표',
+        child: SafeArea(
+          bottom: false,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final grid = TileGrid(constraints.maxWidth);
+              return SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpace.screenX,
+                  12,
+                  AppSpace.screenX,
+                  24 + MediaQuery.paddingOf(context).bottom,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const ScreenTitle('목표'),
+                    const SizedBox(height: AppSpace.section),
+                    TileRow(
+                      children: [
+                        _ExamTile(size: grid.big, exam: data.exam, today: today, onTap: () => _editExam(context)),
+                        _DailyGoalTile(size: grid.big, base: base, today: study.goalOn(today)),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpace.gap),
+                    TileRow(
+                      children: [
+                        _NudgeTile(
+                          size: grid.big,
+                          accent: data.accent.color,
+                          score: data.healthPrompt == null ? data.condition.score : null,
+                          nudge: data.goalNudge,
+                          answered: study.goalAdjust[today],
+                          suggestOn: study.suggestGoals,
+                          onAnswer: (accept) => c.answerGoalNudge(accept: accept),
+                        ),
+                        _SuggestTile(
+                          size: grid.big,
+                          on: study.suggestGoals,
+                          onTap: () => c.setSuggestGoals(!study.suggestGoals),
+                        ),
+                      ],
+                    ),
+                    SectionLabel(base == 0 ? '과목별 하루 목표' : '과목별 하루 목표 · 합계 ${Fmt.hoursMinutes(base.toDouble())}'),
+                    TileWrap(
+                      perRow: 4,
+                      slot: grid.small,
+                      children: [
+                        for (final s in data.subjects)
+                          _SubjectGoalTile(
+                            size: grid.small,
+                            subject: s,
+                            share: base == 0 ? 0 : s.dailyGoalMinutes / base,
+                            onTap: () => _editSubject(context, s),
+                          ),
+                        AddTile(size: grid.small, label: '과목 추가', onTap: () => _addSubject(context)),
+                      ],
+                    ),
+                    const SectionLabel('포인트 색'),
+                    TileRow(
+                      fill: 4,
+                      slot: grid.small,
+                      children: [
+                        for (final a in AccentColor.values)
+                          _AccentTile(
+                            size: grid.small,
+                            color: a.color,
+                            name: _accentNames[a]!,
+                            selected: a == data.accent,
+                            onTap: () => c.setAccent(a),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('지우기'),
+        ),
+      ),
+    );
+  }
+}
+
+/// 시험 D-day 큰 타일(검은 바탕). 누르면 시험을 고쳐요.
+class _ExamTile extends StatelessWidget {
+  const _ExamTile({required this.size, required this.exam, required this.today, required this.onTap});
+  final double size;
+  final ExamInfo? exam;
+  final DateTime today;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final e = exam;
+    final dday = e == null ? null : Fmt.dday(today, e.date);
+    final date = e == null ? null : '${e.date.year}년 ${e.date.month}월 ${e.date.day}일';
+    return SquareTile(
+      size: size,
+      color: AppColors.strong,
+      radius: AppRadius.bigTile,
+      padding: AppSpace.bigTilePadding,
+      onTap: onTap,
+      semanticLabel: e == null ? '시험 날짜 정하기' : '${e.name} $dday, $date, 고치기',
+      child: ExcludeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.flag_rounded, size: 18, color: AppColors.onStrong),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    e?.name ?? '시험',
+                    style: AppType.text(13, weight: FontWeight.w700, color: AppColors.onStrongMuted),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const Icon(Icons.edit_outlined, size: 16, color: AppColors.onStrongMuted),
+              ],
+            ),
+            const Spacer(),
+            if (dday == null)
+              Text(
+                '시험 날짜\n정하기',
+                style: AppType.text(20, weight: FontWeight.w800, color: AppColors.onStrong),
+              )
+            else ...[
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Swap(
+                  value: dday,
+                  alignment: Alignment.centerLeft,
+                  child: Text(dday, style: AppType.number(34, color: AppColors.onStrong)),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(date!, style: AppType.text(13, color: AppColors.onStrongMuted), maxLines: 2),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 하루 목표(과목 목표의 합). 오늘만 컨디션 제안으로 바꿨으면 오늘 값도 보여 줘요.
+class _DailyGoalTile extends StatelessWidget {
+  const _DailyGoalTile({required this.size, required this.base, required this.today});
+  final double size;
+  final int base;
+  final int today;
+
+  @override
+  Widget build(BuildContext context) {
+    final diff = today - base;
+    final note = base == 0
+        ? '과목마다 목표를 정하면 더해져요'
+        : diff == 0
+        ? '과목 목표를 더한 값'
+        : '오늘은 ${Fmt.hoursMinutes(today.toDouble())} (${diff > 0 ? '+' : '−'}${Fmt.duration(diff.abs().toDouble())})';
+    return SquareTile(
+      size: size,
+      color: AppColors.tile,
+      radius: AppRadius.bigTile,
+      padding: AppSpace.bigTilePadding,
+      semanticLabel: '하루 목표 ${Fmt.duration(base.toDouble())}, $note',
+      child: ExcludeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.timer_outlined, size: 18, color: AppColors.ink),
+                const SizedBox(width: 6),
+                Text('하루 목표', style: AppType.text(13, weight: FontWeight.w700)),
+              ],
+            ),
+            const Spacer(),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              // 과목 목표를 바꾸면 합계가 위아래로 바뀌어요.
+              child: Swap(
+                value: base,
+                alignment: Alignment.centerLeft,
+                child: Text(Fmt.hoursMinutes(base.toDouble()), style: AppType.number(34)),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Swap(
+              value: note,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                note,
+                style: AppType.text(
+                  13,
+                  weight: diff == 0 ? FontWeight.w400 : FontWeight.w700,
+                  color: AppColors.inkMuted,
+                ),
+                maxLines: 2,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 오늘 컨디션 제안. 답하지 않았으면 받아들이기·그대로 버튼이 있어요.
+class _NudgeTile extends StatelessWidget {
+  const _NudgeTile({
+    required this.size,
+    required this.accent,
+    required this.score,
+    required this.nudge,
+    required this.answered,
+    required this.suggestOn,
+    required this.onAnswer,
+  });
+
+  final double size;
+  final Color accent;
+  final int? score;
+  final GoalNudge? nudge;
+
+  /// 오늘 답했으면 더한 분(거절은 0). 아직이면 null.
+  final int? answered;
+  final bool suggestOn;
+  final ValueChanged<bool> onAnswer;
+
+  String get _title => score == null ? '오늘 컨디션' : '컨디션 $score점';
+
+  String get _body {
+    final a = answered;
+    if (nudge == GoalNudge.up) return '평소보다 좋아요. 오늘 목표를 30분 늘릴까요?';
+    if (nudge == GoalNudge.down) return '평소보다 지쳐 보여요. 오늘 목표를 30분 줄일까요?';
+    if (a != null && a > 0) return '오늘 목표를 ${Fmt.duration(a.toDouble())} 늘렸어요.';
+    if (a != null && a < 0) return '오늘 목표를 ${Fmt.duration(-a.toDouble())} 줄였어요.';
+    if (a != null) return '오늘은 목표를 그대로 둬요.';
+    if (!suggestOn) return '제안을 끄면 목표가 늘 그대로예요.';
+    if (score == null) return '건강 기록이 쌓이면 컨디션에 맞춰 제안해요.';
+    return '평소와 비슷해서 오늘 목표는 그대로예요.';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = nudge;
+    return SquareTile(
+      size: size,
+      color: n == null ? AppColors.tile : AppColors.background,
+      borderColor: n == null ? null : accent,
+      radius: AppRadius.bigTile,
+      padding: AppSpace.bigTilePadding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Semantics(
+              container: true,
+              label: '$_title. $_body',
+              excludeSemantics: true,
+              child: ScaleDownBox(
+                width: size - AppSpace.bigTilePadding * 2,
+                alignment: Alignment.topLeft,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.monitor_heart_outlined, size: 18, color: n == null ? AppColors.ink : accent),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            _title,
+                            style: AppType.text(13, weight: FontWeight.w700),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    // 답하면 제안 문구가 결과 문구로 살짝 밀려 바뀌어요.
+                    Swap(
+                      value: _body,
+                      alignment: Alignment.topLeft,
+                      distance: 0.15,
+                      child: Text(
+                        _body,
+                        style: AppType.text(
+                          13,
+                          color: n == null ? AppColors.inkMuted : AppColors.ink,
+                        ).copyWith(height: 1.4),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          // 답하면 버튼 줄이 접혀 들어가요.
+          AnimatedSize(
+            duration: Motion.of(context, Motion.medium),
+            curve: Motion.emphasized,
+            alignment: Alignment.topCenter,
+            child: n == null
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _SmallButton(
+                            label: n == GoalNudge.up ? '늘리기' : '줄이기',
+                            spoken: n == GoalNudge.up ? '오늘 목표 30분 늘리기' : '오늘 목표 30분 줄이기',
+                            color: AppColors.strong,
+                            textColor: AppColors.onStrong,
+                            onTap: () => onAnswer(true),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: _SmallButton(
+                            label: '그대로',
+                            spoken: '오늘 목표 그대로 두기',
+                            color: AppColors.tile,
+                            textColor: AppColors.ink,
+                            onTap: () => onAnswer(false),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
           ),
         ],
       ),
     );
-    if (ok == true) await controller.clearSampleData();
   }
+}
+
+class _SmallButton extends StatelessWidget {
+  const _SmallButton({
+    required this.label,
+    required this.spoken,
+    required this.color,
+    required this.textColor,
+    required this.onTap,
+  });
+  final String label;
+  final String spoken;
+  final Color color;
+  final Color textColor;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: controller,
-      builder: (context, _) {
-        final c = controller;
-        if (!c.loaded) return const Center(child: CircularProgressIndicator());
-        final d = c.examDate;
-        final subjectTotal = c.subjects.fold(
-          0,
-          (sum, s) => sum + s.goalMinutes,
-        );
-        return CollapsingTitle(
-          title: '목표',
-          child: SafeArea(
-            bottom: false,
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                16,
-                16,
-                24 + MediaQuery.paddingOf(context).bottom,
+    return Semantics(
+      container: true,
+      button: true,
+      label: spoken,
+      excludeSemantics: true,
+      child: Pressable(
+        child: Material(
+          color: color,
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: onTap,
+            child: SizedBox(
+              height: 40,
+              child: Center(
+                child: Text(
+                  label,
+                  style: AppType.text(13, weight: FontWeight.w800, color: textColor),
+                ),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 컨디션 제안 켜고 끄기.
+class _SuggestTile extends StatelessWidget {
+  const _SuggestTile({required this.size, required this.on, required this.onTap});
+  final double size;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      toggled: on,
+      child: SquareTile(
+        size: size,
+        color: AppColors.tile,
+        radius: AppRadius.bigTile,
+        padding: AppSpace.bigTilePadding,
+        onTap: onTap,
+        semanticLabel: '컨디션 제안, 80점 이상이면 30분 늘리고 50점 아래면 30분 줄이자고 물어봐요',
+        child: ExcludeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('컨디션 제안', style: AppType.text(13, weight: FontWeight.w700)),
+                  ),
+                  _Switch(on: on),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: FitParagraph(
+                  '80점 이상이면 +30분, 50점 아래면 −30분. 바꾸기 전에 꼭 물어봐요.',
+                  style: AppType.text(12, color: AppColors.inkMuted).copyWith(height: 1.4),
+                ),
+              ),
+              Text(
+                on ? '켜짐' : '꺼짐',
+                style: AppType.text(15, weight: FontWeight.w800, color: on ? AppColors.ink : AppColors.inkMuted),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 타일 안의 작은 켜기·끄기 표시(누르는 곳은 타일 전체예요).
+class _Switch extends StatelessWidget {
+  const _Switch({required this.on});
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    // 손잡이가 살짝 넘쳤다가 제자리에 붙어요(스프링 느낌).
+    return AnimatedContainer(
+      duration: Motion.of(context, Motion.short),
+      curve: Motion.springy,
+      width: 40,
+      height: 24,
+      padding: const EdgeInsets.all(3),
+      alignment: on ? Alignment.centerRight : Alignment.centerLeft,
+      decoration: BoxDecoration(
+        color: on ? AppColors.strong : AppColors.barIdle,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Container(
+        width: 18,
+        height: 18,
+        decoration: const BoxDecoration(color: AppColors.onStrong, shape: BoxShape.circle),
+      ),
+    );
+  }
+}
+
+/// 과목 하루 목표 작은 타일. 누르면 과목을 고쳐요.
+class _SubjectGoalTile extends StatelessWidget {
+  const _SubjectGoalTile({required this.size, required this.subject, required this.share, required this.onTap});
+  final double size;
+  final Subject subject;
+  final double share;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = subject.palette;
+    final pct = (share * 100).round();
+    final goal = subject.dailyGoalMinutes.toDouble();
+    return SquareTile(
+      size: size,
+      color: p.tint,
+      radius: AppRadius.smallTile,
+      padding: AppSpace.smallTilePadding,
+      onTap: onTap,
+      semanticLabel: '${subject.name} 하루 ${Fmt.duration(goal)}, 전체의 $pct%, 고치기',
+      child: ExcludeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              subject.name,
+              style: AppType.text(12, weight: FontWeight.w700, color: p.main),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            TileFooter(
               children: [
+                Text(Fmt.hoursMinutes(goal), style: AppType.number(17)),
                 Text(
-                  '목표',
-                  style: AppText.body(
-                    size: 28,
-                    weight: FontWeight.w800,
-                    letterSpacing: -0.6,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _Card(
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '시험일',
-                              style: AppText.body(
-                                size: 13,
-                                color: AppColors.subText,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Swap(
-                              value: d,
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                '${d.year}년 ${d.month}월 ${d.day}일',
-                                style: AppText.body(
-                                  size: 18,
-                                  weight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Swap(
-                              value: daysUntil(c.today, d),
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                ddayLabel(daysUntil(c.today, d)),
-                                style: AppText.number(size: 14),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => pickExamDate(context),
-                        child: const Text('바꾸기'),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-                _Card(
-                  child: _Stepper(
-                    title: '하루 목표',
-                    value: minutesLabel(c.dailyGoalMinutes),
-                    onMinus: c.dailyGoalMinutes > 30
-                        ? () => c.setDailyGoal(c.dailyGoalMinutes - 30)
-                        : null,
-                    onPlus: () => c.setDailyGoal(c.dailyGoalMinutes + 30),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                _Card(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '과목별 하루 목표',
-                        style: AppText.body(size: 13, color: AppColors.subText),
-                      ),
-                      const SizedBox(height: 4),
-                      for (final s in c.subjects)
-                        Row(
-                          children: [
-                            Container(
-                              width: 10,
-                              height: 10,
-                              decoration: BoxDecoration(
-                                color: s.color,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _Stepper(
-                                title: s.name,
-                                value: minutesLabel(s.goalMinutes),
-                                onMinus: s.goalMinutes > 0
-                                    ? () => c.setSubjectGoal(
-                                        s.id,
-                                        s.goalMinutes - 30,
-                                      )
-                                    : null,
-                                onPlus: () =>
-                                    c.setSubjectGoal(s.id, s.goalMinutes + 30),
-                              ),
-                            ),
-                          ],
-                        ),
-                      const SizedBox(height: 4),
-                      Swap(
-                        value: '$subjectTotal-${c.dailyGoalMinutes}',
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          '과목 목표 합계 ${minutesLabel(subjectTotal)}'
-                          '${subjectTotal == c.dailyGoalMinutes ? '' : ' · 하루 목표와 달라요'}',
-                          style: AppText.body(
-                            size: 12,
-                            color: AppColors.subText,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                // 예시 데이터를 지우면 카드가 접히며 사라져요.
-                AnimatedSize(
-                  duration: Motion.of(context, Motion.medium),
-                  curve: Motion.emphasized,
-                  alignment: Alignment.topCenter,
-                  child: AnimatedSwitcher(
-                    duration: Motion.of(context, Motion.short),
-                    child: !c.hasSampleData
-                        ? const SizedBox(
-                            width: double.infinity,
-                            key: ValueKey('none'),
-                          )
-                        : Padding(
-                            key: const ValueKey('sample'),
-                            padding: const EdgeInsets.only(top: 10),
-                            child: _Card(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '예시 데이터',
-                                    style: AppText.body(
-                                      size: 15,
-                                      weight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '처음 화면이 비어 보이지 않게 예시 할 일과 지난 2주 집중 기록을 넣어 뒀어요. '
-                                    '직접 쓰기 시작할 때 지워 주세요.',
-                                    style: AppText.body(
-                                      size: 13,
-                                      color: AppColors.subText,
-                                      height: 1.5,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 10),
-                                  OutlinedButton(
-                                    onPressed: () =>
-                                        confirmClearSample(context),
-                                    style: OutlinedButton.styleFrom(
-                                      minimumSize: const Size.fromHeight(48),
-                                    ),
-                                    child: const Text('예시 데이터 지우기'),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  '건강 타일의 값(수면, 운동, 걸음, 회복)은 건강앱 연결 전까지 예시 값이에요.',
-                  style: AppText.body(
-                    size: 12,
-                    color: AppColors.subText,
-                    height: 1.4,
-                  ),
+                  '$pct%',
+                  style: AppType.number(12, weight: FontWeight.w500, color: AppColors.inkMuted),
                 ),
               ],
             ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _Card extends StatelessWidget {
-  const _Card({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: ShapeDecoration(
-        color: AppColors.tile,
-        shape: RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.circular(AppRadius.small),
+          ],
         ),
       ),
-      child: child,
     );
   }
 }
 
-class _Stepper extends StatelessWidget {
-  const _Stepper({
-    required this.title,
-    required this.value,
-    required this.onMinus,
-    required this.onPlus,
+/// 포인트 색 고르기 작은 타일.
+class _AccentTile extends StatelessWidget {
+  const _AccentTile({
+    required this.size,
+    required this.color,
+    required this.name,
+    required this.selected,
+    required this.onTap,
   });
-
-  final String title;
-  final String value;
-  final VoidCallback? onMinus;
-  final VoidCallback? onPlus;
+  final double size;
+  final Color color;
+  final String name;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            title,
-            style: AppText.body(size: 15, weight: FontWeight.w700),
-          ),
-        ),
-        IconButton(
-          onPressed: onMinus,
-          tooltip: '$title 30분 줄이기',
-          icon: const Icon(Icons.remove_circle_outline),
-        ),
-        SizedBox(
-          width: 84,
-          child: Swap(
-            value: value,
-            child: Text(
-              value,
-              textAlign: TextAlign.center,
-              style: AppText.body(size: 15, weight: FontWeight.w700),
+    return SquareTile(
+      size: size,
+      color: AppColors.background,
+      borderColor: selected ? AppColors.strong : AppColors.tile,
+      radius: AppRadius.smallTile,
+      padding: AppSpace.smallTilePadding,
+      onTap: onTap,
+      selected: selected,
+      semanticLabel: '포인트 색 $name',
+      child: ExcludeSemantics(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              child: selected ? const Icon(Icons.check_rounded, size: 18, color: AppColors.onStrong) : null,
             ),
-          ),
+            Text(name, style: AppType.text(12, weight: FontWeight.w700)),
+          ],
         ),
-        IconButton(
-          onPressed: onPlus,
-          tooltip: '$title 30분 늘리기',
-          icon: const Icon(Icons.add_circle_outline),
-        ),
-      ],
+      ),
     );
   }
 }

@@ -1,50 +1,50 @@
 import 'focus_window.dart';
 import 'models.dart';
 
-/// "지금 할 일" 타일에 띄울 할 일과, 집중 시간대 규칙으로 골랐는지 여부.
-class NowPick {
-  const NowPick(this.task, {required this.byFocus});
-
-  final StudyTask task;
-  final bool byFocus;
-}
-
-/// 개발 준비서의 "지금 할 일" 규칙이에요.
+/// "지금 할 일" 고르기.
 ///
-/// 1. 캘린더 일정과 겹치는 할 일과 끝낸 할 일은 빼요.
-/// 2. 지금이 집중 시간대면 목표 대비 가장 뒤처진 과목([subjectProgress]가 가장 낮은 과목)을 먼저.
-/// 3. 아니면 지금 이후(진행 중 포함) 가장 가까운 할 일.
-/// 4. 남은 게 모두 지난 시각이면 가장 이른 미완료 할 일.
-NowPick? pickNowTask({
+/// 1. 완료한 할 일과, 시작 시각이 캘린더 일정과 겹치는 할 일은 빼요.
+/// 2. 지금이 집중 시간대면 오늘 목표 대비 가장 뒤처진 과목의 할 일을 먼저 골라요.
+/// 3. 아니면 지금부터 가장 가까운 할 일, 그다음 시간 정하지 않은 할 일 순서예요.
+StudyTask? pickNowTask({
   required List<StudyTask> tasks,
   required List<CalendarEvent> events,
-  required int nowMinute,
-  FocusWindow? focus,
-  Map<String, double> subjectProgress = const {},
+  required DateTime now,
+  required FocusWindow? focus,
+  required Map<String, double> progressBySubject,
 }) {
-  bool overlapsEvent(StudyTask t) => events.any(
-    (e) => t.startMinute < e.endMinute && e.startMinute < t.endMinute,
-  );
+  final open = tasks.where((t) {
+    if (t.done) return false;
+    final s = t.start;
+    if (s == null) return true;
+    return !events.any((e) => e.contains(s));
+  }).toList();
+  if (open.isEmpty) return null;
 
-  final candidates = tasks.where((t) => !t.done && !overlapsEvent(t)).toList()
-    ..sort((a, b) => a.startMinute.compareTo(b.startMinute));
-  if (candidates.isEmpty) return null;
+  // 오늘 안 지난 것: 시작 시각이 지금보다 30분 이상 지나지 않은 할 일.
+  final cutoff = now.subtract(const Duration(minutes: 30));
+  bool upcoming(StudyTask t) => t.start == null || !t.start!.isBefore(cutoff);
+  final candidates = open.where(upcoming).toList();
+  final pool = candidates.isEmpty ? open : candidates;
 
-  final remaining = candidates.where((t) => t.endMinute > nowMinute).toList();
-
-  if (focus != null &&
-      focus.containsMinute(nowMinute) &&
-      remaining.isNotEmpty) {
-    final byProgress = [...remaining]
-      ..sort((a, b) {
-        final pa = subjectProgress[a.subjectId] ?? 1.0;
-        final pb = subjectProgress[b.subjectId] ?? 1.0;
-        final c = pa.compareTo(pb);
-        return c != 0 ? c : a.startMinute.compareTo(b.startMinute);
-      });
-    return NowPick(byProgress.first, byFocus: true);
+  int byTime(StudyTask a, StudyTask b) {
+    final sa = a.start, sb = b.start;
+    if (sa == null && sb == null) return 0;
+    if (sa == null) return 1;
+    if (sb == null) return -1;
+    return sa.compareTo(sb);
   }
 
-  if (remaining.isNotEmpty) return NowPick(remaining.first, byFocus: false);
-  return NowPick(candidates.first, byFocus: false);
+  final inFocus = focus != null && focus.containsHour(now.hour);
+  final sorted = [...pool]
+    ..sort((a, b) {
+      if (inFocus) {
+        final pa = progressBySubject[a.subjectId] ?? 1;
+        final pb = progressBySubject[b.subjectId] ?? 1;
+        final c = pa.compareTo(pb);
+        if (c != 0) return c;
+      }
+      return byTime(a, b);
+    });
+  return sorted.first;
 }

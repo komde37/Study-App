@@ -1,272 +1,215 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
+import 'package:material_ui/material_ui.dart' hide Baseline;
 
-import '../../data/health_controller.dart';
-import '../../data/health_gateway.dart';
+import '../../app/home_controller.dart';
+import '../../data/health/health_source.dart';
 import '../../design/motion.dart';
 import '../../design/tokens.dart';
-import '../../domain/baseline.dart';
-import '../../domain/dates.dart';
+import '../../design/typography.dart';
+import '../../design/widgets/screen_parts.dart';
+import '../../design/widgets/sheet.dart';
+import '../../design/widgets/square_tile.dart';
+import '../../domain/condition_score.dart';
+import '../../domain/format.dart';
+import '../home/widgets/big_tiles.dart';
+import '../home/widgets/small_tiles.dart';
+import 'health_consent.dart';
+import 'privacy_screen.dart';
 
-/// 건강앱 연결 화면. 읽기만 하고 건강앱에 쓰지 않아요.
-class HealthScreen extends StatelessWidget {
-  const HealthScreen({super.key, required this.health});
+/// 건강 탭: 건강앱 연결 상태, 오늘 값, 내 평소(최근 4주), 개인정보 안내, 연결 끊기.
+class HealthScreen extends StatefulWidget {
+  const HealthScreen({super.key, required this.controller, this.tabBar});
 
-  final HealthController health;
+  final HomeController controller;
+  final Widget? tabBar;
 
   @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: health,
-      builder: (context, _) {
-        final h = health;
-        final data = h.data;
-        final (String title, String body) = switch (h.access) {
-          HealthAccess.unknown => ('확인하는 중', '이 기기에서 건강앱을 쓸 수 있는지 보고 있어요.'),
-          HealthAccess.unavailable => (
-            '이 기기에서는 연결할 수 없어요',
-            Theme.of(context).platform == TargetPlatform.iOS
-                ? '이 빌드에서는 건강 앱(HealthKit)을 쓸 수 없어요. 홈의 건강 값은 예시로 보여요.'
-                : 'Health Connect는 안드로이드 9 이상의 개인 프로필에서만 쓸 수 있어요. 홈의 건강 값은 예시로 보여요.',
-          ),
-          HealthAccess.needsInstall => (
-            'Health Connect가 필요해요',
-            '안드로이드 13 이하에서는 Play 스토어에서 Health Connect를 설치하거나 업데이트해야 해요.',
-          ),
-          HealthAccess.notConnected => (
-            '건강앱을 연결해 주세요',
-            '수면, 운동, 걸음, 심박변이도(HRV)를 읽어 내 평소 기준(최근 28일)과 비교해요. 읽기만 하고 건강앱에 쓰지 않아요.',
-          ),
-          HealthAccess.connected => (
-            '연결됐어요',
-            h.syncedAt == null
-                ? '값을 읽는 중이에요.'
-                : '${hhmm(h.syncedAt!.hour * 60 + h.syncedAt!.minute)}에 마지막으로 읽었어요.',
-          ),
-        };
-        final baselineDays = data?.history.length ?? 0;
-        final baseline = data == null
-            ? null
-            : HealthBaseline.fromHistory(data.history);
-
-        return CollapsingTitle(
-          title: '건강',
-          child: SafeArea(
-            bottom: false,
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                16,
-                16,
-                24 + MediaQuery.paddingOf(context).bottom,
-              ),
-              children: [
-                Text(
-                  '건강',
-                  style: AppText.body(
-                    size: 28,
-                    weight: FontWeight.w800,
-                    letterSpacing: -0.6,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: ShapeDecoration(
-                    color: AppColors.tile,
-                    shape: RoundedSuperellipseBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.small),
-                    ),
-                  ),
-                  // 연결 상태가 바뀌면 내용이 부드럽게 바뀌고 카드 높이도 따라가요.
-                  child: AnimatedSize(
-                    duration: Motion.of(context, Motion.medium),
-                    curve: Motion.emphasized,
-                    alignment: Alignment.topCenter,
-                    child: AnimatedSwitcher(
-                      duration: Motion.of(context, Motion.medium),
-                      layoutBuilder: (current, previous) => Stack(
-                        alignment: Alignment.topCenter,
-                        children: [...previous, ?current],
-                      ),
-                      child: Column(
-                        key: ValueKey(h.access),
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            title,
-                            style: AppText.body(
-                              size: 17,
-                              weight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            body,
-                            style: AppText.body(
-                              size: 14,
-                              color: AppColors.subText,
-                              height: 1.5,
-                            ),
-                          ),
-                          if (h.error != null) ...[
-                            const SizedBox(height: 8),
-                            Text(
-                              h.error!,
-                              style: AppText.body(
-                                size: 13,
-                                color: AppColors.sunday,
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 14),
-                          if (h.access == HealthAccess.notConnected)
-                            _Action(
-                              label: '건강앱 연결',
-                              busy: h.busy,
-                              onPressed: h.connect,
-                            ),
-                          if (h.access == HealthAccess.needsInstall)
-                            _Action(
-                              label: 'Health Connect 설치',
-                              busy: h.busy,
-                              onPressed: h.install,
-                            ),
-                          if (h.access == HealthAccess.connected)
-                            _Action(
-                              label: '다시 읽기',
-                              busy: h.busy,
-                              onPressed: h.refresh,
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                AnimatedSize(
-                  duration: Motion.of(context, Motion.long),
-                  curve: Motion.emphasized,
-                  alignment: Alignment.topCenter,
-                  child: data == null
-                      ? const SizedBox(width: double.infinity)
-                      : Padding(
-                          padding: const EdgeInsets.only(top: 10),
-                          child: TweenAnimationBuilder<double>(
-                            tween: Tween(begin: 0, end: 1),
-                            duration: Motion.of(context, Motion.long),
-                            curve: Motion.emphasized,
-                            builder: (context, t, child) => Opacity(
-                              opacity: t,
-                              child: Transform.translate(
-                                offset: Offset(0, (1 - t) * 16),
-                                child: child,
-                              ),
-                            ),
-                            child: Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: AppColors.tile,
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.small,
-                                ),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  _Row(
-                                    '어젯밤 수면',
-                                    '${data.today.sleepMinutes ~/ 60}시간 ${data.today.sleepMinutes % 60}분',
-                                    baseline == null
-                                        ? null
-                                        : '평소 ${(baseline.sleepMinutes / 60).toStringAsFixed(1)}시간',
-                                  ),
-                                  _Row(
-                                    '어제 운동',
-                                    '${data.today.exerciseMinutes}분',
-                                    baseline == null
-                                        ? null
-                                        : '평소 ${baseline.exerciseMinutes.round()}분',
-                                  ),
-                                  _Row(
-                                    '오늘 걸음',
-                                    '${data.today.steps}',
-                                    baseline == null
-                                        ? null
-                                        : '평소 같은 시각 ${baseline.steps.round()}',
-                                  ),
-                                  _Row(
-                                    'HRV',
-                                    data.today.hrv == null
-                                        ? '기록 없음'
-                                        : '${data.today.hrv!.round()}ms',
-                                    baseline?.hrv == null
-                                        ? null
-                                        : '평소 ${baseline!.hrv!.round()}ms',
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    baselineDays >= minDaysForBaseline
-                                        ? '평소 기준: 기록이 있는 최근 $baselineDays일'
-                                        : '평소 기준을 만드는 중이에요($baselineDays/$minDaysForBaseline일). 7일이 모이면 컨디션 점수가 나와요.',
-                                    style: AppText.body(
-                                      size: 12,
-                                      color: AppColors.subText,
-                                      height: 1.4,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  '삼성 헬스를 쓰면 삼성 헬스 설정에서 Health Connect 동기화를 켜야 값이 들어와요. '
-                  '워치가 없으면 HRV가 없어서 회복 타일이 숨겨지고, 컨디션 점수는 수면 0.7, 활동 0.3으로 계산해요.',
-                  style: AppText.body(
-                    size: 12,
-                    color: AppColors.subText,
-                    height: 1.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
+  State<HealthScreen> createState() => _HealthScreenState();
 }
 
-class _Action extends StatelessWidget {
-  const _Action({
-    required this.label,
-    required this.busy,
-    required this.onPressed,
-  });
+class _HealthScreenState extends State<HealthScreen> {
+  /// 연결 끊기는 한 번 더 눌러야 해요.
+  bool _confirmDisconnect = false;
+  String? _notice;
 
-  final String label;
-  final bool busy;
-  final Future<void> Function() onPressed;
+  bool get _isIos => defaultTargetPlatform == TargetPlatform.iOS;
+
+  Future<void> _disconnect() async {
+    if (!_confirmDisconnect) {
+      setState(() => _confirmDisconnect = true);
+      return;
+    }
+    final done = await widget.controller.disconnectHealth();
+    if (!mounted) return;
+    setState(() {
+      _confirmDisconnect = false;
+      _notice = done ? '연결을 끊고 저장해 둔 건강 요약도 지웠어요.' : '설정 앱 › 건강 › 데이터 접근 및 기기에서 이 앱을 끌 수 있어요.';
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Pressable(
-      child: FilledButton(
-        onPressed: busy ? null : onPressed,
-        style: FilledButton.styleFrom(
-          backgroundColor: AppColors.strong,
-          minimumSize: const Size.fromHeight(48),
-        ),
-        child: Swap(
-          value: busy,
-          child: Text(
-            busy ? '잠시만요…' : label,
-            style: AppText.body(
-              size: 15,
-              weight: FontWeight.w700,
-              color: Colors.white,
-            ),
+    final c = widget.controller;
+    final data = c.data;
+    final access = data.healthAccess;
+    final snapshot = c.healthSnapshot;
+    final base = snapshot == null ? null : Baseline.from(snapshot.history);
+    final days = snapshot?.history.length ?? 0;
+    final VoidCallback? onHealthTap = data.healthPromptTappable ? () => connectHealth(context, c) : null;
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      extendBody: true,
+      bottomNavigationBar: widget.tabBar,
+      body: CollapsingTitle(
+        title: '건강',
+        child: SafeArea(
+          bottom: false,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final grid = TileGrid(constraints.maxWidth);
+              return RefreshIndicator.adaptive(
+                onRefresh: c.refresh,
+                color: AppColors.strong,
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpace.screenX,
+                    12,
+                    AppSpace.screenX,
+                    24 + MediaQuery.paddingOf(context).bottom,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const ScreenTitle('건강'),
+                      const SizedBox(height: 6),
+                      Text(
+                        '수면, 운동, 걸음, 회복을 내 평소(최근 4주)와 비교해서 오늘 공부량을 맞춰요.',
+                        style: AppType.text(14, color: AppColors.inkMuted),
+                      ),
+                      const SizedBox(height: AppSpace.section),
+                      TileRow(
+                        children: [
+                          _ConnectTile(
+                            size: grid.big,
+                            name: _isIos ? 'Apple 건강' : 'Health Connect',
+                            access: access,
+                            failed: data.healthFailed,
+                            onTap: onHealthTap ?? (access == HealthAccess.granted ? c.refresh : null),
+                          ),
+                          ConditionTile(
+                            size: grid.big,
+                            condition: data.condition,
+                            accent: data.accent.color,
+                            prompt: data.healthPrompt,
+                            onTap: onHealthTap,
+                          ),
+                        ],
+                      ),
+                      const SectionLabel('오늘'),
+                      TileRow(
+                        children: [
+                          HealthTile(
+                            size: grid.small,
+                            kind: HealthKind.sleep,
+                            value: data.todayHealth.sleepMinutes,
+                            trend: data.condition.sleepTrend,
+                          ),
+                          HealthTile(
+                            size: grid.small,
+                            kind: HealthKind.workout,
+                            value: data.todayHealth.workoutMinutes,
+                            trend: data.condition.workoutTrend,
+                          ),
+                          HealthTile(
+                            size: grid.small,
+                            kind: HealthKind.steps,
+                            value: data.todayHealth.steps,
+                            trend: data.condition.stepsTrend,
+                          ),
+                          HealthTile(
+                            size: grid.small,
+                            kind: HealthKind.recovery,
+                            value: data.todayHealth.hrv,
+                            trend: data.condition.recoveryTrend,
+                          ),
+                        ],
+                      ),
+                      SectionLabel(days == 0 ? '내 평소 · 기록 모으는 중' : '내 평소 · 최근 $days일'),
+                      TileRow(
+                        children: [
+                          _StatTile(
+                            size: grid.small,
+                            icon: HealthKind.sleep.icon,
+                            value: base?.sleep == null ? '—' : Fmt.hoursMinutes(base!.sleep!),
+                            label: '수면',
+                          ),
+                          _StatTile(
+                            size: grid.small,
+                            icon: HealthKind.workout.icon,
+                            value: base?.workout == null ? '—' : Fmt.duration(base!.workout!),
+                            label: '하루 운동',
+                          ),
+                          _StatTile(
+                            size: grid.small,
+                            icon: HealthKind.steps.icon,
+                            value: base?.steps == null ? '—' : Fmt.steps(base!.steps!),
+                            label: '이 시각',
+                            spoken: '평소 이 시각까지 걸음',
+                          ),
+                          _StatTile(
+                            size: grid.small,
+                            icon: HealthKind.recovery.icon,
+                            value: base?.hrv == null ? '—' : base!.hrv!.round().toString(),
+                            label: '회복 HRV',
+                            spoken: '평소 심박 변이',
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpace.section + 4),
+                      TileRow(
+                        children: [
+                          if (_isIos)
+                            NoteTile(
+                              size: grid.big,
+                              icon: Icons.watch_outlined,
+                              title: '워치가 없으면',
+                              body: '회복(HRV)은 워치가 있어야 기록돼요. 없으면 수면과 활동만으로 컨디션을 계산해요.',
+                            )
+                          else
+                            NoteTile(
+                              size: grid.big,
+                              icon: Icons.sync_rounded,
+                              title: '삼성 헬스를 쓰면',
+                              body: '삼성 헬스 › 설정 › Health Connect에서 동기화를 켜야 수면과 운동 기록이 넘어와요.',
+                            ),
+                          NoteTile(
+                            size: grid.big,
+                            icon: Icons.lock_outline_rounded,
+                            title: '기록은 폰 안에서만',
+                            body: '건강 기록은 이 휴대폰 안에서만 계산하고 밖으로 보내지 않아요. 진단이나 의료 판단은 하지 않아요.',
+                            onTap: () => PrivacyScreen.open(context),
+                          ),
+                        ],
+                      ),
+                      if (_notice != null) ...[
+                        const SizedBox(height: AppSpace.section),
+                        Text(_notice!, style: AppType.text(13, color: AppColors.inkMuted)),
+                      ],
+                      if (access == HealthAccess.granted) ...[
+                        const SizedBox(height: AppSpace.section + 4),
+                        AppButton(
+                          label: _confirmDisconnect ? '한 번 더 누르면 끊어요' : '건강앱 연결 끊기',
+                          danger: true,
+                          onPressed: _disconnect,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ),
@@ -274,29 +217,103 @@ class _Action extends StatelessWidget {
   }
 }
 
-class _Row extends StatelessWidget {
-  const _Row(this.name, this.value, this.base);
+/// 연결 상태 큰 타일(검은 바탕).
+class _ConnectTile extends StatelessWidget {
+  const _ConnectTile({required this.size, required this.name, required this.access, required this.failed, this.onTap});
 
+  final double size;
   final String name;
-  final String value;
-  final String? base;
+  final HealthAccess? access;
+  final bool failed;
+  final VoidCallback? onTap;
+
+  (String, IconData) get _status {
+    if (failed) return ('다시 불러오기', Icons.refresh_rounded);
+    return switch (access) {
+      HealthAccess.granted => ('연결됨', Icons.check_circle_rounded),
+      HealthAccess.needsPermission => ('연결하기', Icons.add_link_rounded),
+      HealthAccess.needsInstall => ('설치하기', Icons.download_rounded),
+      HealthAccess.unsupported => ('이 휴대폰은 안 돼요', Icons.block_rounded),
+      null => ('확인하는 중', Icons.more_horiz_rounded),
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          Expanded(child: Text(name, style: AppText.body(size: 14))),
-          if (base != null) ...[
+    final (status, icon) = _status;
+    return SquareTile(
+      size: size,
+      color: AppColors.strong,
+      radius: AppRadius.bigTile,
+      padding: AppSpace.bigTilePadding,
+      onTap: onTap,
+      semanticLabel: '$name, $status',
+      child: ExcludeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.favorite_rounded, size: 22, color: AppColors.onStrong),
+            const Spacer(),
             Text(
-              base!,
-              style: AppText.body(size: 12, color: AppColors.subText),
+              name,
+              style: AppType.text(17, weight: FontWeight.w800, color: AppColors.onStrong),
+              maxLines: 2,
             ),
-            const SizedBox(width: 10),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(icon, size: 16, color: AppColors.onStrongMuted),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    status,
+                    style: AppType.text(13, weight: FontWeight.w700, color: AppColors.onStrongMuted),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
           ],
-          Text(value, style: AppText.number(size: 16)),
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 평소 값 작은 타일: 아이콘, 값, 이름.
+class _StatTile extends StatelessWidget {
+  const _StatTile({required this.size, required this.icon, required this.value, required this.label, this.spoken});
+
+  final double size;
+  final IconData icon;
+  final String value;
+  final String label;
+  final String? spoken;
+
+  @override
+  Widget build(BuildContext context) {
+    return SquareTile(
+      size: size,
+      color: AppColors.background,
+      borderColor: AppColors.tile,
+      radius: AppRadius.smallTile,
+      padding: AppSpace.smallTilePadding,
+      semanticLabel: '평소 ${spoken ?? label} $value',
+      child: ExcludeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Icon(icon, size: 18, color: AppColors.inkMuted),
+            TileFooter(
+              children: [
+                Text(value, style: AppType.number(17)),
+                Text(label, style: AppType.text(12, color: AppColors.inkMuted)),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

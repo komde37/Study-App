@@ -3,6 +3,9 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/physics.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'tokens.dart';
+import 'typography.dart';
+
 /// 앱 전체의 움직임 규칙. 시간과 곡선은 여기서만 정해요.
 abstract final class Motion {
   static const quick = Duration(milliseconds: 160);
@@ -21,20 +24,15 @@ abstract final class Motion {
   static const springy = Curves.easeOutBack;
 
   // iOS(SwiftUI)의 스프링 프리셋과 같은 정의: 길이 0.5초, 튕김(bounce) smooth 0 / snappy 0.15 / bouncy 0.3.
-  static final SpringDescription smoothSpring =
-      SpringDescription.withDurationAndBounce();
-  static final SpringDescription snappySpring =
-      SpringDescription.withDurationAndBounce(bounce: 0.15);
-  static final SpringDescription bouncySpring =
-      SpringDescription.withDurationAndBounce(bounce: 0.3);
+  static final SpringDescription smoothSpring = SpringDescription.withDurationAndBounce();
+  static final SpringDescription snappySpring = SpringDescription.withDurationAndBounce(bounce: 0.15);
+  static final SpringDescription bouncySpring = SpringDescription.withDurationAndBounce(bounce: 0.3);
 
   /// 기기에서 "동작 줄이기"(애니메이션 끄기)를 켰는지.
-  static bool reduced(BuildContext context) =>
-      MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+  static bool reduced(BuildContext context) => MediaQuery.maybeOf(context)?.disableAnimations ?? false;
 
   /// 동작 줄이기를 켰으면 0, 아니면 [d].
-  static Duration of(BuildContext context, Duration d) =>
-      reduced(context) ? Duration.zero : d;
+  static Duration of(BuildContext context, Duration d) => reduced(context) ? Duration.zero : d;
 }
 
 /// 누르면 살짝 작아졌다가 놓으면 스프링처럼 돌아와요. 안쪽의 InkWell 탭은 그대로 동작해요.
@@ -49,12 +47,8 @@ class Pressable extends StatefulWidget {
   State<Pressable> createState() => _PressableState();
 }
 
-class _PressableState extends State<Pressable>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController c = AnimationController.unbounded(
-    vsync: this,
-    value: 1,
-  );
+class _PressableState extends State<Pressable> with SingleTickerProviderStateMixin {
+  late final AnimationController c = AnimationController.unbounded(vsync: this, value: 1);
   Offset? downAt;
   bool pressed = false;
 
@@ -69,10 +63,7 @@ class _PressableState extends State<Pressable>
   void _press(bool value) {
     if (pressed == value) return;
     pressed = value;
-    _to(
-      value ? widget.scale : 1,
-      value ? Motion.snappySpring : Motion.bouncySpring,
-    );
+    _to(value ? widget.scale : 1, value ? Motion.snappySpring : Motion.bouncySpring);
   }
 
   @override
@@ -98,39 +89,30 @@ class _PressableState extends State<Pressable>
       onPointerCancel: (_) => _press(false),
       child: AnimatedBuilder(
         animation: c,
-        builder: (context, child) =>
-            Transform.scale(scale: c.value, child: child),
+        builder: (context, child) => Transform.scale(scale: c.value, child: child),
         child: widget.child,
       ),
     );
   }
 }
 
-/// iOS처럼 끝에서 고무줄처럼 늘어났다 돌아오는 스크롤(안드로이드의 늘어나는 효과 대신).
-class IosScrollBehavior extends MaterialScrollBehavior {
-  const IosScrollBehavior();
+/// 스크롤 끝 처리는 OS를 따라가요. iOS는 내용이 짧아도 고무줄처럼 늘어났다 돌아오고,
+/// 안드로이드는 시스템 기본(끝에서 늘어나는 효과)이에요.
+class AppScrollBehavior extends MaterialScrollBehavior {
+  const AppScrollBehavior();
 
   @override
-  ScrollPhysics getScrollPhysics(BuildContext context) =>
-      const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
-
-  @override
-  Widget buildOverscrollIndicator(
-    BuildContext context,
-    Widget child,
-    ScrollableDetails details,
-  ) => child;
+  ScrollPhysics getScrollPhysics(BuildContext context) {
+    if (getPlatform(context) == TargetPlatform.iOS) {
+      return const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
+    }
+    return super.getScrollPhysics(context);
+  }
 }
 
 /// 첫 화면 진입 때 순서대로 떠오르게 해요. [animation] 하나를 여러 조각이 [index]로 나눠 써요.
 class StaggerIn extends StatefulWidget {
-  const StaggerIn({
-    super.key,
-    required this.animation,
-    required this.index,
-    required this.child,
-    this.offset = 20,
-  });
+  const StaggerIn({super.key, required this.animation, required this.index, required this.child, this.offset = 20});
 
   final Animation<double> animation;
   final int index;
@@ -174,10 +156,8 @@ class _StaggerInState extends State<StaggerIn> {
       opacity: curve,
       child: AnimatedBuilder(
         animation: curve,
-        builder: (context, child) => Transform.translate(
-          offset: Offset(0, (1 - curve.value) * widget.offset),
-          child: child,
-        ),
+        builder: (context, child) =>
+            Transform.translate(offset: Offset(0, (1 - curve.value) * widget.offset), child: child),
         child: widget.child,
       ),
     );
@@ -208,11 +188,8 @@ class Swap extends StatelessWidget {
       duration: Motion.of(context, duration),
       switchInCurve: Motion.emphasized,
       switchOutCurve: Curves.easeIn,
-      layoutBuilder: (current, previous) => Stack(
-        alignment: alignment,
-        clipBehavior: Clip.none,
-        children: [...previous, ?current],
-      ),
+      layoutBuilder: (current, previous) =>
+          Stack(alignment: alignment, clipBehavior: Clip.none, children: [...previous, ?current]),
       transitionBuilder: (child, animation) {
         final incoming = child.key == ValueKey(value);
         final offset = Tween<Offset>(
@@ -230,10 +207,7 @@ class Swap extends StatelessWidget {
                 final sigma = (1 - animation.value) * 3;
                 if (sigma < 0.05) return child!;
                 return ImageFiltered(
-                  imageFilter: ImageFilter.blur(
-                    sigmaX: sigma * 0.4,
-                    sigmaY: sigma,
-                  ),
+                  imageFilter: ImageFilter.blur(sigmaX: sigma * 0.4, sigmaY: sigma),
                   child: child,
                 );
               },
@@ -274,12 +248,7 @@ class RollingText extends StatelessWidget {
 
 /// 숫자가 0(또는 이전 값)에서 목표 값까지 올라가요.
 class CountUp extends StatelessWidget {
-  const CountUp({
-    super.key,
-    required this.value,
-    required this.style,
-    this.duration = Motion.long,
-  });
+  const CountUp({super.key, required this.value, required this.style, this.duration = Motion.long});
 
   final int value;
   final TextStyle style;
@@ -308,8 +277,7 @@ class AnimatedKeyedColumn extends StatefulWidget {
 }
 
 class _Entry {
-  _Entry(this.key, this.child, this.controller)
-    : curve = CurvedAnimation(parent: controller, curve: Motion.standard);
+  _Entry(this.key, this.child, this.controller) : curve = CurvedAnimation(parent: controller, curve: Motion.standard);
 
   final Key key;
   Widget child;
@@ -323,11 +291,8 @@ class _Entry {
   }
 }
 
-class _AnimatedKeyedColumnState extends State<AnimatedKeyedColumn>
-    with TickerProviderStateMixin {
-  late List<_Entry> entries = [
-    for (final c in widget.children) _Entry(c.key!, c, _controller(1)),
-  ];
+class _AnimatedKeyedColumnState extends State<AnimatedKeyedColumn> with TickerProviderStateMixin {
+  late List<_Entry> entries = [for (final c in widget.children) _Entry(c.key!, c, _controller(1))];
 
   AnimationController _controller(double value) =>
       AnimationController(vsync: this, duration: Motion.medium, value: value);
@@ -412,11 +377,7 @@ Future<T?> showAppDialog<T>(BuildContext context, WidgetBuilder builder) {
     transitionDuration: Motion.of(context, const Duration(milliseconds: 300)),
     pageBuilder: (context, _, _) => builder(context),
     transitionBuilder: (context, animation, _, child) {
-      final curve = CurvedAnimation(
-        parent: animation,
-        curve: Motion.emphasized,
-        reverseCurve: Curves.easeIn,
-      );
+      final curve = CurvedAnimation(parent: animation, curve: Motion.emphasized, reverseCurve: Curves.easeIn);
       return FadeTransition(
         opacity: curve,
         child: ScaleTransition(
@@ -433,44 +394,43 @@ Future<T?> showAppDialog<T>(BuildContext context, WidgetBuilder builder) {
 
 /// 진한 틴트 유리(iOS Liquid Glass의 "틴트" 쪽처럼 투명하지 않고 대비가 높아요).
 abstract final class Glass {
-  /// 밝은 막대용: 거의 불투명한 흰 틴트.
-  static const lightTint = Color(0xEBFFFFFF);
-
   /// 움직이는 선택 표시용: 진한 틴트.
   static const deepTint = Color(0xF0111111);
   static const border = Color(0x14000000);
-  static const blur = 24.0;
+
+  static bool _ios(BuildContext context) => Theme.of(context).platform == TargetPlatform.iOS;
+
+  /// 밝은 막대용 흰 틴트. 안드로이드는 흐림을 약하게 하는 대신 더 불투명하게 해서 같은 대비를 지켜요.
+  static Color lightTint(BuildContext context) => _ios(context) ? const Color(0xEBFFFFFF) : const Color(0xF5FFFFFF);
+
+  /// 흐림 정도. 안드로이드 기기는 뒤를 흐리는 그리기가 무거운 경우가 많아 줄여요.
+  static double blur(BuildContext context) => _ios(context) ? 24 : 12;
 }
 
 /// 뒤를 흐리게 비추는 틴트 유리 판.
 class GlassPanel extends StatelessWidget {
-  const GlassPanel({
-    super.key,
-    required this.child,
-    this.radius = 0,
-    this.tint = Glass.lightTint,
-    this.border = true,
-  });
+  const GlassPanel({super.key, required this.child, this.radius = 0, this.tint, this.border = true});
 
   final Widget child;
   final double radius;
-  final Color tint;
+
+  /// 없으면 [Glass.lightTint].
+  final Color? tint;
   final bool border;
 
   @override
   Widget build(BuildContext context) {
     final shape = RoundedSuperellipseBorder(
       borderRadius: BorderRadius.circular(radius),
-      side: border
-          ? const BorderSide(color: Glass.border, width: 0.8)
-          : BorderSide.none,
+      side: border ? const BorderSide(color: Glass.border, width: 0.8) : BorderSide.none,
     );
+    final sigma = Glass.blur(context);
     return ClipRSuperellipse(
       borderRadius: BorderRadius.circular(radius),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: Glass.blur, sigmaY: Glass.blur),
+        filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
         child: DecoratedBox(
-          decoration: ShapeDecoration(color: tint, shape: shape),
+          decoration: ShapeDecoration(color: tint ?? Glass.lightTint(context), shape: shape),
           child: child,
         ),
       ),
@@ -498,9 +458,7 @@ class _CollapsingTitleState extends State<CollapsingTitle> {
   bool _onScroll(ScrollNotification n) {
     if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
     final next = ((n.metrics.pixels - 20) / 28).clamp(0.0, 1.0);
-    if ((next - t).abs() > 0.01 ||
-        (next == 0 && t != 0) ||
-        (next == 1 && t != 1)) {
+    if ((next - t).abs() > 0.01 || (next == 0 && t != 0) || (next == 1 && t != 1)) {
       setState(() => t = next);
     }
     return false;
@@ -532,10 +490,9 @@ class _CollapsingTitleState extends State<CollapsingTitle> {
                               offset: Offset(0, (1 - t) * 8),
                               child: Text(
                                 widget.title,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppType.text(16, weight: FontWeight.w700),
                               ),
                             ),
                           ),
@@ -597,10 +554,7 @@ class SheetDepthEffect extends StatelessWidget {
               final t = Curves.easeOut.transform(v);
               return Transform.scale(
                 scale: 1 - 0.07 * t,
-                child: ClipRSuperellipse(
-                  borderRadius: BorderRadius.circular(22 * t),
-                  child: child,
-                ),
+                child: ClipRSuperellipse(borderRadius: BorderRadius.circular(22 * t), child: child),
               );
             },
           ),
@@ -610,20 +564,40 @@ class SheetDepthEffect extends StatelessWidget {
   }
 }
 
-// ── iOS 액션 시트 ─────────────────────────────────────────────────
+// ── 액션 시트 ─────────────────────────────────────────────────────
 
-/// iOS 액션 시트: 아래에서 올라오는 둥근 버튼 묶음 + 따로 떨어진 "취소".
-/// 고른 항목의 번호를 돌려줘요(취소·바깥 탭이면 null).
-Future<int?> showIosActionSheet(
-  BuildContext context, {
-  required String title,
-  required List<(String, bool)> actions,
-}) {
+/// 액션 시트의 항목 하나.
+class SheetAction {
+  const SheetAction(this.label, {this.icon, this.color, this.destructive = false, this.selected = false});
+
+  final String label;
+  final IconData? icon;
+
+  /// 아이콘 색(예: 과목 색 점). 없으면 글자와 같은 색이에요.
+  final Color? color;
+
+  /// 지우기처럼 되돌리기 어려운 일. 빨간 글씨예요.
+  final bool destructive;
+
+  /// 지금 고른 항목. 체크 표시가 붙어요.
+  final bool selected;
+}
+
+/// 몇 가지 중 하나를 아래에서 올라오는 창으로 물어요. 고른 항목의 번호를 돌려줘요(취소·바깥 탭이면 null).
+/// iOS는 iOS 액션 시트처럼 둥근 버튼 묶음과 따로 떨어진 "취소", 안드로이드는 머티리얼 아래 시트 목록이에요.
+/// 둘 다 같은 감속 곡선으로 올라오고 뒤 화면이 살짝 물러나요.
+Future<int?> showActionSheet(BuildContext context, {required String title, required List<SheetAction> actions}) {
+  final ios = Theme.of(context).platform == TargetPlatform.iOS;
   return showModalBottomSheet<int>(
     context: context,
-    backgroundColor: const Color(0x00000000),
+    useSafeArea: true,
+    isScrollControlled: true,
+    backgroundColor: ios ? const Color(0x00000000) : AppColors.background,
     barrierColor: const Color(0x55000000),
     elevation: 0,
+    shape: ios
+        ? null
+        : const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.bigTile))),
     sheetAnimationStyle: AnimationStyle(
       duration: Motion.of(context, const Duration(milliseconds: 420)),
       reverseDuration: Motion.of(context, const Duration(milliseconds: 240)),
@@ -632,94 +606,172 @@ Future<int?> showIosActionSheet(
     ),
     builder: (context) {
       SheetDepth.attach(context);
-      Widget button(
-        String label, {
-        required VoidCallback onTap,
-        bool destructive = false,
-        bool bold = false,
-      }) {
-        return InkWell(
-          onTap: onTap,
-          child: SizedBox(
-            height: 56,
-            child: Center(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
-                  color: destructive
-                      ? const Color(0xFFD92D20)
-                      : const Color(0xFF111111),
-                ),
-              ),
-            ),
-          ),
-        );
-      }
+      return ios
+          ? _IosActionSheet(title: title, actions: actions)
+          : _MaterialActionSheet(title: title, actions: actions);
+    },
+  );
+}
 
-      return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+class _IosActionSheet extends StatelessWidget {
+  const _IosActionSheet({required this.title, required this.actions});
+
+  final String title;
+  final List<SheetAction> actions;
+
+  Widget _button(
+    BuildContext context,
+    String label, {
+    required VoidCallback onTap,
+    SheetAction? action,
+    bool bold = false,
+  }) {
+    final color = action?.destructive == true ? AppColors.alert : AppColors.ink;
+    return Semantics(
+      button: true,
+      selected: action?.selected,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 56,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              GlassPanel(
-                radius: 16,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-                        child: Text(
-                          title,
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: Color(0xFF6B6B6B),
-                          ),
-                        ),
-                      ),
-                      for (var i = 0; i < actions.length; i++) ...[
-                        const Divider(
-                          height: 0.6,
-                          thickness: 0.6,
-                          color: Color(0x22000000),
-                        ),
-                        button(
-                          actions[i].$1,
-                          destructive: actions[i].$2,
-                          onTap: () => Navigator.of(context).pop(i),
-                        ),
-                      ],
-                    ],
-                  ),
+              if (action?.icon != null) ...[
+                Icon(action!.icon, size: 20, color: action.color ?? color),
+                const SizedBox(width: 8),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.text(18, weight: bold ? FontWeight.w700 : FontWeight.w500, color: color),
                 ),
               ),
-              const SizedBox(height: 8),
-              GlassPanel(
-                radius: 16,
-                tint: const Color(0xFAFFFFFF),
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: button(
-                    '취소',
-                    bold: true,
-                    onTap: () => Navigator.of(context).pop(),
-                  ),
-                ),
-              ),
+              if (action?.selected == true) ...[
+                const SizedBox(width: 8),
+                Icon(Icons.check_rounded, size: 20, color: color),
+              ],
             ],
           ),
         ),
-      );
-    },
-  );
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GlassPanel(
+            radius: 16,
+            child: Material(
+              type: MaterialType.transparency,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                    child: Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppType.text(13, color: AppColors.inkMuted),
+                    ),
+                  ),
+                  for (var i = 0; i < actions.length; i++) ...[
+                    const Divider(height: 0.6, thickness: 0.6, color: Color(0x22000000)),
+                    _button(context, actions[i].label, action: actions[i], onTap: () => Navigator.of(context).pop(i)),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          GlassPanel(
+            radius: 16,
+            tint: const Color(0xFAFFFFFF),
+            child: Material(
+              type: MaterialType.transparency,
+              child: _button(context, '취소', bold: true, onTap: () => Navigator.of(context).pop()),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MaterialActionSheet extends StatelessWidget {
+  const _MaterialActionSheet({required this.title, required this.actions});
+
+  final String title;
+  final List<SheetAction> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 20, 0, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpace.screenX, 0, AppSpace.screenX, 8),
+            child: Text(
+              title,
+              style: AppType.text(13, weight: FontWeight.w700, color: AppColors.inkMuted),
+            ),
+          ),
+          for (var i = 0; i < actions.length; i++)
+            Semantics(
+              button: true,
+              selected: actions[i].selected,
+              child: InkWell(
+                onTap: () => Navigator.of(context).pop(i),
+                child: SizedBox(
+                  height: 52,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.screenX),
+                    child: Row(
+                      children: [
+                        if (actions[i].icon != null) ...[
+                          Icon(
+                            actions[i].icon,
+                            size: 22,
+                            color: actions[i].color ?? (actions[i].destructive ? AppColors.alert : AppColors.ink),
+                          ),
+                          const SizedBox(width: 14),
+                        ],
+                        Expanded(
+                          child: Text(
+                            actions[i].label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppType.text(
+                              16,
+                              weight: FontWeight.w600,
+                              color: actions[i].destructive ? AppColors.alert : AppColors.ink,
+                            ),
+                          ),
+                        ),
+                        if (actions[i].selected) const Icon(Icons.check_rounded, size: 22, color: AppColors.ink),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 // ── ZEN.COM 영상에서 가져온 움직임 ──────────────────────────────────
@@ -738,7 +790,7 @@ class FloatingDigits extends StatefulWidget {
     this.digits = const ['0', '1'],
     this.rise = 26,
     this.spread = 9,
-    this.fontSize = 12,
+    this.fontSize = AppType.minSize,
   });
 
   final Color color;
@@ -751,15 +803,11 @@ class FloatingDigits extends StatefulWidget {
   State<FloatingDigits> createState() => _FloatingDigitsState();
 }
 
-class _FloatingDigitsState extends State<FloatingDigits>
-    with SingleTickerProviderStateMixin {
+class _FloatingDigitsState extends State<FloatingDigits> with SingleTickerProviderStateMixin {
   // 한 바퀴 2.4초 동안 숫자 4개가 0.6초 간격으로 차례로 떠올라요(각자 1.6초 동안).
   static const cycle = Duration(milliseconds: 2400);
   static const count = 4;
-  late final AnimationController c = AnimationController(
-    vsync: this,
-    duration: cycle,
-  );
+  late final AnimationController c = AnimationController(vsync: this, duration: cycle);
 
   @override
   void didChangeDependencies() {
@@ -803,12 +851,11 @@ class _FloatingDigitsState extends State<FloatingDigits>
                     child: Text(
                       widget.digits[i % widget.digits.length],
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: widget.fontSize,
-                        height: 1,
-                        fontWeight: FontWeight.w600,
+                      style: AppType.number(
+                        widget.fontSize,
+                        weight: FontWeight.w600,
                         color: widget.color,
-                      ),
+                      ).copyWith(height: 1),
                     ),
                   ),
                 ),
@@ -874,11 +921,7 @@ class SplitActions extends StatelessWidget {
               right: 0,
               child: Transform.translate(
                 // 링 자리에서 겹친 채 출발해 제자리로 벌어져요.
-                offset: Offset.lerp(
-                  origin,
-                  Offset((i - (n - 1) / 2) * spacing, 0),
-                  split,
-                )!,
+                offset: Offset.lerp(origin, Offset((i - (n - 1) / 2) * spacing, 0), split)!,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -891,36 +934,27 @@ class SplitActions extends StatelessWidget {
                         child: Container(
                           width: circle,
                           height: circle,
-                          decoration: BoxDecoration(
-                            color: fill,
-                            shape: BoxShape.circle,
-                          ),
+                          decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
                           child: Opacity(
                             opacity: icon,
                             child: Transform.scale(
                               scale: 0.6 + 0.4 * icon,
-                              child: Icon(
-                                actions[i].$1,
-                                size: circle * 0.5,
-                                color: iconColor,
-                              ),
+                              child: Icon(actions[i].$1, size: circle * 0.5, color: iconColor),
                             ),
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Opacity(
-                      opacity: label,
-                      child: Transform.translate(
-                        offset: Offset(0, (1 - label) * 4),
-                        child: Text(
-                          actions[i].$2,
-                          style: TextStyle(
-                            fontSize: 12,
-                            height: 1.2,
-                            fontWeight: FontWeight.w600,
-                            color: labelColor,
+                    // 버튼이 이미 이름을 읽어 주니, 아래 글은 화면 읽기에서 빼요(두 번 읽지 않게).
+                    ExcludeSemantics(
+                      child: Opacity(
+                        opacity: label,
+                        child: Transform.translate(
+                          offset: Offset(0, (1 - label) * 4),
+                          child: Text(
+                            actions[i].$2,
+                            style: AppType.text(12, weight: FontWeight.w700, color: labelColor),
                           ),
                         ),
                       ),
@@ -930,6 +964,54 @@ class SplitActions extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// 숨 쉬듯 천천히 밝아졌다 어두워지는 점("공부 중", "집중 중" 표시).
+/// 테스트와 "동작 줄이기"에서는 멈춘 채 보여요.
+class Pulse extends StatefulWidget {
+  const Pulse({super.key, required this.color, this.size = 8});
+
+  final Color color;
+  final double size;
+
+  @override
+  State<Pulse> createState() => _PulseState();
+}
+
+class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
+  late final AnimationController c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+  late final Animation<double> opacity = Tween(
+    begin: 0.25,
+    end: 1.0,
+  ).animate(CurvedAnimation(parent: c, curve: Curves.easeInOut));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!Ambient.enabled || Motion.reduced(context)) {
+      c.value = 1;
+    } else if (!c.isAnimating) {
+      c.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: opacity,
+      child: Container(
+        width: widget.size,
+        height: widget.size,
+        decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle),
       ),
     );
   }

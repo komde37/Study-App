@@ -2,10 +2,6 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>NSHealthShareUsageDescription</key>
-	<string>수면·운동·걸음·심박변이도를 읽어 내 평소 기준과 비교한 컨디션과 오늘 공부량을 계산해요.</string>
-	<key>NSHealthUpdateUsageDescription</key>
-	<string>수험 플래너는 건강 앱에 데이터를 쓰지 않아요.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
@@ -19,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>suheom_planner</string>
+	<string>study_planner</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -60,8 +56,6 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>
@@ -69,6 +63,22 @@
 		<string>UIInterfaceOrientationPortraitUpsideDown</string>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>NSHealthShareUsageDescription</key>
+	<string>수면, 운동, 걸음, 심박 변이 기록을 내 평소와 비교해서 오늘 공부량과 할 일을 맞춰 드려요.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>캘린더 일정을 할 일과 함께 보여 주고, 일정이 옮겨지면 붙여 둔 할 일도 옮길지 물어봐요. 일정을 고치지는 않아요.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>캘린더 일정을 할 일과 함께 보여 주고, 일정이 옮겨지면 붙여 둔 할 일도 옮길지 물어봐요. 일정을 고치지는 않아요.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>이 앱은 건강 기록을 쓰지 않고 읽기만 해요.</string>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>kr.komde.studyPlanner.schedule-check</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
 	</array>
 </dict>
 </plist>

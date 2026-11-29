@@ -9,6 +9,10 @@
 # packages, and plugins designed to encourage good coding practices.
 include: package:flutter_lints/flutter.yaml
 
+# dart format 한 줄 길이. 타일 위젯이 깊게 중첩돼서 80자는 너무 짧아요.
+formatter:
+  page_width: 120
+
 analyzer:
   exclude:
     - build/**
