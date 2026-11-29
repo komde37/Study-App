@@ -102,7 +102,8 @@ class _Day extends StatelessWidget {
                 child: TweenAnimationBuilder<Color?>(
                   tween: ColorTween(end: numberColor),
                   duration: Motion.of(context, Motion.short),
-                  builder: (context, color, _) => Text('${date.day}', style: AppType.number(14, color: color ?? numberColor)),
+                  builder: (context, color, _) =>
+                      Text('${date.day}', style: AppType.number(14, color: color ?? numberColor)),
                 ),
               ),
             ),
