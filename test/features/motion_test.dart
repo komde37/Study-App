@@ -102,7 +102,8 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel(RegExp('^할 일 동작 펼치기')));
     await frames(tester, 800);
-    await tester.tap(find.bySemanticsLabel('미루기'));
+    // 원 아래 이름을 눌러도 돼요(누르는 영역이 원과 이름을 합친 곳 전체).
+    await tester.tap(find.text('미루기'));
     await settle(tester);
     expect(c.data.tasks.firstWhere((t) => t.title == '기출 2회독').start, DateTime(2026, 11, 28, 16, 30));
     expect(find.bySemanticsLabel(RegExp('^지금 할 일, 행정법, 기출 2회독, 16:30 시작')), findsOneWidget);

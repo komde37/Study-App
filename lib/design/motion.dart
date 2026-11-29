@@ -1007,44 +1007,51 @@ class SplitActions extends StatelessWidget {
               child: Transform.translate(
                 // 링 자리에서 겹친 채 출발해 제자리로 벌어져요.
                 offset: Offset.lerp(origin, Offset((i - (n - 1) / 2) * spacing, 0), split)!,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Semantics(
-                      button: true,
-                      label: actions[i].$2,
-                      excludeSemantics: true,
-                      child: GestureDetector(
-                        onTap: t > 0.9 ? actions[i].$3 : null,
-                        child: Container(
-                          width: circle,
-                          height: circle,
-                          decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
-                          child: Opacity(
-                            opacity: icon,
-                            child: Transform.scale(
-                              scale: 0.6 + 0.4 * icon,
-                              child: Icon(actions[i].$1, size: circle * 0.5, color: iconColor),
+                // 원과 이름을 합친 곳 전체를 누를 수 있어요(권장 터치 크기 48 이상).
+                child: Center(
+                  child: Semantics(
+                    button: true,
+                    label: actions[i].$2,
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: t > 0.9 ? actions[i].$3 : null,
+                      child: SizedBox(
+                        width: circle < 48 ? 48 : circle,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: circle,
+                              height: circle,
+                              decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
+                              child: Opacity(
+                                opacity: icon,
+                                child: Transform.scale(
+                                  scale: 0.6 + 0.4 * icon,
+                                  child: Icon(actions[i].$1, size: circle * 0.5, color: iconColor),
+                                ),
+                              ),
                             ),
-                          ),
+                            const SizedBox(height: 4),
+                            Opacity(
+                              opacity: label,
+                              child: Transform.translate(
+                                offset: Offset(0, (1 - label) * 4),
+                                child: Text(
+                                  actions[i].$2,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.visible,
+                                  style: AppType.text(12, weight: FontWeight.w700, color: labelColor),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    // 버튼이 이미 이름을 읽어 주니, 아래 글은 화면 읽기에서 빼요(두 번 읽지 않게).
-                    ExcludeSemantics(
-                      child: Opacity(
-                        opacity: label,
-                        child: Transform.translate(
-                          offset: Offset(0, (1 - label) * 4),
-                          child: Text(
-                            actions[i].$2,
-                            style: AppType.text(12, weight: FontWeight.w700, color: labelColor),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
