@@ -84,6 +84,11 @@ class _AppTabBarState extends State<AppTabBar> {
 
   @override
   Widget build(BuildContext context) {
+    // 막대 폭은 화면 폭에서 바로 구해요(LayoutBuilder 안에서 캡슐·아이콘이 움직이면 막대 전체를 매 프레임 다시 그려요).
+    // 탭 바는 늘 화면 폭 전체에 놓여요.
+    final pad = MediaQuery.paddingOf(context);
+    final innerWidth = MediaQuery.sizeOf(context).width - pad.left - pad.right - AppSpace.screenX * 2;
+    const barHeight = AppTabBar.height;
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.only(bottom: 8),
@@ -91,11 +96,12 @@ class _AppTabBarState extends State<AppTabBar> {
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.screenX),
         child: SizedBox(
           height: AppTabBar.height,
-          child: LayoutBuilder(
-            builder: (context, c) {
-              final slot = c.maxWidth / _n;
+          child: Builder(
+            builder: (context) {
+              final slot = innerWidth / _n;
               final lensW = (slot - 8).clamp(40.0, 64.0);
               const lensH = 48.0;
+              final Listenable pages = widget.pages ?? const AlwaysStoppedAnimation<double>(0);
               final bar = DecoratedBox(
                 decoration: const ShapeDecoration(
                   shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.all(Radius.circular(32))),
@@ -103,49 +109,62 @@ class _AppTabBarState extends State<AppTabBar> {
                 ),
                 child: GlassPanel(
                   radius: 32,
-                  child: AnimatedBuilder(
-                    animation: widget.pages ?? const AlwaysStoppedAnimation(0),
-                    builder: (context, _) {
-                      final pos = _page;
-                      final frac = pos - pos.floorToDouble();
-                      final stretch = 0.38 * math.sin(math.pi * frac) + (_dragging ? 0.08 : 0);
-                      final w = lensW * (1 + stretch);
-                      final h = lensH * (1 - stretch * 0.22);
-                      return Stack(
+                  // 넘기는 동안 바뀌는 건 캡슐 위치와 아이콘 색뿐이라, 그 둘만 따로 다시 그려요.
+                  // (막대 전체를 매 프레임 다시 만들면 버튼마다 감싼 부분까지 다시 그려서 넘김이 무거워져요.)
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: RepaintBoundary(
+                          child: AnimatedBuilder(
+                            animation: pages,
+                            builder: (context, _) {
+                              final pos = _page;
+                              final frac = pos - pos.floorToDouble();
+                              final stretch = 0.38 * math.sin(math.pi * frac) + (_dragging ? 0.08 : 0);
+                              final w = lensW * (1 + stretch);
+                              final h = lensH * (1 - stretch * 0.22);
+                              return Stack(
+                                children: [
+                                  Positioned(
+                                    left: pos * slot + (slot - w) / 2,
+                                    top: (barHeight - h) / 2,
+                                    width: w,
+                                    height: h,
+                                    child: const DecoratedBox(
+                                      decoration: ShapeDecoration(
+                                        color: Glass.deepTint,
+                                        shape: StadiumBorder(),
+                                        shadows: [
+                                          BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 3)),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                      Row(
                         children: [
-                          Positioned(
-                            left: pos * slot + (slot - w) / 2,
-                            top: (c.maxHeight - h) / 2,
-                            width: w,
-                            height: h,
-                            child: const DecoratedBox(
-                              decoration: ShapeDecoration(
-                                color: Glass.deepTint,
-                                shape: StadiumBorder(),
-                                shadows: [BoxShadow(color: Color(0x33000000), blurRadius: 10, offset: Offset(0, 3))],
+                          for (final tab in AppTab.values)
+                            SizedBox(
+                              width: slot,
+                              height: barHeight,
+                              child: _TabButton(
+                                tab: tab,
+                                selected: tab == widget.current,
+                                badge: widget.badges.contains(tab),
+                                pages: pages,
+                                // 캡슐이 이 칸에 얼마나 겹쳐 있는지(0~1).
+                                cover: () => (1 - (_page - tab.index).abs()).clamp(0.0, 1.0),
+                                onTap: widget.onSelect == null ? null : () => widget.onSelect!(tab),
                               ),
                             ),
-                          ),
-                          Row(
-                            children: [
-                              for (final tab in AppTab.values)
-                                SizedBox(
-                                  width: slot,
-                                  height: c.maxHeight,
-                                  child: _TabButton(
-                                    tab: tab,
-                                    selected: tab == widget.current,
-                                    badge: widget.badges.contains(tab),
-                                    // 캡슐이 이 칸에 얼마나 겹쳐 있는지(0~1).
-                                    cover: (1 - (pos - tab.index).abs()).clamp(0.0, 1.0),
-                                    onTap: widget.onSelect == null ? null : () => widget.onSelect!(tab),
-                                  ),
-                                ),
-                            ],
-                          ),
                         ],
-                      );
-                    },
+                      ),
+                    ],
                   ),
                 ),
               );
@@ -169,6 +188,7 @@ class _TabButton extends StatelessWidget {
     required this.tab,
     required this.selected,
     required this.badge,
+    required this.pages,
     required this.cover,
     required this.onTap,
   });
@@ -176,12 +196,16 @@ class _TabButton extends StatelessWidget {
   final AppTab tab;
   final bool selected;
   final bool badge;
-  final double cover;
+
+  /// 페이지가 움직일 때 아이콘만 다시 그리려고 들어요.
+  final Listenable pages;
+
+  /// 지금 캡슐이 이 칸에 얼마나 겹쳐 있는지(0~1).
+  final double Function() cover;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final color = Color.lerp(AppColors.inkMuted, AppColors.onStrong, cover)!;
     return Tooltip(
       message: tab.label,
       child: Semantics(
@@ -199,13 +223,22 @@ class _TabButton extends StatelessWidget {
           highlightColor: const Color(0x00000000),
           splashColor: const Color(0x00000000),
           child: Center(
-            child: Transform.scale(
-              scale: 1 + 0.08 * cover,
-              child: Badge(
-                isLabelVisible: badge,
-                smallSize: 8,
-                backgroundColor: AppColors.alert,
-                child: Icon(cover > 0.5 ? tab.selectedIcon : tab.icon, size: 24, color: color),
+            child: RepaintBoundary(
+              child: AnimatedBuilder(
+                animation: pages,
+                builder: (context, _) {
+                  final k = cover();
+                  final color = Color.lerp(AppColors.inkMuted, AppColors.onStrong, k)!;
+                  return Transform.scale(
+                    scale: 1 + 0.08 * k,
+                    child: Badge(
+                      isLabelVisible: badge,
+                      smallSize: 8,
+                      backgroundColor: AppColors.alert,
+                      child: Icon(k > 0.5 ? tab.selectedIcon : tab.icon, size: 24, color: color),
+                    ),
+                  );
+                },
               ),
             ),
           ),
