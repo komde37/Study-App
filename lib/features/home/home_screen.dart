@@ -565,7 +565,7 @@ class _NowTileState extends State<_NowTile>
     with SingleTickerProviderStateMixin {
   late final AnimationController split = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 700),
+    duration: const Duration(milliseconds: 730),
     reverseDuration: const Duration(milliseconds: 360),
   );
 
@@ -589,7 +589,7 @@ class _NowTileState extends State<_NowTile>
 
   void toggle() {
     HapticFeedback.mediumImpact();
-    split.duration = Motion.of(context, const Duration(milliseconds: 700));
+    split.duration = Motion.of(context, const Duration(milliseconds: 730));
     split.reverseDuration = Motion.of(
       context,
       const Duration(milliseconds: 360),

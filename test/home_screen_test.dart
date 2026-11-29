@@ -278,5 +278,33 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('11월 29일 일요일'), findsOneWidget);
+
+    // 좁은 타일에서도 세 버튼으로 펼쳐질 자리가 있어요.
+    await tester.tap(find.byIcon(Icons.more_horiz_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('미루기'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('"동작 줄이기"를 켜도 모든 기능이 그대로 동작해요', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await pumpApp(tester, DateTime(2026, 11, 28, 12));
+
+    await tester.tap(find.byIcon(Icons.more_horiz_rounded));
+    await tester.pump();
+    expect(find.text('완료'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('목표'));
+    await tester.pump();
+    expect(find.text('2027년 3월 20일'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('홈'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('할 일 추가'));
+    await tester.pumpAndSettle();
+    expect(find.text('할 일 추가'), findsWidgets);
+    expect(tester.takeException(), isNull);
   });
 }

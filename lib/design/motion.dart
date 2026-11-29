@@ -822,9 +822,12 @@ class _FloatingDigitsState extends State<FloatingDigits>
   }
 }
 
-/// 버튼 하나가 겹친 원 세 개로 쪼개져 좌우로 벌어지고, 아이콘 → 라벨 순서로 나타나요(ZEN.COM).
+/// 버튼 하나가 겹친 원 세 개로 쪼개져 좌우로 벌어지고, 아이콘 → 라벨 순서로 나타나요(ZEN.COM 영상, 약 0.73초).
 /// [t]는 0(링 하나)~1(버튼 세 개).
 class SplitActions extends StatelessWidget {
+  /// 처음엔 겹친 채 천천히, 뒤로 갈수록 빠르게 벌어지는 곡선.
+  static const _spread = Cubic(0.8, 0.0, 0.4, 1.0);
+
   const SplitActions({
     super.key,
     required this.t,
@@ -852,9 +855,10 @@ class SplitActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 단계: 쪼개지며 벌어짐(0~0.5) → 아이콘(0.35~0.7) → 라벨(0.55~1).
-    final split = Motion.springy.transform((t / 0.5).clamp(0.0, 1.0));
-    final icon = Curves.easeOut.transform(((t - 0.35) / 0.35).clamp(0.0, 1.0));
+    // ZEN.COM 영상에서 잰 시간표(전체 약 0.73초):
+    // 0~0.27초 겹친 덩어리로 머물다 빠르게 벌어짐 → 0.27~0.53초 아이콘 → 0.40~0.73초 라벨.
+    final split = _spread.transform((t / 0.37).clamp(0.0, 1.0));
+    final icon = Curves.easeOut.transform(((t - 0.37) / 0.36).clamp(0.0, 1.0));
     final label = Curves.easeOut.transform(((t - 0.55) / 0.45).clamp(0.0, 1.0));
     final n = actions.length;
     return SizedBox(
