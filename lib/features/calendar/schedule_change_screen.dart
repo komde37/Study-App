@@ -46,12 +46,13 @@ class _ScheduleChangeScreenState extends State<ScheduleChangeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // 화면 폭에서 바로 구해요(페이지를 LayoutBuilder로 감싸면 움직이는 위젯 때문에 매 프레임 다시 배치돼요).
+    final grid = TileGrid.of(context);
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final grid = TileGrid(constraints.maxWidth);
+        child: Builder(
+          builder: (context) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

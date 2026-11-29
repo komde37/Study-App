@@ -73,6 +73,17 @@ abstract final class AppSpace {
 /// 화면 폭에서 타일 크기를 계산해요. 타일은 항상 정사각형이에요.
 class TileGrid {
   const TileGrid(this.screenWidth);
+
+  /// 지금 화면의 타일 격자. 화면 폭에서 왼쪽·오른쪽 안전 여백(가로 모드의 노치 등)을 뺀 폭으로 계산해요.
+  ///
+  /// 페이지 전체를 LayoutBuilder로 감싸지 않으려고 화면 크기에서 바로 구해요. 이 Flutter에서는 LayoutBuilder 안의
+  /// 움직이는 위젯(굴러가는 시계 숫자 등)이 바뀔 때마다 페이지 전체를 다시 배치하고 다시 그려서 배터리를 써요.
+  /// SafeArea 바깥(화면 위젯의 build)에서 불러야 해요. SafeArea 안에서는 여백이 이미 0이에요.
+  factory TileGrid.of(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final pad = MediaQuery.paddingOf(context);
+    return TileGrid(size.width - pad.left - pad.right);
+  }
   final double screenWidth;
 
   double get _inner => screenWidth - AppSpace.screenX * 2;

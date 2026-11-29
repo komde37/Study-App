@@ -25,6 +25,8 @@ class TimerScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 화면 폭에서 바로 구해요(페이지를 LayoutBuilder로 감싸면 움직이는 위젯 때문에 매 프레임 다시 배치돼요).
+    final grid = TileGrid.of(context);
     final c = controller;
     final data = c.data;
     final today = data.today;
@@ -37,15 +39,15 @@ class TimerScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      extendBody: true,
+      // 탭 바를 직접 그릴 때(시안 비교)만 본문을 그 뒤까지 펼쳐요. 앱에서는 탭 껍데기(MainShell)가 맡아요.
+      extendBody: tabBar != null,
       bottomNavigationBar: tabBar,
       body: CollapsingTitle(
         title: '타이머',
         child: SafeArea(
           bottom: false,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final grid = TileGrid(constraints.maxWidth);
+          child: Builder(
+            builder: (context) {
               final full = grid.big * 2 + AppSpace.gap;
               return SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
@@ -284,7 +286,9 @@ class _RunningHeroState extends State<_RunningHero> {
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         // 1초마다 바뀐 자리만 굴러가요(10초·1분 자리가 넘어갈 때 함께).
-                        child: RollingText(text, style: AppType.number(40, color: AppColors.onStrong)),
+                        child: RepaintBoundary(
+                          child: RollingText(text, style: AppType.number(40, color: AppColors.onStrong)),
+                        ),
                       ),
                       Row(
                         mainAxisSize: MainAxisSize.min,
