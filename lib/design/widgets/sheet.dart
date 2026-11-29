@@ -198,21 +198,27 @@ class AppButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
-    return SizedBox(
-      height: 52,
+    // 높이는 52 이상. "한 번 더 누르면 지워요"처럼 긴 글이 큰 글씨에서 두 줄이 되면 버튼이 늘어나요(잘리지 않게).
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 52),
       child: Material(
         color: danger || quiet ? AppColors.tile : (enabled ? AppColors.strong : AppColors.barIdle),
         borderRadius: BorderRadius.circular(AppRadius.smallTile),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.smallTile),
           onTap: onPressed,
-          child: Center(
-            child: Text(
-              label,
-              style: AppType.text(
-                17,
-                weight: FontWeight.w800,
-                color: danger ? AppColors.sunday : (quiet ? AppColors.ink : AppColors.onStrong),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Center(
+              heightFactor: 1,
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: AppType.text(
+                  17,
+                  weight: FontWeight.w800,
+                  color: danger ? AppColors.sunday : (quiet ? AppColors.ink : AppColors.onStrong),
+                ),
               ),
             ),
           ),
