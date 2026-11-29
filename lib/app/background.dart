@@ -15,9 +15,9 @@ import '../domain/schedule_changes.dart';
 /// 백그라운드에서 일정 변경을 확인하는 작업 이름(안드로이드 WorkManager).
 const scheduleCheckTask = 'schedule-check';
 
-/// iOS의 같은 작업 이름(BGTaskScheduler). Info.plist의 BGTaskSchedulerPermittedIdentifiers,
+/// iOS의 같은 작업 이름(BGTaskScheduler, 번들 ID kr.komde.studyPlanner 아래). Info.plist의 BGTaskSchedulerPermittedIdentifiers,
 /// AppDelegate.swift의 등록과 글자 하나까지 같아야 해요.
-const iosScheduleCheckTask = 'kr.komde.study_planner.schedule-check';
+const iosScheduleCheckTask = 'kr.komde.studyPlanner.schedule-check';
 
 /// 안드로이드는 주기 작업이 15분보다 짧을 수 없어요. 배터리를 생각해서 30분마다 해요.
 /// iOS는 언제 돌릴지 시스템이 정하고, 우리는 "30분 뒤부터 돌려도 돼요"만 알려요.
