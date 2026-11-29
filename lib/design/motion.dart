@@ -1115,12 +1115,15 @@ class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: opacity,
-      child: Container(
-        width: widget.size,
-        height: widget.size,
-        decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle),
+    // 숨 쉬는 동안 점만 다시 그려요(주변 타일은 그대로).
+    return RepaintBoundary(
+      child: FadeTransition(
+        opacity: opacity,
+        child: Container(
+          width: widget.size,
+          height: widget.size,
+          decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle),
+        ),
       ),
     );
   }

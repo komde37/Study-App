@@ -47,6 +47,8 @@ class GoalScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 화면 폭에서 바로 구해요(페이지를 LayoutBuilder로 감싸면 움직이는 위젯 때문에 매 프레임 다시 배치돼요).
+    final grid = TileGrid.of(context);
     final c = controller;
     final data = c.data;
     final study = c.studyState;
@@ -55,15 +57,15 @@ class GoalScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      extendBody: true,
+      // 탭 바를 직접 그릴 때(시안 비교)만 본문을 그 뒤까지 펼쳐요. 앱에서는 탭 껍데기(MainShell)가 맡아요.
+      extendBody: tabBar != null,
       bottomNavigationBar: tabBar,
       body: CollapsingTitle(
         title: '목표',
         child: SafeArea(
           bottom: false,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final grid = TileGrid(constraints.maxWidth);
+          child: Builder(
+            builder: (context) {
               return SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
                   AppSpace.screenX,

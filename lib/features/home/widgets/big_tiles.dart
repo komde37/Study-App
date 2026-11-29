@@ -500,8 +500,10 @@ class _RunningTileState extends State<RunningTile> {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  // 바뀐 자리만 한 칸씩 굴러가요(1초마다 끝자리만).
-                  child: RollingText(text, style: AppType.number(30, color: AppColors.onStrong)),
+                  // 바뀐 자리만 한 칸씩 굴러가요(1초마다 끝자리만). 따로 그리는 층이라 매초 홈 전체를 다시 그리지 않아요.
+                  child: RepaintBoundary(
+                    child: RollingText(text, style: AppType.number(30, color: AppColors.onStrong)),
+                  ),
                 ),
               ],
             ),

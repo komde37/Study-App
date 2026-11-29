@@ -1,0 +1,74 @@
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:study_planner/app/app.dart';
+import 'package:study_planner/data/health/health_source.dart';
+import 'package:study_planner/data/study/study_repository.dart';
+
+import '../support/fake_health_source.dart';
+
+/// 타이머를 켜 두고 오래 공부할 때 배터리를 아끼려고, 시계 숫자가 매초 굴러가는 동안
+/// 다른 타일은 다시 그리지 않는지 봐요(바뀌는 숫자 부분만 다시 그려요).
+void main() {
+  final today = DateTime(2026, 11, 28);
+
+  for (final (tab, steady) in [('홈', '오늘 일정'), ('타이머', '오늘 기록')]) {
+    testWidgets('$tab: 시계가 굴러가는 동안 "$steady" 타일은 다시 그리지 않아요', (tester) async {
+      tester.view.physicalSize = const Size(390, 844) * 3;
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      var now = DateTime(2026, 11, 28, 14, 10);
+      final db = memoryDb();
+      addTearDown(db.close);
+      final c = controllerWith(
+        FakeHealthSource(state: HealthAccess.granted, samples: lastNight(today, sleepMinutes: 500, hrv: 60)),
+        clock: () => now,
+        db: db,
+      );
+      await tester.runAsync(() async {
+        final repo = StudyRepository(db);
+        final law = await repo.addSubject(name: '행정법', dailyGoalMinutes: 120);
+        await repo.addTask(subjectId: law.id, title: '기출', day: today, start: DateTime(2026, 11, 28, 16));
+        await repo.startTimer(subjectId: law.id, now: DateTime(2026, 11, 28, 9));
+        await repo.stopTimer(DateTime(2026, 11, 28, 9, 30));
+        await repo.startTimer(subjectId: law.id, now: DateTime(2026, 11, 28, 13, 50));
+        await c.refresh();
+      });
+      await tester.pumpWidget(StudyPlannerApp(controller: c));
+      await tester.pumpAndSettle();
+      if (tab != '홈') {
+        await tester.tap(find.byTooltip(tab));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text(steady), findsOneWidget);
+
+      var steadyPaints = 0;
+      var clockPaints = 0;
+      var allPaints = 0;
+      debugProfilePaintsEnabled = true;
+      debugOnProfilePaint = (ro) {
+        allPaints++;
+        if (ro is! RenderParagraph) return;
+        final text = ro.text.toPlainText();
+        if (text == steady) steadyPaints++;
+        if (RegExp(r'^\d$').hasMatch(text)) clockPaints++;
+      };
+      addTearDown(() {
+        debugProfilePaintsEnabled = false;
+        debugOnProfilePaint = null;
+      });
+      for (var s = 0; s < 3; s++) {
+        now = now.add(const Duration(seconds: 1));
+        for (var i = 0; i < 63; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+      }
+      expect(clockPaints, greaterThan(0), reason: '시계는 굴러가요');
+      expect(steadyPaints, 0, reason: '시계 말고 다른 타일은 다시 그리지 않아요');
+      // 3초 동안 그린 것 전체. 지금은 약 600~1000번이고, 탭 껍데기가 매 프레임 다시 배치되면 약 7000번이에요.
+      expect(allPaints, lessThan(2500), reason: '굴러가는 숫자 말고는 거의 다시 그리지 않아요');
+
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+}

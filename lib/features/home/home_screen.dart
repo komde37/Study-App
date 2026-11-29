@@ -191,6 +191,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   @override
   Widget build(BuildContext context) {
+    // 화면 폭에서 바로 구해요(페이지를 LayoutBuilder로 감싸면 움직이는 위젯 때문에 매 프레임 다시 배치돼요).
+    final grid = TileGrid.of(context);
     final data = widget.data;
     final c = _c;
     final accent = data.accent.color;
@@ -225,15 +227,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     return Scaffold(
       backgroundColor: AppColors.background,
       // 탭 바는 탭 껍데기(MainShell)가 띄워요. 시안 비교용으로 따로 그릴 때만 여기 붙어요.
-      extendBody: true,
+      // 탭 바를 직접 그릴 때(시안 비교)만 본문을 그 뒤까지 펼쳐요. 앱에서는 탭 껍데기(MainShell)가 맡아요.
+      extendBody: widget.tabBar != null,
       bottomNavigationBar: widget.tabBar,
       body: CollapsingTitle(
         title: Fmt.dateLong(data.now),
         child: SafeArea(
           bottom: false,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final grid = TileGrid(constraints.maxWidth);
+          child: Builder(
+            builder: (context) {
               final content = SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.fromLTRB(

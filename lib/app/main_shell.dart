@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -82,6 +84,9 @@ class _MainShellState extends State<MainShell> {
       HealthScreen(controller: c),
       GoalScreen(controller: c),
     ];
+    // 떠 있는 탭 바가 가리는 높이: 막대 + 아래 여백(기기 안전 영역, 최소 8). 페이지는 이만큼 아래 여백을 두고 그려요.
+    final mq = MediaQuery.of(context);
+    final barInset = AppTabBar.height + math.max(8.0, mq.padding.bottom);
     return PopScope(
       canPop: _tab == AppTab.home,
       onPopInvokedWithResult: (didPop, _) {
@@ -89,26 +94,39 @@ class _MainShellState extends State<MainShell> {
       },
       // 시트가 올라오면 이 화면 전체가 살짝 뒤로 물러나요(iOS 페이지 시트처럼, 두 OS 모두).
       child: SheetDepthEffect(
+        // 본문이 떠 있는 탭 바 뒤까지 이어져서, 유리 너머로 흐리게 비쳐요.
+        // Scaffold.extendBody 대신 직접 겹쳐요. extendBody는 본문을 LayoutBuilder로 감싸서, 본문 안의 움직이는
+        // 위젯(굴러가는 시계 숫자 등)이 바뀔 때마다 화면 틀 전체를 다시 배치하고 페이지를 다시 그리게 돼요.
         child: Scaffold(
-          // 본문이 떠 있는 탭 바 뒤까지 이어져서, 유리 너머로 흐리게 비쳐요.
-          extendBody: true,
-          body: PageView(
-            controller: _pages,
-            onPageChanged: _onPageChanged,
+          body: Stack(
             children: [
-              for (final tab in AppTab.values)
-                // 보이지 않는 탭의 애니메이션은 멈춰서 배터리를 아껴요.
-                _KeepAlivePage(active: tab == _tab, child: screens[tab.index]),
+              MediaQuery(
+                data: mq.copyWith(padding: mq.padding.copyWith(bottom: barInset)),
+                child: PageView(
+                  controller: _pages,
+                  onPageChanged: _onPageChanged,
+                  children: [
+                    for (final tab in AppTab.values)
+                      // 보이지 않는 탭의 애니메이션은 멈춰서 배터리를 아껴요.
+                      _KeepAlivePage(active: tab == _tab, child: screens[tab.index]),
+                  ],
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: AppTabBar(
+                  current: _tab,
+                  onSelect: _go,
+                  pages: _pages,
+                  badges: {
+                    if (data.changeCount > 0 || data.remindersOff) AppTab.calendar,
+                    if (data.goalNudge != null) AppTab.goal,
+                  },
+                ),
+              ),
             ],
-          ),
-          bottomNavigationBar: AppTabBar(
-            current: _tab,
-            onSelect: _go,
-            pages: _pages,
-            badges: {
-              if (data.changeCount > 0 || data.remindersOff) AppTab.calendar,
-              if (data.goalNudge != null) AppTab.goal,
-            },
           ),
         ),
       ),
