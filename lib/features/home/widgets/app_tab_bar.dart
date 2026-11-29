@@ -191,6 +191,8 @@ class _TabButton extends StatelessWidget {
         label: tab.label,
         hint: badge ? '확인할 것이 있어요' : null,
         excludeSemantics: true,
+        // 화면 읽기 프로그램(TalkBack·VoiceOver)으로도 누를 수 있게 동작을 붙여요.
+        onTap: onTap,
         child: InkResponse(
           onTap: onTap,
           radius: 30,

@@ -404,6 +404,8 @@ class _Header extends StatelessWidget {
               button: true,
               label: '캘린더 일정 변경 $changeCount개 확인하기',
               excludeSemantics: true,
+              // 화면 읽기 프로그램(TalkBack·VoiceOver)으로도 누를 수 있게 동작을 붙여요.
+              onTap: onChanges,
               child: Material(
                 color: AppColors.alert,
                 shape: const StadiumBorder(),
@@ -426,6 +428,7 @@ class _Header extends StatelessWidget {
             button: onPill != null,
             label: pillLabel,
             excludeSemantics: true,
+            onTap: onPill,
             child: Material(
               color: AppColors.strong,
               shape: const StadiumBorder(),

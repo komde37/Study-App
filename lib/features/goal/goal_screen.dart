@@ -425,6 +425,8 @@ class _SmallButton extends StatelessWidget {
       button: true,
       label: spoken,
       excludeSemantics: true,
+      // 화면 읽기 프로그램(TalkBack·VoiceOver)으로도 누를 수 있게 동작을 붙여요.
+      onTap: onTap,
       child: Pressable(
         child: Material(
           color: color,

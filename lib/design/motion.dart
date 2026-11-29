@@ -1013,6 +1013,8 @@ class SplitActions extends StatelessWidget {
                     button: true,
                     label: actions[i].$2,
                     excludeSemantics: true,
+                    // 화면 읽기 프로그램(TalkBack·VoiceOver)으로도 누를 수 있게 동작을 붙여요.
+                    onTap: t > 0.9 ? actions[i].$3 : null,
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: t > 0.9 ? actions[i].$3 : null,

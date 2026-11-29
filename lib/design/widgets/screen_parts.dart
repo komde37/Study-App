@@ -116,6 +116,8 @@ class NoteTile extends StatelessWidget {
         button: onTap != null,
         label: '$title. $body',
         excludeSemantics: true,
+        // 화면 읽기 프로그램(TalkBack·VoiceOver)으로도 누를 수 있게 동작을 붙여요.
+        onTap: onTap,
         child: Material(
           color: AppColors.tile,
           borderRadius: BorderRadius.circular(AppRadius.bigTile),

@@ -372,6 +372,8 @@ class _Ring extends StatelessWidget {
       button: true,
       label: t > 0.5 ? '할 일 동작 접기' : '할 일 동작 펼치기: 시작, 완료, 미루기',
       excludeSemantics: true,
+      // 화면 읽기 프로그램(TalkBack·VoiceOver)으로도 누를 수 있게 동작을 붙여요.
+      onTap: onTap,
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
@@ -609,6 +611,7 @@ class AgendaTile extends StatelessWidget {
                         button: true,
                         label: '할 일 추가',
                         excludeSemantics: true,
+                        onTap: onAdd,
                         child: InkResponse(
                           onTap: onAdd,
                           radius: 18,
@@ -806,6 +809,7 @@ class _PromptRow extends StatelessWidget {
       button: true,
       label: label,
       excludeSemantics: true,
+      onTap: onTap,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(6),
@@ -869,14 +873,20 @@ class FocusTile extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text('집중 시간대', style: AppType.text(13, weight: FontWeight.w700)),
-            Swap(
-              value: f?.label ?? '',
+            // 좁은 폰·큰 글씨에서도 두 줄로 넘어가지 않고 한 줄 안에서 작아져요.
+            FittedBox(
+              fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text(
-                f?.label ?? '기록 모으는 중',
-                style: f == null
-                    ? AppType.text(15, weight: FontWeight.w700, color: AppColors.inkMuted)
-                    : AppType.number(24),
+              child: Swap(
+                value: f?.label ?? '',
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  f?.label ?? '기록 모으는 중',
+                  maxLines: 1,
+                  style: f == null
+                      ? AppType.text(15, weight: FontWeight.w700, color: AppColors.inkMuted)
+                      : AppType.number(24),
+                ),
               ),
             ),
             SizedBox(

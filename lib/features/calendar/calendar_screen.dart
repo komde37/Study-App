@@ -286,6 +286,8 @@ class _WeekSwitch extends StatelessWidget {
       button: true,
       label: '$label 보기',
       excludeSemantics: true,
+      // 화면 읽기 프로그램(TalkBack·VoiceOver)으로도 누를 수 있게 동작을 붙여요.
+      onTap: onTap,
       child: Material(
         color: AppColors.tile,
         shape: const StadiumBorder(),
