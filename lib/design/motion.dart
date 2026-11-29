@@ -568,10 +568,13 @@ class SheetDepthEffect extends StatelessWidget {
 
 /// 액션 시트의 항목 하나.
 class SheetAction {
-  const SheetAction(this.label, {this.icon, this.destructive = false, this.selected = false});
+  const SheetAction(this.label, {this.icon, this.color, this.destructive = false, this.selected = false});
 
   final String label;
   final IconData? icon;
+
+  /// 아이콘 색(예: 과목 색 점). 없으면 글자와 같은 색이에요.
+  final Color? color;
 
   /// 지우기처럼 되돌리기 어려운 일. 빨간 글씨예요.
   final bool destructive;
@@ -634,7 +637,10 @@ class _IosActionSheet extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (action?.icon != null) ...[Icon(action!.icon, size: 20, color: color), const SizedBox(width: 8)],
+              if (action?.icon != null) ...[
+                Icon(action!.icon, size: 20, color: action.color ?? color),
+                const SizedBox(width: 8),
+              ],
               Flexible(
                 child: Text(
                   label,
@@ -739,7 +745,7 @@ class _MaterialActionSheet extends StatelessWidget {
                           Icon(
                             actions[i].icon,
                             size: 22,
-                            color: actions[i].destructive ? AppColors.alert : AppColors.ink,
+                            color: actions[i].color ?? (actions[i].destructive ? AppColors.alert : AppColors.ink),
                           ),
                           const SizedBox(width: 14),
                         ],

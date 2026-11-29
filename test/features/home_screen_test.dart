@@ -32,13 +32,15 @@ void main() {
     expect(find.text('기출 2회독'), findsOneWidget);
     expect(find.text('오늘 일정'), findsOneWidget);
     expect(find.text('14–16시'), findsOneWidget);
-    expect(find.text('7:10'), findsOneWidget);
+    // 수면 막대는 채움 위·아래로 글씨를 두 벌 그려서, 화면 읽기 문구로 하나인지 봐요.
+    expect(find.bySemanticsLabel(RegExp('^수면 7:10')), findsOneWidget);
     // 확정 시안의 건강 모듈: 세로 막대 둘, 원 둘, 알약 하나.
     for (final label in ['수면 7:10', '어제 운동', '걸음', '회복']) {
       expect(find.bySemanticsLabel(RegExp('^$label')), findsOneWidget, reason: label);
     }
     expect(find.text('건강 앱'), findsOneWidget);
-    expect(find.text('평소'), findsNWidgets(2));
+    // 막대마다 "평소" 선이 있어요(채움 위·아래 두 벌로 그려서 글자 위젯은 막대마다 둘).
+    expect(find.text('평소'), findsNWidgets(4));
   });
 
   testWidgets('일정 제목을 누르면 과목을 골라 그 과목 할 일만 봐요', (tester) async {
@@ -94,7 +96,7 @@ void main() {
     expect(source.requestCount, 1);
     expect(controller.healthConsent, isTrue);
     expect(find.text('건강 앱 연결'), findsNothing);
-    expect(find.text('7:10'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^수면 7:10')), findsOneWidget);
     expect(find.text('평소와 비슷해요'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

@@ -120,7 +120,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       title: '과목별로 보기',
       actions: [
         SheetAction('전체 일정', icon: Icons.view_agenda_outlined, selected: _selectedSubject == null),
-        for (final s in subjects) SheetAction(s.name, icon: Icons.circle, selected: _selectedSubject == s.id),
+        for (final s in subjects)
+          SheetAction(s.name, icon: Icons.circle, color: s.palette.main, selected: _selectedSubject == s.id),
       ],
     );
     if (picked == null || !mounted) return;

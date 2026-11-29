@@ -174,11 +174,66 @@ class _HealthSlider extends StatelessWidget {
     final fill = h * ratio;
     final u = usual;
     final base = u == null ? null : h * (u / scale).clamp(0.0, 1.0);
-    final topOnFill = fill > h - 64;
-    final tickOnFill = base != null && base < fill;
-    final iconOnFill = fill >= 64;
     // "평소" 글씨가 커져도(시스템 글씨 크기) 줄이 잘리지 않게 칸 높이를 글 높이에 맞춰요.
     final tickH = math.max(16.0, MediaQuery.textScalerOf(context).scale(12) * 1.1 + 2);
+
+    // 글씨·선·아이콘을 두 벌 그려서, 검게 찬 부분에는 흰 벌을, 빈 부분에는 검은 벌을 보여요.
+    // 채움 경계가 글자 한가운데를 지나도 반은 검게, 반은 희게 갈라져서 늘 읽혀요(iOS 제어센터 막대처럼).
+    Widget overlay({required bool onFill}) => Stack(
+      children: [
+        if (base != null)
+          Positioned(
+            left: 14,
+            right: 10,
+            bottom: base - tickH / 2,
+            height: tickH,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    height: 2,
+                    decoration: BoxDecoration(
+                      color: onFill ? const Color(0x99FFFFFF) : AppColors.inkFaint,
+                      borderRadius: BorderRadius.circular(1),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  '평소',
+                  style: AppType.text(
+                    12,
+                    color: onFill ? AppColors.onStrongMuted : AppColors.inkMuted,
+                  ).copyWith(height: 1.1),
+                ),
+              ],
+            ),
+          ),
+        Positioned(
+          top: 14,
+          left: 6,
+          right: 6,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(valueText, style: AppType.number(18, color: onFill ? AppColors.onStrong : AppColors.ink)),
+                const SizedBox(height: 2),
+                Text(kind.label, style: AppType.text(12, color: onFill ? AppColors.onStrongMuted : AppColors.inkMuted)),
+              ],
+            ),
+          ),
+        ),
+        Positioned(
+          bottom: 18,
+          left: 0,
+          right: 0,
+          child: Icon(kind.icon, size: 24, color: onFill ? tint : AppColors.ink),
+        ),
+      ],
+    );
+
     final slider = Material(
       color: AppColors.tile,
       shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(w / 2)),
@@ -194,62 +249,11 @@ class _HealthSlider extends StatelessWidget {
               height: fill,
               child: const ColoredBox(color: AppColors.strong),
             ),
-            if (base != null)
-              Positioned(
-                left: 14,
-                right: 10,
-                bottom: base - tickH / 2,
-                height: tickH,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        height: 2,
-                        decoration: BoxDecoration(
-                          color: tickOnFill ? const Color(0x99FFFFFF) : AppColors.inkFaint,
-                          borderRadius: BorderRadius.circular(1),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      '평소',
-                      style: AppType.text(
-                        12,
-                        color: tickOnFill ? AppColors.onStrongMuted : AppColors.inkMuted,
-                      ).copyWith(height: 1.1),
-                    ),
-                  ],
-                ),
-              ),
-            Positioned(
-              top: 14,
-              left: 6,
-              right: 6,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(valueText, style: AppType.number(18, color: topOnFill ? AppColors.onStrong : AppColors.ink)),
-                    const SizedBox(height: 2),
-                    Text(
-                      kind.label,
-                      style: AppType.text(12, color: topOnFill ? AppColors.onStrongMuted : AppColors.inkMuted),
-                    ),
-                  ],
-                ),
-              ),
+            Positioned.fill(
+              child: ClipRect(clipper: _Band(0, h - fill), child: overlay(onFill: false)),
             ),
-            Positioned(
-              bottom: 18,
-              left: 0,
-              right: 0,
-              child: TweenAnimationBuilder<Color?>(
-                tween: ColorTween(end: iconOnFill ? tint : AppColors.ink),
-                duration: Motion.of(context, Motion.short),
-                builder: (context, color, _) => Icon(kind.icon, size: 24, color: color),
-              ),
+            Positioned.fill(
+              child: ClipRect(clipper: _Band(h - fill, h), child: overlay(onFill: true)),
             ),
           ],
         ),
@@ -364,9 +368,10 @@ class _HealthPill extends StatelessWidget {
                     Swap(
                       value: status,
                       alignment: Alignment.centerLeft,
+                      // 좁은 폰(360)에서는 두 줄로 내려써요.
                       child: Text(
                         status,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: AppType.text(12, color: AppColors.inkMuted),
                       ),
@@ -386,4 +391,18 @@ class _HealthPill extends StatelessWidget {
       child: onTap == null ? pill : Pressable(child: pill),
     );
   }
+}
+
+/// 위에서 [top]부터 [bottom]까지 가로 띠만 보이게 잘라요.
+class _Band extends CustomClipper<Rect> {
+  const _Band(this.top, this.bottom);
+
+  final double top;
+  final double bottom;
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(0, top, size.width, bottom);
+
+  @override
+  bool shouldReclip(_Band old) => old.top != top || old.bottom != bottom;
 }
