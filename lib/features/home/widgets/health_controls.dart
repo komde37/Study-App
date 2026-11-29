@@ -156,6 +156,8 @@ class _HealthSlider extends StatelessWidget {
       button: onTap != null,
       label: '${kind.spokenLabel} $valueText, ${healthTrendWords(trend)}',
       excludeSemantics: true,
+      // 화면 읽기 프로그램(TalkBack·VoiceOver)으로도 누를 수 있게 동작을 붙여요.
+      onTap: onTap,
       child: LayoutBuilder(
         builder: (context, c) => TweenAnimationBuilder<double>(
           // 처음엔 바닥에서 차오르고, 값이 바뀌면 그 높이까지 부드럽게 움직여요.
@@ -323,6 +325,7 @@ class _HealthCircle extends StatelessWidget {
       button: onTap != null,
       label: '${kind.spokenLabel} $valueText, ${healthTrendWords(trend)}',
       excludeSemantics: true,
+      onTap: onTap,
       child: onTap == null ? circle : Pressable(scale: 0.92, child: circle),
     );
   }
@@ -388,6 +391,7 @@ class _HealthPill extends StatelessWidget {
       button: onTap != null,
       label: '건강 앱, $status',
       excludeSemantics: true,
+      onTap: onTap,
       child: onTap == null ? pill : Pressable(child: pill),
     );
   }

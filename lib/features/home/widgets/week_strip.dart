@@ -83,6 +83,8 @@ class _Day extends StatelessWidget {
       selected: selected,
       label: '${date.month}월 ${date.day}일 $weekdayName요일, 달성 ${(progress * 100).round()}%',
       excludeSemantics: true,
+      // 화면 읽기 프로그램(TalkBack·VoiceOver)으로도 누를 수 있게 동작을 붙여요.
+      onTap: onTap,
       child: Pressable(
         scale: 0.88,
         child: InkResponse(

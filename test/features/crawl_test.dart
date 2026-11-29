@@ -1,0 +1,198 @@
+import 'dart:io';
+import 'dart:ui' show Tristate;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart' show FontLoader;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:study_planner/app/app.dart';
+import 'package:study_planner/app/home_controller.dart';
+import 'package:study_planner/data/health/health_source.dart';
+import 'package:study_planner/data/study/study_repository.dart';
+import 'package:study_planner/domain/models.dart';
+
+import '../support/fake_health_source.dart';
+
+/// 다섯 탭에서 누를 수 있는 것(화면 읽기 프로그램이 "버튼"으로 알려 주는 것)을 하나씩 다 눌러 봐요.
+/// 누를 때마다 오류나 넘침이 없는지 보고, 열린 창(시트·대화상자·화면)이 있으면 그 안의 것도 한 번씩 눌러 봐요.
+///
+/// 안드로이드와 iOS 모양, 보통 글씨와 큰 글씨(1.3배)에서 각각 돌려요.
+void main() {
+  final today = DateTime(2026, 11, 28);
+  const tabs = ['홈', '캘린더', '타이머', '건강', '목표'];
+
+  // 테스트 글꼴은 숫자를 정사각형으로 그려서 실제보다 훨씬 넓어요. 앱에 넣은 숫자 글꼴을 실제로 읽어요.
+  setUpAll(() async {
+    final bytes = File('assets/fonts/SpaceGrotesk-Variable.ttf').readAsBytesSync();
+    await (FontLoader('SpaceGrotesk')..addFont(Future.value(ByteData.view(bytes.buffer)))).load();
+  });
+
+  Future<HomeController> seed(WidgetTester tester, DateTime Function() clock) async {
+    final db = memoryDb();
+    addTearDown(db.close);
+    final c = controllerWith(
+      FakeHealthSource(state: HealthAccess.granted, samples: lastNight(today, sleepMinutes: 545, hrv: 66)),
+      clock: clock,
+      db: db,
+      calendar: FakeCalendarSource(
+        events: [
+          CalendarEvent(id: 'job', title: '편의점 알바', start: DateTime(2026, 11, 28, 18), end: DateTime(2026, 11, 28, 22)),
+          CalendarEvent(
+            id: 'camp',
+            title: '기숙 캠프',
+            start: DateTime(2026, 11, 29),
+            end: DateTime(2026, 11, 30),
+            allDay: true,
+          ),
+        ],
+      ),
+    );
+    await tester.runAsync(() async {
+      final repo = StudyRepository(db);
+      await repo.setExam('9급 공무원', DateTime(2027, 3, 20));
+      final law = await repo.addSubject(name: '행정법', dailyGoalMinutes: 120);
+      final eng = await repo.addSubject(name: '영어', dailyGoalMinutes: 60);
+      await repo.addSubject(name: '국어', dailyGoalMinutes: 60);
+      await repo.addTask(subjectId: law.id, title: '행정법 기출 2회독', day: today, start: DateTime(2026, 11, 28, 16));
+      await repo.addTask(subjectId: law.id, title: '판례 요약 30개', day: today, start: DateTime(2026, 11, 28, 17));
+      await repo.addTask(subjectId: eng.id, title: '영어 단어 Day 23', day: today);
+      await repo.addTask(
+        subjectId: eng.id,
+        title: '독해 2지문',
+        day: DateTime(2026, 11, 30),
+        start: DateTime(2026, 11, 30, 9),
+      );
+      for (var i = 7; i >= 1; i--) {
+        await repo.startTimer(subjectId: law.id, now: DateTime(2026, 11, 28 - i, 14));
+        await repo.stopTimer(DateTime(2026, 11, 28 - i, 15, 30));
+      }
+      await repo.startTimer(subjectId: eng.id, now: DateTime(2026, 11, 28, 9));
+      await repo.stopTimer(DateTime(2026, 11, 28, 9, 40));
+      await c.refresh();
+    });
+    return c;
+  }
+
+  for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+    for (final scale in [1.0, 1.3]) {
+      testWidgets('누를 수 있는 것을 하나씩 다 눌러도 오류·넘침이 없어요(${platform.name}, 글씨 $scale배)', (tester) async {
+        debugDefaultTargetPlatformOverride = platform;
+        tester.view.physicalSize = const Size(360, 780) * 3;
+        tester.view.devicePixelRatio = 3;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final handle = tester.ensureSemantics();
+
+        var now = DateTime(2026, 11, 28, 14, 10);
+        final c = await seed(tester, () => now);
+        await tester.pumpWidget(StudyPlannerApp(controller: c));
+        await tester.pumpAndSettle();
+
+        final problems = <String>[];
+        var pressed = 0;
+
+        Future<void> settle() async {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+          await tester.pumpAndSettle();
+        }
+
+        NavigatorState nav() => tester.state<NavigatorState>(find.byType(Navigator).first);
+
+        Future<void> closeRoutes() async {
+          for (var i = 0; i < 4 && nav().canPop(); i++) {
+            nav().pop();
+            await settle();
+          }
+        }
+
+        Future<void> goTo(String tab) async {
+          await closeRoutes();
+          tester.semantics.tap(
+            find.semantics.byPredicate((n) => n.label == tab && n.getSemanticsData().hasAction(SemanticsAction.tap)),
+          );
+          await settle();
+        }
+
+        /// "버튼"이라고 알려 주면서 화면 읽기 프로그램으로 누를 수 없는 것.
+        void checkButtonsTappable(String where) {
+          for (final node in find.semantics.byFlag(SemanticsFlag.isButton).evaluate()) {
+            final data = node.getSemanticsData();
+            if (data.flagsCollection.isEnabled == Tristate.isFalse) continue;
+            if (!data.hasAction(SemanticsAction.tap)) {
+              problems.add('$where › "${node.label}" 버튼인데 화면 읽기로 누를 수 없어요');
+            }
+          }
+        }
+
+        /// 지금 화면에서 누를 수 있는 것: (동작, 이름, 같은 이름 중 몇 번째).
+        List<(SemanticsAction, String, int)> targets({bool skipTabs = true}) {
+          final seen = <String, int>{};
+          final out = <(SemanticsAction, String, int)>[];
+          for (final action in [SemanticsAction.tap, SemanticsAction.longPress]) {
+            for (final node in find.semantics.byAction(action).evaluate()) {
+              final label = node.label;
+              if (skipTabs && tabs.contains(label)) continue;
+              final key = '${action.name}|$label';
+              final i = seen[key] = (seen[key] ?? -1) + 1;
+              out.add((action, label, i));
+            }
+          }
+          return out;
+        }
+
+        Future<bool> press((SemanticsAction, String, int) t, String where) async {
+          final (action, label, i) = t;
+          final matches = find.semantics.byPredicate(
+            (n) => n.label == label && n.getSemanticsData().hasAction(action) && !(tabs.contains(label)),
+          );
+          if (matches.evaluate().length <= i) return false;
+          try {
+            tester.semantics.performAction(matches.at(i), action);
+            pressed++;
+            await settle();
+          } catch (e) {
+            problems.add('$where › "$label"(${action.name}) 누를 때: $e');
+          }
+          final err = tester.takeException();
+          if (err != null) problems.add('$where › "$label"(${action.name}) 뒤: $err');
+          return true;
+        }
+
+        for (final tab in tabs) {
+          await goTo(tab);
+          checkButtonsTappable(tab);
+          for (final t in targets()) {
+            await goTo(tab);
+            final routesBefore = nav().canPop();
+            if (!await press(t, tab)) continue;
+            // 새 창이 열렸으면 그 안의 것도 하나씩 눌러 봐요(창은 매번 다시 열어요).
+            if (!routesBefore && nav().canPop()) {
+              checkButtonsTappable('$tab › "${t.$2}"');
+              final inner = targets(skipTabs: false);
+              for (final u in inner) {
+                await goTo(tab);
+                if (!await press(t, tab)) break;
+                if (!nav().canPop()) break;
+                await press(u, '$tab › "${t.$2}"');
+              }
+            }
+          }
+          // 시간이 흘러도(타이머가 돌아도) 괜찮은지 1분 넘겨 봐요.
+          now = now.add(const Duration(minutes: 1));
+          await tester.pump(const Duration(minutes: 1));
+          await settle();
+          final err = tester.takeException();
+          if (err != null) problems.add('$tab › 1분 뒤: $err');
+        }
+
+        await closeRoutes();
+        handle.dispose();
+        debugDefaultTargetPlatformOverride = null;
+        expect(pressed, greaterThan(40), reason: '충분히 많이 눌러 봤는지');
+        expect(problems.toSet().toList(), isEmpty, reason: problems.toSet().join('\n'));
+      });
+    }
+  }
+}
