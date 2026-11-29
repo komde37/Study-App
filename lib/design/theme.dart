@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
 import 'tokens.dart';
@@ -23,7 +24,9 @@ ThemeData buildAppTheme() {
     colorScheme: scheme,
     scaffoldBackgroundColor: AppColors.background,
     splashFactory: InkRipple.splashFactory,
-    textTheme: Typography.blackMountainView.apply(bodyColor: AppColors.ink, displayColor: AppColors.ink),
+    // 글꼴 바탕은 OS를 따라요: 안드로이드는 Roboto 계열, iOS는 시스템 글꼴(San Francisco, 한글은 Apple SD Gothic Neo).
+    textTheme: (defaultTargetPlatform == TargetPlatform.iOS ? Typography.blackCupertino : Typography.blackMountainView)
+        .apply(bodyColor: AppColors.ink, displayColor: AppColors.ink),
     timePickerTheme: TimePickerThemeData(
       backgroundColor: AppColors.background,
       shape: dialogShape,
