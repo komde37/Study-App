@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' show Tristate;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_test/flutter_test.dart';
@@ -74,11 +75,19 @@ void main() {
     return c;
   }
 
-  for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
-    for (final scale in [1.0, 1.3]) {
-      testWidgets('누를 수 있는 것을 하나씩 다 눌러도 오류·넘침이 없어요(${platform.name}, 글씨 $scale배)', (tester) async {
+  // (OS, 화면 크기, 글씨 배율): 흔한 안드로이드, 키가 작은 안드로이드, 요즘 iPhone, iPhone SE.
+  const variants = [
+    (TargetPlatform.android, Size(360, 780), 1.0),
+    (TargetPlatform.android, Size(360, 640), 1.3),
+    (TargetPlatform.iOS, Size(393, 852), 1.0),
+    (TargetPlatform.iOS, Size(375, 667), 1.3),
+  ];
+  for (final (platform, size, scale) in variants) {
+    {
+      testWidgets('누를 수 있는 것을 하나씩 다 눌러도 오류·넘침·잘린 글자가 없어요'
+          '(${platform.name} ${size.width.toInt()}×${size.height.toInt()}, 글씨 $scale배)', (tester) async {
         debugDefaultTargetPlatformOverride = platform;
-        tester.view.physicalSize = const Size(360, 780) * 3;
+        tester.view.physicalSize = size * 3;
         tester.view.devicePixelRatio = 3;
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         addTearDown(tester.view.reset);
@@ -113,6 +122,21 @@ void main() {
             find.semantics.byPredicate((n) => n.label == tab && n.getSemanticsData().hasAction(SemanticsAction.tap)),
           );
           await settle();
+        }
+
+        /// 칸 높이에 눌려 줄 중간이 잘린 글. 말줄임하는 글(maxLines)은 그 줄 수까지의 높이와 비교해요.
+        void checkClipped(String where) {
+          // 플러터 기본 날짜·시간 고르기 창은 테스트 글꼴(글자마다 정사각형)에서만 숫자가 칸을 넘어요. 빼고 봐요.
+          if (find.byType(DatePickerDialog).evaluate().isNotEmpty ||
+              find.byType(TimePickerDialog).evaluate().isNotEmpty) {
+            return;
+          }
+          for (final p in tester.allRenderObjects.whereType<RenderParagraph>()) {
+            if (!p.hasSize || !p.attached) continue;
+            if (p.size.height + 0.5 < p.getMaxIntrinsicHeight(p.size.width)) {
+              problems.add('$where › 글자가 잘려요: "${p.text.toPlainText()}"');
+            }
+          }
         }
 
         /// "버튼"이라고 알려 주면서 화면 읽기 프로그램으로 누를 수 없는 것.
@@ -157,6 +181,7 @@ void main() {
           }
           final err = tester.takeException();
           if (err != null) problems.add('$where › "$label"(${action.name}) 뒤: $err');
+          checkClipped('$where › "$label"(${action.name}) 뒤');
           return true;
         }
 
