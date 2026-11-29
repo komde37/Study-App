@@ -88,10 +88,14 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
       },
       onPointerUp: (_) => _press(false),
       onPointerCancel: (_) => _press(false),
-      child: AnimatedBuilder(
-        animation: c,
-        builder: (context, child) => Transform.scale(scale: c.value, child: child),
-        child: widget.child,
+      // 눌리는 동안 크기만 바뀌고 안쪽 그림은 그대로 다시 써요. 바깥 층은 크기 변화가 화면 나머지를
+      // 다시 그리게 하지 않게, 안쪽 층은 타일 내용을 매 프레임 다시 그리지 않게 해요(넘기며 누를 때 버벅임 방지).
+      child: RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: c,
+          builder: (context, child) => Transform.scale(scale: c.value, child: child),
+          child: RepaintBoundary(child: widget.child),
+        ),
       ),
     );
   }

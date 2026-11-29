@@ -71,4 +71,51 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   }
+
+  testWidgets('페이지를 넘기는 동안 탭 바는 캡슐과 아이콘만 다시 그려요', (tester) async {
+    tester.view.physicalSize = const Size(390, 844) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final db = memoryDb();
+    addTearDown(db.close);
+    final c = controllerWith(
+      FakeHealthSource(state: HealthAccess.granted, samples: lastNight(today, sleepMinutes: 500, hrv: 60)),
+      clock: () => DateTime(2026, 11, 28, 14, 10),
+      db: db,
+    );
+    await tester.runAsync(() async {
+      final repo = StudyRepository(db);
+      final law = await repo.addSubject(name: '행정법', dailyGoalMinutes: 120);
+      await repo.addTask(subjectId: law.id, title: '기출', day: today, start: DateTime(2026, 11, 28, 16));
+      await c.refresh();
+    });
+    await tester.pumpWidget(StudyPlannerApp(controller: c));
+    await tester.pumpAndSettle();
+
+    var tabBarWrappers = 0;
+    var allPaints = 0;
+    debugProfilePaintsEnabled = true;
+    debugOnProfilePaint = (ro) {
+      allPaints++;
+      // 탭 버튼을 감싼 말풍선(Tooltip)은 넘기는 동안 바뀌지 않아요.
+      if ((ro.debugCreator?.toString() ?? '').startsWith('Tooltip')) tabBarWrappers++;
+    };
+    addTearDown(() {
+      debugProfilePaintsEnabled = false;
+      debugOnProfilePaint = null;
+    });
+    final g = await tester.startGesture(const Offset(350, 400));
+    for (var i = 0; i < 20; i++) {
+      await g.moveBy(const Offset(-12, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await g.up();
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(tabBarWrappers, 0, reason: '버튼 틀은 그대로 두고 캡슐·아이콘만 다시 그려요');
+    // 지금은 약 1,000~1,500번이고, 탭 바 전체를 매 프레임 다시 그리면 6,000번이 넘어요.
+    expect(allPaints, lessThan(3500));
+    await tester.pumpWidget(const SizedBox());
+  });
 }
