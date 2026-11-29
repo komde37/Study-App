@@ -12,28 +12,43 @@ import '../data/reminders/reminder_scheduler.dart';
 import '../data/study/study_repository.dart';
 import '../domain/schedule_changes.dart';
 
-/// 백그라운드에서 일정 변경을 확인하는 작업 이름.
+/// 백그라운드에서 일정 변경을 확인하는 작업 이름(안드로이드 WorkManager).
 const scheduleCheckTask = 'schedule-check';
 
+/// iOS의 같은 작업 이름(BGTaskScheduler). Info.plist의 BGTaskSchedulerPermittedIdentifiers,
+/// AppDelegate.swift의 등록과 글자 하나까지 같아야 해요.
+const iosScheduleCheckTask = 'kr.komde.study_planner.schedule-check';
+
 /// 안드로이드는 주기 작업이 15분보다 짧을 수 없어요. 배터리를 생각해서 30분마다 해요.
+/// iOS는 언제 돌릴지 시스템이 정하고, 우리는 "30분 뒤부터 돌려도 돼요"만 알려요.
 const scheduleCheckEvery = Duration(minutes: 30);
 
 /// 같은 변경을 두 번 알리지 않으려고 마지막으로 알린 것을 적어 둬요.
 const notifiedChangesKey = 'schedule.notified';
 
-/// 앱을 열 때 한 번 불러서 백그라운드 확인을 등록해요. 이미 있으면 그대로 둬요.
+/// 앱을 열 때 한 번 불러서 백그라운드 확인을 등록해요.
 ///
-/// iOS는 BGTaskScheduler 설정(Info.plist, AppDelegate)을 하고 나서 켜요. 지금은 안드로이드만이에요.
+/// - 안드로이드: 30분 주기 작업. 이미 있으면 그대로 둬요.
+/// - iOS: 앱 새로 고침 작업(BGAppRefreshTask). 실행 시각은 iOS가 사용 습관을 보고 정해요.
+///   iOS 쪽 설정(Info.plist의 허용 이름·백그라운드 모드, AppDelegate의 등록)은 iOS 브랜치의 ios/ 폴더에 있어요.
 Future<void> registerBackgroundCheck() async {
-  if (!Platform.isAndroid) return;
+  if (!Platform.isAndroid && !Platform.isIOS) return;
   try {
     await Workmanager().initialize(backgroundDispatcher);
-    await Workmanager().registerPeriodicTask(
-      scheduleCheckTask,
-      scheduleCheckTask,
-      frequency: scheduleCheckEvery,
-      existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
-    );
+    if (Platform.isIOS) {
+      await Workmanager().registerPeriodicTask(
+        iosScheduleCheckTask,
+        iosScheduleCheckTask,
+        initialDelay: scheduleCheckEvery,
+      );
+    } else {
+      await Workmanager().registerPeriodicTask(
+        scheduleCheckTask,
+        scheduleCheckTask,
+        frequency: scheduleCheckEvery,
+        existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
+      );
+    }
   } catch (e, st) {
     debugPrint('백그라운드 확인을 등록하지 못했어요: $e\n$st');
   }

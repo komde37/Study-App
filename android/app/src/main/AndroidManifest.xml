@@ -11,9 +11,12 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
 
+    <!-- enableOnBackInvokedCallback: 안드로이드 13~15에서도 뒤로 가기 제스처를 미리 보여 줘요(예측형 뒤로 가기).
+         홈이 아닌 탭에서는 홈으로, 홈에서는 앱이 줄어들며 나가는 모습이 손가락을 따라가요. 16부터는 기본으로 켜져요. -->
     <application
         android:label="수험 플래너"
         android:name="${applicationName}"
+        android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:fullBackupContent="false"
