@@ -83,9 +83,7 @@ class TimerScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpace.section),
                     // 재기 시작하면 위 칸이 화면 폭 시계로 커지고, 멈추면 다시 두 칸으로 접혀요.
-                    AnimatedSize(
-                      duration: Motion.of(context, Motion.medium),
-                      curve: Motion.emphasized,
+                    SmoothSize(
                       alignment: Alignment.topCenter,
                       child: AnimatedSwitcher(
                         duration: Motion.of(context, Motion.medium),

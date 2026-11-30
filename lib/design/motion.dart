@@ -271,6 +271,23 @@ class CountUp extends StatelessWidget {
   }
 }
 
+/// 크기가 바뀌면 부드럽게 늘어나고 줄어들어요(AnimatedSize). "동작 줄이기"를 켜면 바로 바뀌어요.
+///
+/// AnimatedSize에 시간 0을 주면 배치하는 도중 스스로를 다시 바꾸게 돼서 Flutter가 오류를 내요.
+/// 그래서 동작 줄이기에서는 AnimatedSize를 아예 쓰지 않아요.
+class SmoothSize extends StatelessWidget {
+  const SmoothSize({super.key, required this.child, this.alignment = Alignment.center});
+
+  final Widget child;
+  final Alignment alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    if (Motion.reduced(context)) return child;
+    return AnimatedSize(duration: Motion.medium, curve: Motion.emphasized, alignment: alignment, child: child);
+  }
+}
+
 /// 열쇠(Key)가 붙은 자식들이 들어오고 나갈 때 높이가 부드럽게 펼쳐지고 접혀요.
 class AnimatedKeyedColumn extends StatefulWidget {
   const AnimatedKeyedColumn({super.key, required this.children});
