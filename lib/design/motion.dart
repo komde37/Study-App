@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/physics.dart';
+import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:material_ui/material_ui.dart';
 
 import 'tokens.dart';
@@ -460,11 +461,28 @@ class CollapsingTitle extends StatefulWidget {
 class _CollapsingTitleState extends State<CollapsingTitle> {
   double t = 0;
 
+  /// 배치 도중 받은 알림이면 이번 프레임이 끝난 뒤에 반영할 값.
+  double? _pending;
+
   bool _onScroll(ScrollNotification n) {
     if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
     final next = ((n.metrics.pixels - 20) / 28).clamp(0.0, 1.0);
     if ((next - t).abs() > 0.01 || (next == 0 && t != 0) || (next == 1 && t != 1)) {
-      setState(() => t = next);
+      // iOS 고무줄 스크롤이 튕겨 돌아오는 중에 내용 길이가 바뀌면, 화면을 배치하는 도중에 스크롤 알림이 와요.
+      // 그때 바로 다시 그리기를 요청하면 안 돼서, 이번 프레임이 끝난 뒤에 반영해요.
+      if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+        final first = _pending == null;
+        _pending = next;
+        if (first) {
+          SchedulerBinding.instance.addPostFrameCallback((_) {
+            final v = _pending;
+            _pending = null;
+            if (mounted && v != null && v != t) setState(() => t = v);
+          });
+        }
+      } else {
+        setState(() => t = next);
+      }
     }
     return false;
   }

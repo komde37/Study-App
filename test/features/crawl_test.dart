@@ -149,6 +149,8 @@ void main() {
     (TargetPlatform.android, Size(360, 780), 1.0, '빈 상태'),
     (TargetPlatform.iOS, Size(375, 667), 1.3, '최대치'),
     (TargetPlatform.android, Size(360, 640), 1.3, '최대치'),
+    // iPad는 돌릴 수 있어요(iPhone은 세로 고정).
+    (TargetPlatform.iOS, Size(1024, 768), 1.3, '최대치'),
   ];
   for (final (platform, size, scale, data) in variants) {
     {
