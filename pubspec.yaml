@@ -1,0 +1,36 @@
+name: study_planner
+description: "수험생을 위한 스케줄 + 건강 데이터 개인화 앱"
+publish_to: 'none'
+
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  device_calendar_plus: ^0.12.0
+  drift: ^2.35.4
+  drift_flutter: ^0.3.1
+  flutter:
+    sdk: flutter
+  flutter_local_notifications: ^23.0.4
+  health: ^14.0.0
+  material_ui: ^1.1.0
+  timezone: ^0.11.2
+  workmanager: ^0.10.10
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  drift_dev: ^2.35.3
+  build_runner: ^2.17.1
+
+flutter:
+  uses-material-design: true
+
+  # 숫자용 글꼴(SIL OFL 1.1, assets/fonts/OFL.txt). 한글은 기기 기본 글꼴을 써요.
+  fonts:
+    - family: SpaceGrotesk
+      fonts:
+        - asset: assets/fonts/SpaceGrotesk-Variable.ttf

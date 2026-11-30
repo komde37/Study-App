@@ -1,0 +1,73 @@
+name: Flutter 검사
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# 같은 브랜치에 새로 올리면 이전 실행은 멈춰요(무료 실행 시간 아끼기).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: 코드 검사와 테스트
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  apk:
+    name: 안드로이드 APK 빌드
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+          channel: stable
+          cache: true
+      # 같은 서명 키를 계속 써야 새 APK를 지우지 않고 덮어 설치할 수 있어요.
+      # 테스트용 키라 저장소에는 넣지 않고 Actions 캐시에만 둬요.
+      - name: 테스트 서명 키 가져오기
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
+      - name: 테스트 서명 키가 없으면 만들기
+        run: |
+          if [ ! -f ~/.android/debug.keystore ]; then
+            mkdir -p ~/.android
+            keytool -genkeypair -v -keystore ~/.android/debug.keystore \
+              -storepass android -keypass android -alias androiddebugkey \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+      # health 패키지가 API 37로 빌드해야 해요. 러너에 없으면 Gradle이 받아 오도록 라이선스만 미리 동의해요.
+      - name: Android SDK 라이선스 동의
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" --list 2>/dev/null | grep -E "platforms;android-3[6-9]" | sort -u || true
+      - run: flutter pub get
+      # 빌드 번호(실행 번호-커밋 앞 7자리)를 넣어서, 앱의 개인정보 처리 안내 맨 아래에서 어느 빌드인지 볼 수 있어요.
+      - run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=APP_BUILD=${{ github.run_number }}-${GITHUB_SHA::7}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: study-planner-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14

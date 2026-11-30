@@ -1,0 +1,257 @@
+import '../../data/calendar/calendar_source.dart';
+import '../../data/health/health_source.dart';
+import '../../data/sample_data.dart';
+import '../../data/study/study_repository.dart';
+import '../../design/tokens.dart';
+import '../../domain/condition_score.dart';
+import '../../domain/focus_window.dart';
+import '../../domain/goal_nudge.dart';
+import '../../domain/health_days.dart';
+import '../../domain/models.dart';
+import '../../domain/now_task.dart';
+import '../../domain/study_stats.dart' as stats;
+
+/// 홈 화면이 그리는 데 필요한 값 묶음. 화면은 계산하지 않고 이것만 읽어요.
+class HomeViewData {
+  HomeViewData({
+    required this.now,
+    required this.exam,
+    required this.accent,
+    required this.subjects,
+    required this.tasks,
+    required this.events,
+    required this.studiedMinutes,
+    required this.focusMinutesByHour,
+    required this.weekProgress,
+    required this.todayHealth,
+    required this.condition,
+    this.healthAccess = HealthAccess.granted,
+    this.healthFailed = false,
+    this.running,
+    this.editable = false,
+    this.calendarAccess,
+    this.changeCount = 0,
+    this.todayGoalFactor = 1,
+    this.goalNudge,
+    this.remindersOff = false,
+  }) : focus = bestFocusWindow(focusMinutesByHour);
+
+  factory HomeViewData.sample({SampleData? source, AccentColor accent = AccentColor.blue}) {
+    final s = source ?? SampleData();
+    return HomeViewData(
+      now: s.today,
+      exam: ExamInfo(name: s.examName, date: s.examDate),
+      accent: accent,
+      subjects: s.subjects,
+      tasks: s.tasks,
+      events: s.events,
+      studiedMinutes: s.studiedMinutes,
+      focusMinutesByHour: s.focusMinutesByHour,
+      weekProgress: s.weekProgress,
+      todayHealth: s.todayHealth,
+      condition: computeCondition(today: s.todayHealth, history: s.healthHistory),
+    );
+  }
+
+  /// 실제 앱. 공부 쪽은 휴대폰 안 데이터베이스에서, 건강 값은 건강앱에서 와요.
+  ///
+  /// [healthAccess], [calendarAccess]가 null이면 아직 확인 중이에요.
+  factory HomeViewData.live({
+    required DateTime now,
+    required StudyState study,
+    required HealthAccess? healthAccess,
+    bool healthFailed = false,
+    HealthSnapshot? health,
+    List<CalendarEvent> events = const [],
+    CalendarAccess? calendarAccess,
+    int changeCount = 0,
+    bool remindersOff = false,
+  }) {
+    final h = health ?? const HealthSnapshot(today: DailyHealth(), history: []);
+    final today = DateTime(now.year, now.month, now.day);
+    return HomeViewData(
+      now: now,
+      exam: study.exam,
+      accent: study.accent,
+      subjects: study.subjects,
+      tasks: study.tasks,
+      events: events,
+      studiedMinutes: stats.studiedMinutesOn(today, study.sessions, now),
+      focusMinutesByHour: stats.focusMinutesByHour(study.sessions, now),
+      weekProgress: stats.weekProgress(
+        study.sessions,
+        stats.weekStartOf(now),
+        study.dailyGoalMinutes,
+        now,
+        adjustByDay: study.goalAdjust,
+      ),
+      todayHealth: h.today,
+      condition: h.condition,
+      healthAccess: healthAccess,
+      healthFailed: healthFailed && health == null,
+      running: study.running,
+      editable: true,
+      calendarAccess: calendarAccess,
+      changeCount: changeCount,
+      todayGoalFactor: study.dailyGoalMinutes > 0 ? study.goalOn(today) / study.dailyGoalMinutes : 1,
+      goalNudge: study.suggestGoals && !study.answeredNudgeOn(today) ? goalNudgeFor(h.condition.score) : null,
+      remindersOff: remindersOff,
+    );
+  }
+
+  final DateTime now;
+
+  /// 시험을 아직 정하지 않았으면 null.
+  final ExamInfo? exam;
+  final AccentColor accent;
+  final List<Subject> subjects;
+  final List<StudyTask> tasks;
+  final List<CalendarEvent> events;
+  final Map<String, int> studiedMinutes;
+  final List<int> focusMinutesByHour;
+  final List<double> weekProgress;
+  final DailyHealth todayHealth;
+  final ConditionResult condition;
+  final FocusWindow? focus;
+  final HealthAccess? healthAccess;
+
+  /// 지금 재고 있는 타이머.
+  final StudySession? running;
+
+  /// 할 일, 과목, 시험을 고칠 수 있는지. 시안 비교용 예시 데이터는 고칠 수 없어요.
+  final bool editable;
+
+  /// 휴대폰 캘린더를 읽을 수 있는지. 예시 데이터는 null이에요.
+  final CalendarAccess? calendarAccess;
+
+  /// 일정이 바뀌어서 옮길지 물어볼 할 일 수.
+  final int changeCount;
+
+  /// 오늘 과목 목표에 곱할 값. 컨디션 제안으로 오늘 목표를 늘리거나 줄였으면 1이 아니에요.
+  final double todayGoalFactor;
+
+  /// 아직 답하지 않은 컨디션 제안(오늘 목표 30분 늘리기·줄이기).
+  final GoalNudge? goalNudge;
+
+  /// 울릴 할 일 알림이 있는데 휴대폰 설정에서 알림이 꺼져 있어요.
+  final bool remindersOff;
+
+  /// 과목의 오늘 목표(분). 컨디션 제안을 반영해 비율대로 나눠요.
+  int todayGoalOf(Subject s) => (s.dailyGoalMinutes * todayGoalFactor).round();
+
+  /// 오늘 하루 목표(분).
+  int get todayGoal => subjects.fold(0, (sum, s) => sum + todayGoalOf(s));
+
+  /// "오늘 일정" 타일 아래에 보여 줄 캘린더 연결 안내. 연결됐거나 확인 중이면 null.
+  String? get calendarPrompt => switch (calendarAccess) {
+    CalendarAccess.notAsked => '캘린더 일정 불러오기',
+    CalendarAccess.denied => '캘린더 권한 켜기',
+    CalendarAccess.granted || null => null,
+  };
+
+  /// [day]와 겹치는 캘린더 일정.
+  List<CalendarEvent> eventsOn(DateTime day) => [
+    for (final e in events)
+      if (e.touches(day)) e,
+  ];
+
+  /// [day]에 할 일을 붙일 수 있는 일정: 그날 시작하는 일정만(종일 일정과 전날부터 이어지는 일정 빼고).
+  List<CalendarEvent> linkableEventsOn(DateTime day) => [
+    for (final e in eventsOn(day))
+      if (!e.allDay && e.start.year == day.year && e.start.month == day.month && e.start.day == day.day) e,
+  ];
+
+  DateTime get today => DateTime(now.year, now.month, now.day);
+
+  /// [day]의 할 일. 데이터에는 이번 주 할 일이 다 들어 있어요.
+  List<StudyTask> tasksOn(DateTime day) {
+    final d = DateTime(day.year, day.month, day.day);
+    return [
+      for (final t in tasks)
+        if (t.onDay == d) t,
+    ];
+  }
+
+  /// 숨긴 과목의 할 일처럼 과목을 못 찾으면 null.
+  Subject? subjectOrNull(String id) => subjects.where((s) => s.id == id).firstOrNull;
+
+  /// 건강 기록을 읽다가 실패했고 보여 줄 값도 없어요.
+  final bool healthFailed;
+
+  /// 건강 값 대신 보여 줄 안내. null이면 값을 그대로 보여 줘요.
+  String? get healthPrompt {
+    if (healthFailed) return '다시 불러오기';
+    return switch (healthAccess) {
+      HealthAccess.granted => null,
+      HealthAccess.needsPermission => '건강 앱 연결',
+      HealthAccess.needsInstall => 'Health Connect 설치',
+      HealthAccess.unsupported => '건강 앱 없음',
+      null => '확인하는 중',
+    };
+  }
+
+  /// 안내를 눌러서 할 수 있는 일이 있는지.
+  bool get healthPromptTappable =>
+      healthFailed || healthAccess == HealthAccess.needsPermission || healthAccess == HealthAccess.needsInstall;
+
+  Subject subject(String id) => subjects.firstWhere((s) => s.id == id);
+
+  /// 과목별 오늘 진행률(0~1).
+  double progressOf(String subjectId) {
+    final goal = todayGoalOf(subject(subjectId));
+    if (goal <= 0) return 1;
+    return ((studiedMinutes[subjectId] ?? 0) / goal).clamp(0.0, 1.0);
+  }
+
+  Map<String, double> get progressBySubject => {for (final s in subjects) s.id: progressOf(s.id)};
+
+  StudyTask? nowTask(List<StudyTask> currentTasks) =>
+      pickNowTask(tasks: currentTasks, events: events, now: now, focus: focus, progressBySubject: progressBySubject);
+
+  bool get nowIsFocusTime => focus?.containsHour(now.hour) ?? false;
+}
+
+/// "오늘 일정" 타일의 한 줄.
+class AgendaEntry {
+  const AgendaEntry.task(StudyTask this.task) : event = null;
+  const AgendaEntry.event(CalendarEvent this.event) : task = null;
+
+  final StudyTask? task;
+  final CalendarEvent? event;
+
+  DateTime? get time => task?.start ?? event?.start;
+  bool get isEvent => event != null;
+}
+
+/// 남은 할 일과 캘린더 일정을 시간순으로. 과목을 고르면 그 과목 할 일만(완료 포함).
+///
+/// [now]를 주면(오늘을 볼 때) 이미 끝난 일정은 빼요. 남은 것부터 보이게요.
+List<AgendaEntry> buildAgenda({
+  required List<StudyTask> tasks,
+  required List<CalendarEvent> events,
+  String? subjectId,
+  DateTime? now,
+}) {
+  final List<AgendaEntry> entries;
+  if (subjectId != null) {
+    entries = [
+      for (final t in tasks)
+        if (t.subjectId == subjectId) AgendaEntry.task(t),
+    ];
+  } else {
+    entries = [
+      for (final t in tasks)
+        if (!t.done) AgendaEntry.task(t),
+      for (final e in events)
+        if (now == null || e.end.isAfter(now)) AgendaEntry.event(e),
+    ];
+  }
+  entries.sort((a, b) {
+    final ta = a.time, tb = b.time;
+    if (ta == null && tb == null) return 0;
+    if (ta == null) return 1;
+    if (tb == null) return -1;
+    return ta.compareTo(tb);
+  });
+  return entries;
+}

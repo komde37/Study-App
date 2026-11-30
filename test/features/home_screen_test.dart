@@ -1,0 +1,117 @@
+import 'package:flutter/services.dart' show SystemChrome;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:study_planner/app/app.dart';
+
+import '../support/fake_health_source.dart';
+
+/// 실제 폰 크기에서 화면이 넘치지 않는지(오버플로가 나면 테스트가 실패해요)와
+/// 주요 동작을 확인해요.
+void main() {
+  Future<void> pumpAt(WidgetTester tester, Size size) async {
+    tester.view.physicalSize = size * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const StudyPlannerApp());
+    await tester.pumpAndSettle();
+  }
+
+  for (final size in const [Size(390, 844), Size(360, 780), Size(412, 915)]) {
+    testWidgets('${size.width.toInt()}폭에서 홈 타일이 넘치지 않아요', (tester) async {
+      await pumpAt(tester, size);
+      expect(tester.takeException(), isNull);
+      expect(find.text('11월 28일 토요일'), findsOneWidget);
+      expect(find.text('D-112'), findsOneWidget);
+    });
+  }
+
+  testWidgets('시안과 같은 값이 보여요', (tester) async {
+    await pumpAt(tester, const Size(390, 844));
+    expect(find.text('컨디션'), findsOneWidget);
+    expect(find.text('지금'), findsOneWidget);
+    expect(find.text('기출 2회독'), findsOneWidget);
+    expect(find.text('오늘 일정'), findsOneWidget);
+    expect(find.text('14–16시'), findsOneWidget);
+    // 수면 막대는 채움 위·아래로 글씨를 두 벌 그려서, 화면 읽기 문구로 하나인지 봐요.
+    expect(find.bySemanticsLabel(RegExp('^수면 7:10')), findsOneWidget);
+    // 확정 시안의 건강 모듈: 세로 막대 둘, 원 둘, 알약 하나.
+    for (final label in ['수면 7:10', '어제 운동', '걸음', '회복']) {
+      expect(find.bySemanticsLabel(RegExp('^$label')), findsOneWidget, reason: label);
+    }
+    expect(find.text('건강 앱'), findsOneWidget);
+    // 막대마다 "평소" 선이 있어요(채움 위·아래 두 벌로 그려서 글자 위젯은 막대마다 둘).
+    expect(find.text('평소'), findsNWidgets(4));
+  });
+
+  testWidgets('일정 제목을 누르면 과목을 골라 그 과목 할 일만 봐요', (tester) async {
+    await pumpAt(tester, const Size(390, 844));
+    expect(find.text('편의점 알바 18–22시'), findsOneWidget);
+
+    await tester.tap(find.text('오늘 일정'));
+    await tester.pumpAndSettle();
+    expect(find.text('과목별로 보기'), findsOneWidget);
+    for (final name in ['전체 일정', '행정법', '영어', '국어', '한국사']) {
+      expect(find.text(name), findsWidgets, reason: name);
+    }
+    await tester.tap(find.text('영어').last);
+    await tester.pumpAndSettle();
+    expect(find.text('영어 할 일'), findsOneWidget);
+    expect(find.text('영어 단어 Day 23'), findsOneWidget);
+    expect(find.text('편의점 알바 18–22시'), findsNothing);
+
+    // 전체 일정을 고르면 돌아가요.
+    await tester.tap(find.text('영어 할 일'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('전체 일정'));
+    await tester.pumpAndSettle();
+    expect(find.text('오늘 일정'), findsOneWidget);
+    expect(find.text('편의점 알바 18–22시'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('건강 앱을 연결하면 컨디션과 건강 타일에 내 값이 들어가요', (tester) async {
+    final source = FakeHealthSource(samples: steadyLife(lastDay: DateTime(2026, 11, 28)));
+    final controller = controllerWith(source, clock: () => DateTime(2026, 11, 28, 14, 10));
+    await controller.study.addSubject(name: '행정법');
+    await controller.refresh();
+    tester.view.physicalSize = const Size(360, 780) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(StudyPlannerApp(controller: controller));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('건강 앱 연결'), findsOneWidget);
+    expect(find.text('7:10'), findsNothing);
+
+    // 건강 기록은 민감정보라 권한을 묻기 전에 동의 창이 먼저 떠요.
+    await tester.tap(find.bySemanticsLabel('컨디션, 건강 앱 연결'));
+    await tester.pumpAndSettle();
+    expect(find.text('건강 기록 읽기 동의'), findsOneWidget);
+    expect(source.requestCount, 0);
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('동의하고 연결하기'));
+    await tester.tap(find.text('동의하고 연결하기'));
+    await tester.pumpAndSettle();
+    expect(source.requestCount, 1);
+    expect(controller.healthConsent, isTrue);
+    expect(find.text('건강 앱 연결'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('^수면 7:10')), findsOneWidget);
+    expect(find.text('평소와 비슷해요'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('흰 바탕이라 상태 표시줄과 탐색 막대 아이콘을 검게 그려요', (tester) async {
+    await pumpAt(tester, const Size(390, 844));
+    expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.dark);
+    expect(SystemChrome.latestStyle?.systemNavigationBarIconBrightness, Brightness.dark);
+  });
+
+  testWidgets('할 일을 체크하면 완료 수가 올라가요', (tester) async {
+    await pumpAt(tester, const Size(390, 844));
+    expect(find.text('3/7'), findsOneWidget);
+    await tester.tap(find.text('판례 요약 30개'));
+    await tester.pumpAndSettle();
+    expect(find.text('4/7'), findsOneWidget);
+  });
+}
