@@ -151,6 +151,8 @@ void main() {
     (TargetPlatform.android, Size(360, 640), 1.3, '최대치'),
     // iPad는 돌릴 수 있어요(iPhone은 세로 고정).
     (TargetPlatform.iOS, Size(1024, 768), 1.3, '최대치'),
+    // 휴대폰 설정에서 "애니메이션 삭제"(iOS "동작 줄이기")를 켠 사람: 움직임 시간이 0이 돼요.
+    (TargetPlatform.android, Size(360, 640), 1.3, '최대치·동작 줄이기'),
   ];
   for (final (platform, size, scale, data) in variants) {
     {
@@ -163,11 +165,17 @@ void main() {
         addTearDown(tester.view.reset);
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         final handle = tester.ensureSemantics();
+        if (data.contains('동작 줄이기')) {
+          tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+            disableAnimations: true,
+          );
+          addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+        }
 
         var now = DateTime(2026, 11, 28, 14, 10);
         final c = await switch (data) {
           '빈 상태' => seedEmpty(tester, () => now),
-          '최대치' => seedExtreme(tester, () => now),
+          '최대치' || '최대치·동작 줄이기' => seedExtreme(tester, () => now),
           _ => seed(tester, () => now),
         };
         await tester.pumpWidget(StudyPlannerApp(controller: c));

@@ -367,9 +367,7 @@ class _NudgeTile extends StatelessWidget {
             ),
           ),
           // 답하면 버튼 줄이 접혀 들어가요.
-          AnimatedSize(
-            duration: Motion.of(context, Motion.medium),
-            curve: Motion.emphasized,
+          SmoothSize(
             alignment: Alignment.topCenter,
             child: n == null
                 ? const SizedBox(width: double.infinity)

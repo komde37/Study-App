@@ -217,9 +217,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         ),
                       ],
                       // 날짜를 고르면 시간표가 살짝 올라오며 바뀌고, 높이는 새 날에 맞춰 미끄러져요.
-                      AnimatedSize(
-                        duration: Motion.of(context, Motion.medium),
-                        curve: Motion.emphasized,
+                      SmoothSize(
                         alignment: Alignment.topCenter,
                         child: AnimatedSwitcher(
                           duration: Motion.of(context, Motion.medium),
