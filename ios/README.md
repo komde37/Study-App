@@ -66,5 +66,5 @@ Xcode 없이 시뮬레이터에서 바로 보고 싶으면 `./ios/xcode_demo.sh 
 
 ## 확인된 것과 아직인 것
 
-- 확인: 같은 Dart 코드의 검사(`flutter analyze` 경고 0건)와 테스트 172개 통과(iOS 모양으로 도는 테스트 포함: iOS 액션 시트, 고무줄 스크롤). `Info.plist`와 권한 파일 형식 검사, Xcode 프로젝트 설정 세 곳의 권한 파일 연결.
+- 확인: 같은 Dart 코드의 검사(`flutter analyze` 경고 0건)와 테스트 208개 통과(iOS 모양으로 도는 테스트 포함: iOS 액션 시트, 고무줄 스크롤, iPhone SE·393×852·iPad 크기에서 전부 눌러 보기, 동작 줄이기). `Info.plist`와 권한 파일 형식 검사, Xcode 프로젝트 설정 세 곳의 권한 파일 연결.
 - 아직: Mac에서의 실제 빌드·실행. 이 브랜치는 리눅스에서 만들어서 Xcode를 돌려 보지 못했어요. 특히 `AppDelegate.swift`의 백그라운드 작업 등록 코드(`import workmanager_apple`)는 Xcode에서 처음 컴파일돼요. 오류가 나면 메시지를 그대로 알려 주세요.
