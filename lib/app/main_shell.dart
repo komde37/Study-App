@@ -84,9 +84,6 @@ class _MainShellState extends State<MainShell> {
       HealthScreen(controller: c),
       GoalScreen(controller: c),
     ];
-    // 떠 있는 탭 바가 가리는 높이: 막대 + 아래 여백(기기 안전 영역, 최소 8). 페이지는 이만큼 아래 여백을 두고 그려요.
-    final mq = MediaQuery.of(context);
-    final barInset = AppTabBar.height + math.max(8.0, mq.padding.bottom);
     return PopScope(
       canPop: _tab == AppTab.home,
       onPopInvokedWithResult: (didPop, _) {
@@ -100,8 +97,7 @@ class _MainShellState extends State<MainShell> {
         child: Scaffold(
           body: Stack(
             children: [
-              MediaQuery(
-                data: mq.copyWith(padding: mq.padding.copyWith(bottom: barInset)),
+              _BarInset(
                 child: PageView(
                   controller: _pages,
                   onPageChanged: _onPageChanged,
@@ -155,6 +151,27 @@ class _KeepAlivePageState extends State<_KeepAlivePage> with AutomaticKeepAliveC
     return TickerMode(
       enabled: widget.active,
       child: RepaintBoundary(child: widget.child),
+    );
+  }
+}
+
+/// 페이지에 "아래쪽은 이만큼 떠 있는 탭 바가 가려요"라고 알려 줘요(MediaQuery.padding.bottom).
+/// 가리는 높이: 막대 + 아래 여백(기기 안전 영역, 최소 8).
+///
+/// 화면 정보(MediaQuery)는 이 위젯만 읽어요. 탭 껍데기가 직접 읽으면 키보드가 올라오는 동안 매 프레임
+/// 껍데기와 다섯 탭 화면을 전부 다시 만들게 돼요. 여기서는 [child]를 그대로 넘겨서 탭 화면은 그대로예요.
+class _BarInset extends StatelessWidget {
+  const _BarInset({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final inset = AppTabBar.height + math.max(8.0, mq.padding.bottom);
+    return MediaQuery(
+      data: mq.copyWith(padding: mq.padding.copyWith(bottom: inset)),
+      child: child,
     );
   }
 }
