@@ -118,4 +118,33 @@ void main() {
     expect(allPaints, lessThan(3500));
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('키보드가 올라오는 동안 뒤에 있는 탭 화면들은 다시 만들지 않아요', (tester) async {
+    tester.view.physicalSize = const Size(390, 844) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final db = memoryDb();
+    addTearDown(db.close);
+    final c = controllerWith(FakeHealthSource(), clock: () => DateTime(2026, 11, 28, 14, 10), db: db);
+    await tester.runAsync(() async {
+      await StudyRepository(db).addSubject(name: '영어');
+      await c.refresh();
+    });
+    await tester.pumpWidget(StudyPlannerApp(controller: c));
+    await tester.pumpAndSettle();
+
+    var screenBuilds = 0;
+    debugOnRebuildDirtyWidget = (e, _) {
+      final name = e.widget.runtimeType.toString();
+      if (name == 'HomeScreen' || name == 'TimerScreen' || name == 'GoalScreen') screenBuilds++;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+    // iOS 키보드처럼 높이가 프레임마다 조금씩 바뀌어요.
+    for (var h = 0.0; h <= 300; h += 30) {
+      tester.view.viewInsets = FakeViewPadding(bottom: h * 3);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(screenBuilds, 0);
+    await tester.pumpWidget(const SizedBox());
+  });
 }
