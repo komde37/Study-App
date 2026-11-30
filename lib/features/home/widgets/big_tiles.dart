@@ -488,24 +488,31 @@ class _RunningTileState extends State<RunningTile> {
                 ],
               ),
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  widget.taskTitle ?? s?.name ?? '',
-                  style: AppType.text(13, color: AppColors.onStrong.withValues(alpha: 0.85)),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+            // 좁은 폰·큰 글씨에서 칸이 모자라면 제목과 시계를 통째로 줄여요(시계가 짧아 줄지 않을 때도 넘치지 않게).
+            Flexible(
+              child: ScaleDownBox(
+                width: widget.size - AppSpace.bigTilePadding * 2,
+                alignment: Alignment.centerLeft,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.taskTitle ?? s?.name ?? '',
+                      style: AppType.text(13, color: AppColors.onStrong.withValues(alpha: 0.85)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      // 바뀐 자리만 한 칸씩 굴러가요(1초마다 끝자리만). 따로 그리는 층이라 매초 홈 전체를 다시 그리지 않아요.
+                      child: RepaintBoundary(
+                        child: RollingText(text, style: AppType.number(30, color: AppColors.onStrong)),
+                      ),
+                    ),
+                  ],
                 ),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  // 바뀐 자리만 한 칸씩 굴러가요(1초마다 끝자리만). 따로 그리는 층이라 매초 홈 전체를 다시 그리지 않아요.
-                  child: RepaintBoundary(
-                    child: RollingText(text, style: AppType.number(30, color: AppColors.onStrong)),
-                  ),
-                ),
-              ],
+              ),
             ),
             Align(
               alignment: Alignment.centerRight,

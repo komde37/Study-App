@@ -153,6 +153,8 @@ void main() {
     (TargetPlatform.iOS, Size(1024, 768), 1.3, '최대치'),
     // 1세대 iPhone SE(320폭, iOS 15까지 지원): 360폭으로 그려 비율대로 줄여요.
     (TargetPlatform.iOS, Size(320, 568), 1.3, '최대치'),
+    // 갤럭시 폴드 바깥 화면(344폭), 막 시작한 타이머(시계가 짧아 줄지 않는 때).
+    (TargetPlatform.android, Size(344, 882), 1.3, '보통+타이머'),
     // 휴대폰 설정에서 "애니메이션 삭제"(iOS "동작 줄이기")를 켠 사람: 움직임 시간이 0이 돼요.
     (TargetPlatform.android, Size(360, 640), 1.3, '최대치·동작 줄이기'),
   ];
@@ -180,6 +182,9 @@ void main() {
           '최대치' || '최대치·동작 줄이기' => seedExtreme(tester, () => now),
           _ => seed(tester, () => now),
         };
+        if (data.contains('타이머')) {
+          await tester.runAsync(() => c.startTimer(subjectId: c.data.subjects.first.id));
+        }
         await tester.pumpWidget(StudyPlannerApp(controller: c));
         await tester.pumpAndSettle();
 
