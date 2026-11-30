@@ -247,16 +247,22 @@ class _RunningHeroState extends State<_RunningHero> {
             children: [
               Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      // 모노 과목은 검은 타일 위에서 안 보여서 한 단계 밝은 회색을 써요.
-                      color: main == AppColors.strong ? AppColors.trackOnStrong : main,
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                    ),
-                    child: Text(
-                      s?.name ?? '공부',
-                      style: AppType.text(13, weight: FontWeight.w700, color: AppColors.onStrong),
+                  // 과목 이름이 길어도(최대 20자) 줄 폭의 절반까지만 쓰고 말줄임해요.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: widget.size * 0.45),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        // 모노 과목은 검은 타일 위에서 안 보여서 한 단계 밝은 회색을 써요.
+                        color: main == AppColors.strong ? AppColors.trackOnStrong : main,
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                      child: Text(
+                        s?.name ?? '공부',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.text(13, weight: FontWeight.w700, color: AppColors.onStrong),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),

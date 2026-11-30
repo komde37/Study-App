@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:study_planner/app/app.dart';
 import 'package:study_planner/app/home_controller.dart';
+import 'package:study_planner/data/calendar/calendar_source.dart';
 import 'package:study_planner/data/health/health_source.dart';
 import 'package:study_planner/data/study/study_repository.dart';
 import 'package:study_planner/domain/models.dart';
@@ -28,6 +29,69 @@ void main() {
     final bytes = File('assets/fonts/SpaceGrotesk-Variable.ttf').readAsBytesSync();
     await (FontLoader('SpaceGrotesk')..addFont(Future.value(ByteData.view(bytes.buffer)))).load();
   });
+
+  /// 빈 상태: 시험 날짜 없음, 과목 하나, 할 일 없음, 건강·캘린더 아직 연결 안 함.
+  Future<HomeController> seedEmpty(WidgetTester tester, DateTime Function() clock) async {
+    final db = memoryDb();
+    addTearDown(db.close);
+    final c = controllerWith(
+      FakeHealthSource(),
+      clock: clock,
+      db: db,
+      calendar: FakeCalendarSource(state: CalendarAccess.notAsked),
+    );
+    await tester.runAsync(() async {
+      await StudyRepository(db).addSubject(name: '영어');
+      await c.refresh();
+    });
+    return c;
+  }
+
+  /// 최대치: 과목 이름 20자, 할 일 제목 60자, 과목 8개, 오늘 할 일 12개, 긴 일정 이름.
+  Future<HomeController> seedExtreme(WidgetTester tester, DateTime Function() clock) async {
+    final db = memoryDb();
+    addTearDown(db.close);
+    final c = controllerWith(
+      FakeHealthSource(state: HealthAccess.granted, samples: lastNight(today, sleepMinutes: 900, hrv: 140)),
+      clock: clock,
+      db: db,
+      calendar: FakeCalendarSource(
+        events: [
+          for (var h = 8; h < 22; h += 3)
+            CalendarEvent(
+              id: 'ev$h',
+              title: '아주 긴 이름의 학원 수업과 스터디 모임 그리고 저녁 약속 $h',
+              start: DateTime(2026, 11, 28, h),
+              end: DateTime(2026, 11, 28, h + 2),
+            ),
+        ],
+      ),
+    );
+    await tester.runAsync(() async {
+      final repo = StudyRepository(db);
+      await repo.setExam('국가직 9급 공무원 일반행정직 필기시험 1차 대비 최종 점검', DateTime(2027, 3, 20));
+      final ids = <String>[];
+      for (var i = 0; i < 8; i++) {
+        final s = await repo.addSubject(name: '행정법총론과각론심화$i과목이름스무자', dailyGoalMinutes: 300);
+        ids.add(s.id);
+      }
+      for (var i = 0; i < 12; i++) {
+        await repo.addTask(
+          subjectId: ids[i % ids.length],
+          title: '기출문제 3회독과 오답노트 정리 그리고 판례 요약 서른 개와 조문 암기 확인하기 $i번째 할 일입니다!!',
+          day: today,
+          start: i.isEven ? DateTime(2026, 11, 28, 8 + i) : null,
+        );
+      }
+      for (var d = 27; d >= 1; d--) {
+        await repo.startTimer(subjectId: ids[d % ids.length], now: DateTime(2026, 11, 28 - d, 6));
+        await repo.stopTimer(DateTime(2026, 11, 28 - d, 23, 50));
+      }
+      await repo.startTimer(subjectId: ids.first, now: DateTime(2026, 11, 28, 0, 5));
+      await c.refresh();
+    });
+    return c;
+  }
 
   Future<HomeController> seed(WidgetTester tester, DateTime Function() clock) async {
     final db = memoryDb();
@@ -75,17 +139,21 @@ void main() {
     return c;
   }
 
-  // (OS, 화면 크기, 글씨 배율): 흔한 안드로이드, 키가 작은 안드로이드, 요즘 iPhone, iPhone SE.
+  // (OS, 화면 크기, 글씨 배율, 데이터): 흔한 안드로이드, 키가 작은 안드로이드, 요즘 iPhone, iPhone SE,
+  // 그리고 빈 상태와 최대치 데이터.
   const variants = [
-    (TargetPlatform.android, Size(360, 780), 1.0),
-    (TargetPlatform.android, Size(360, 640), 1.3),
-    (TargetPlatform.iOS, Size(393, 852), 1.0),
-    (TargetPlatform.iOS, Size(375, 667), 1.3),
+    (TargetPlatform.android, Size(360, 780), 1.0, '보통'),
+    (TargetPlatform.android, Size(360, 640), 1.3, '보통'),
+    (TargetPlatform.iOS, Size(393, 852), 1.0, '보통'),
+    (TargetPlatform.iOS, Size(375, 667), 1.3, '보통'),
+    (TargetPlatform.android, Size(360, 780), 1.0, '빈 상태'),
+    (TargetPlatform.iOS, Size(375, 667), 1.3, '최대치'),
+    (TargetPlatform.android, Size(360, 640), 1.3, '최대치'),
   ];
-  for (final (platform, size, scale) in variants) {
+  for (final (platform, size, scale, data) in variants) {
     {
       testWidgets('누를 수 있는 것을 하나씩 다 눌러도 오류·넘침·잘린 글자가 없어요'
-          '(${platform.name} ${size.width.toInt()}×${size.height.toInt()}, 글씨 $scale배)', (tester) async {
+          '(${platform.name} ${size.width.toInt()}×${size.height.toInt()}, 글씨 $scale배, $data)', (tester) async {
         debugDefaultTargetPlatformOverride = platform;
         tester.view.physicalSize = size * 3;
         tester.view.devicePixelRatio = 3;
@@ -95,7 +163,11 @@ void main() {
         final handle = tester.ensureSemantics();
 
         var now = DateTime(2026, 11, 28, 14, 10);
-        final c = await seed(tester, () => now);
+        final c = await switch (data) {
+          '빈 상태' => seedEmpty(tester, () => now),
+          '최대치' => seedExtreme(tester, () => now),
+          _ => seed(tester, () => now),
+        };
         await tester.pumpWidget(StudyPlannerApp(controller: c));
         await tester.pumpAndSettle();
 
@@ -215,7 +287,7 @@ void main() {
         await closeRoutes();
         handle.dispose();
         debugDefaultTargetPlatformOverride = null;
-        expect(pressed, greaterThan(40), reason: '충분히 많이 눌러 봤는지');
+        expect(pressed, greaterThan(data == '빈 상태' ? 20 : 40), reason: '충분히 많이 눌러 봤는지');
         expect(problems.toSet().toList(), isEmpty, reason: problems.toSet().join('\n'));
       });
     }
