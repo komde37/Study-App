@@ -19,6 +19,11 @@ import 'main_shell.dart';
 /// 시스템 글씨 크기를 따라가는 최대 배율.
 const maxTextScale = 1.3;
 
+/// 이보다 좁은 화면(1세대 iPhone SE 같은 320폭)은 [layoutWidth] 폭으로 그린 뒤 비율대로 줄여 보여 줘요.
+/// 한 줄에 네 개씩 놓는 작은 타일이 320폭에서는 한 변 61픽셀이라 글이 들어가지 않기 때문이에요(iPhone의 "확대된 디스플레이"와 같은 방식).
+const narrowScreenWidth = 340.0;
+const layoutWidth = 360.0;
+
 /// 흰 바탕이라 위 상태 표시줄과 아래 탐색 막대의 아이콘을 검게 그려요.
 /// 앱 바가 없어서 따로 정하지 않으면 흰 아이콘이 흰 바탕에 묻힐 수 있어요(안드로이드 15부터 화면 끝까지 그려요).
 const _systemBars = SystemUiOverlayStyle(
@@ -56,7 +61,9 @@ class StudyPlannerApp extends StatelessWidget {
         value: _systemBars,
         // 화면을 만지면 장식 움직임이 깨어나고, 한동안 손대지 않으면 쉬어요(배터리).
         child: AmbientScope(
-          child: MediaQuery.withClampedTextScaling(maxScaleFactor: maxTextScale, child: child!),
+          child: _FitNarrowScreen(
+            child: MediaQuery.withClampedTextScaling(maxScaleFactor: maxTextScale, child: child!),
+          ),
         ),
       ),
       home: c != null
@@ -189,6 +196,40 @@ class _LiveHomeState extends State<_LiveHome> {
         if (c.needsSetup) return SetupScreen(today: c.clock(), onDone: c.finishSetup);
         return MainShell(controller: c, onOpenChanges: _openChanges);
       },
+    );
+  }
+}
+
+/// [narrowScreenWidth]보다 좁은 화면이면 앱을 [layoutWidth] 폭으로 그리고 화면 폭에 맞게 줄여요.
+/// 안전 여백과 키보드 높이도 같은 비율로 바꿔 넘겨서, 줄인 뒤에도 실제 화면의 같은 자리에 맞아요.
+class _FitNarrowScreen extends StatelessWidget {
+  const _FitNarrowScreen({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final width = mq.size.width;
+    if (width <= 0 || width >= narrowScreenWidth) return child;
+    final k = layoutWidth / width;
+    final size = mq.size * k;
+    return FittedBox(
+      fit: BoxFit.fill,
+      child: SizedBox.fromSize(
+        size: size,
+        child: MediaQuery(
+          data: mq.copyWith(
+            size: size,
+            padding: mq.padding * k,
+            viewPadding: mq.viewPadding * k,
+            viewInsets: mq.viewInsets * k,
+            systemGestureInsets: mq.systemGestureInsets * k,
+            devicePixelRatio: mq.devicePixelRatio / k,
+          ),
+          child: child,
+        ),
+      ),
     );
   }
 }

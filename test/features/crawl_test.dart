@@ -151,6 +151,8 @@ void main() {
     (TargetPlatform.android, Size(360, 640), 1.3, '최대치'),
     // iPad는 돌릴 수 있어요(iPhone은 세로 고정).
     (TargetPlatform.iOS, Size(1024, 768), 1.3, '최대치'),
+    // 1세대 iPhone SE(320폭, iOS 15까지 지원): 360폭으로 그려 비율대로 줄여요.
+    (TargetPlatform.iOS, Size(320, 568), 1.3, '최대치'),
     // 휴대폰 설정에서 "애니메이션 삭제"(iOS "동작 줄이기")를 켠 사람: 움직임 시간이 0이 돼요.
     (TargetPlatform.android, Size(360, 640), 1.3, '최대치·동작 줄이기'),
   ];
