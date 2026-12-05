@@ -15,6 +15,7 @@ class StudyState {
     this.accent = AccentColor.blue,
     this.subjects = const [],
     this.tasks = const [],
+    this.notes = const [],
     this.sessions = const [],
     this.goalAdjust = const {},
     this.suggestGoals = true,
@@ -29,6 +30,9 @@ class StudyState {
 
   /// 이번 주와 다음 주(월~다음 주 일) 할 일.
   final List<StudyTask> tasks;
+
+  /// 이번 주와 다음 주의 빠른 기록(일정 · 메모 · 생각 · 회고), 적은 순서대로.
+  final List<Note> notes;
 
   /// 최근 28일과 이번 주의 공부 기록.
   final List<StudySession> sessions;
@@ -101,9 +105,8 @@ class StudyRepository {
     return _lastStamp = t;
   }
 
-  Future<void> _tombstone(String kind, String id, int stamp) => _db
-      .into(_db.tombstones)
-      .insertOnConflictUpdate(TombstonesCompanion.insert(kind: kind, id: id, updatedAt: stamp));
+  Future<void> _tombstone(String kind, String id, int stamp) =>
+      _db.into(_db.tombstones).insertOnConflictUpdate(TombstonesCompanion.insert(kind: kind, id: id, updatedAt: stamp));
 
   Future<StudyState> load(DateTime now) async {
     final settings = {for (final r in await _db.select(_db.settings).get()) r.key: r.value};
@@ -118,6 +121,12 @@ class StudyRepository {
     final weekEnd = DateTime(weekStart.year, weekStart.month, weekStart.day + plannedDays - 1);
     final tasks =
         await (_db.select(_db.tasks)
+              ..where((t) => t.day.isBetweenValues(dayKey(weekStart), dayKey(weekEnd)))
+              ..orderBy([(t) => OrderingTerm(expression: t.createdAt)]))
+            .get();
+
+    final notes =
+        await (_db.select(_db.notes)
               ..where((t) => t.day.isBetweenValues(dayKey(weekStart), dayKey(weekEnd)))
               ..orderBy([(t) => OrderingTerm(expression: t.createdAt)]))
             .get();
@@ -142,6 +151,7 @@ class StudyRepository {
         for (final r in tasks)
           if (subjects.any((x) => x.id == r.subjectId)) _task(r),
       ],
+      notes: [for (final r in notes) ?_note(r)],
       sessions: [
         for (final r in sessions)
           StudySession(id: r.id, subjectId: r.subjectId, taskId: r.taskId, start: r.start, end: r.end),
@@ -169,7 +179,15 @@ class StudyRepository {
       link: eventId == null || eventStart == null
           ? null
           : EventLink(eventId: eventId, eventStart: eventStart, eventTitle: r.linkedEventTitle ?? ''),
+      movedFrom: r.movedFrom == null ? null : parseDayKey(r.movedFrom!),
     );
+  }
+
+  /// 모르는 종류(새 판 앱이 쓴 것)는 건너뛰어요.
+  static Note? _note(NoteRow r) {
+    final kind = NoteKind.values.where((k) => k.name == r.kind).firstOrNull;
+    if (kind == null) return null;
+    return Note(id: r.id, day: parseDayKey(r.day), kind: kind, body: r.body, start: r.start, end: r.end);
   }
 
   /// [from]~[to]일(둘 다 포함)의 할 일. 숨긴 과목의 할 일은 빼요. 이번 주 밖도 읽어요.
@@ -204,7 +222,12 @@ class StudyRepository {
     await _db.batch((b) {
       b.insertAllOnConflictUpdate(_db.settings, [
         SettingsCompanion.insert(key: _examName, value: name.trim(), updatedAt: Value(stamp), dirty: const Value(true)),
-        SettingsCompanion.insert(key: _examDate, value: dayKey(date), updatedAt: Value(stamp), dirty: const Value(true)),
+        SettingsCompanion.insert(
+          key: _examDate,
+          value: dayKey(date),
+          updatedAt: Value(stamp),
+          dirty: const Value(true),
+        ),
       ]);
     });
   }
@@ -315,11 +338,19 @@ class StudyRepository {
         linkedEventId: Value(t.link?.eventId),
         linkedEventStart: Value(t.link?.eventStart),
         linkedEventTitle: Value(t.link?.eventTitle),
+        movedFrom: Value(t.movedFrom == null ? null : dayKey(t.movedFrom!)),
         updatedAt: Value(stamp),
         dirty: const Value(true),
       ),
     );
   }
+
+  /// 여러 할 일을 한 번에 옮겨요(남은 일 다시 배치, 못 한 일 내일로). 하나라도 실패하면 아무것도 안 바뀌어요.
+  Future<void> updateTasks(List<StudyTask> tasks) => _db.transaction(() async {
+    for (final t in tasks) {
+      await updateTask(t);
+    }
+  });
 
   Future<void> setTaskDone(String id, bool done) async {
     final stamp = await _stamp();
@@ -333,6 +364,76 @@ class StudyRepository {
     final deleted = await (_db.delete(_db.tasks)..where((t) => t.id.equals(id))).go();
     if (deleted > 0) await _tombstone('tasks', id, stamp);
   });
+
+  // 빠른 기록
+
+  Future<String> addNote({
+    required NoteKind kind,
+    required DateTime day,
+    required String body,
+    DateTime? start,
+    DateTime? end,
+  }) async {
+    final id = _newId();
+    final stamp = await _stamp();
+    await _db
+        .into(_db.notes)
+        .insert(
+          NotesCompanion.insert(
+            id: id,
+            day: dayKey(day),
+            kind: kind.name,
+            body: body.trim(),
+            start: Value(start),
+            end: Value(end),
+            createdAt: DateTime.now(),
+            updatedAt: Value(stamp),
+          ),
+        );
+    return id;
+  }
+
+  Future<void> updateNote(Note n) async {
+    final stamp = await _stamp();
+    await (_db.update(_db.notes)..where((r) => r.id.equals(n.id))).write(
+      NotesCompanion(
+        day: Value(dayKey(n.day)),
+        kind: Value(n.kind.name),
+        body: Value(n.body.trim()),
+        start: Value(n.start),
+        end: Value(n.end),
+        updatedAt: Value(stamp),
+        dirty: const Value(true),
+      ),
+    );
+  }
+
+  Future<void> deleteNote(String id) => _db.transaction(() async {
+    final stamp = await _stamp();
+    final deleted = await (_db.delete(_db.notes)..where((t) => t.id.equals(id))).go();
+    if (deleted > 0) await _tombstone('notes', id, stamp);
+  });
+
+  /// 하루 회고 한 줄. 비우면 지워요.
+  Future<void> setReview(DateTime day, String body) async {
+    final id = Note.reviewId(dayKey(day));
+    final text = body.trim();
+    if (text.isEmpty) return deleteNote(id);
+    final stamp = await _stamp();
+    await _db
+        .into(_db.notes)
+        .insertOnConflictUpdate(
+          NotesCompanion.insert(
+            id: id,
+            day: dayKey(day),
+            kind: NoteKind.review.name,
+            body: text,
+            createdAt: DateTime.now(),
+            updatedAt: Value(stamp),
+            dirty: const Value(true),
+          ),
+        );
+  }
 
   // 타이머
 

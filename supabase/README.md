@@ -6,6 +6,7 @@
 | 파일 | 하는 일 |
 | --- | --- |
 | `migrations/20261205000000_sync_and_ai_quota.sql` | 동기화 표 4개(subjects, tasks, study_sessions, settings), 행 단위 보안(RLS), AI 하루 횟수 표(ai_usage)와 함수 |
+| `migrations/20261206000000_moved_tasks_and_notes.sql` | 연기한 할 일의 처음 날(tasks.moved_from, 주간 기록 "수 → 목")과 빠른 기록 표(notes: 앱 일정 · 메모 · 생각 · 하루 회고) |
 | `functions/now-reason/` | 홈의 "AI로 쓰기". 로그인 확인 → 하루 횟수 → Claude API(Claude Haiku 5.5) → 문장 검사 |
 | `functions/delete-account/` | 계정 화면의 "계정 삭제". 부른 사람의 계정과 서버 기록을 지워요 |
 | `tests/` | DB 규칙 테스트(Postgres로 돌려요) |
@@ -23,7 +24,7 @@ CLI는 Node.js가 있으면 `npx supabase`로 바로 쓸 수 있어요.
    npx supabase login
    npx supabase init                                # supabase/config.toml을 만들어요(처음 한 번)
    npx supabase link --project-ref <프로젝트 ref>    # 대시보드 주소 .../project/<ref>
-   npx supabase db push                             # migrations/의 SQL을 올려요
+   npx supabase db push                             # migrations/의 SQL을 올려요(새 파일이 생기면 다시 실행)
    ```
 
 3. [Anthropic 콘솔](https://console.anthropic.com/)에서 API 키를 만들어 함수 비밀값으로 넣어요.

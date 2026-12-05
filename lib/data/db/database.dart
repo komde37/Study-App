@@ -9,7 +9,7 @@ part 'database.g.dart';
 ///
 /// 표를 바꾸면 [schemaVersion]을 올리고 [migration]에 옮기는 방법을 적어요.
 /// 바꾼 뒤에는 `dart run build_runner build`로 database.g.dart를 다시 만들어요.
-@DriftDatabase(tables: [HealthDays, Settings, Subjects, Tasks, StudySessions, Tombstones])
+@DriftDatabase(tables: [HealthDays, Settings, Subjects, Tasks, StudySessions, Tombstones, Notes])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _open());
 
@@ -19,8 +19,9 @@ class AppDatabase extends _$AppDatabase {
 
   /// 1: 건강 기록(3단계). 2: 설정, 과목, 할 일, 공부 기록(4단계). 3: 할 일의 캘린더 연결(5단계).
   /// 4: 계정 동기화(2차) — 고친 시각, 올릴 것 표시, 타이머 기록 전역 ID, 지움 표시 표.
+  /// 5: 연기한 할 일의 처음 날, 빠른 기록 표(일정 · 메모 · 생각 · 하루 회고).
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   /// 타이머 기록 전역 ID는 두 폰에서 겹치면 안 돼요.
   static const _sessionUidIndex = 'CREATE UNIQUE INDEX IF NOT EXISTS study_sessions_uid ON study_sessions (uid)';
@@ -59,6 +60,12 @@ class AppDatabase extends _$AppDatabase {
       if (from < 4) {
         await m.createTable(tombstones);
         await customStatement(_sessionUidIndex);
+      }
+      if (from >= 2 && from < 5) {
+        await m.addColumn(tasks, tasks.movedFrom);
+      }
+      if (from < 5) {
+        await m.createTable(notes);
       }
     },
     beforeOpen: (details) async {
@@ -130,6 +137,9 @@ class Tasks extends Table {
   TextColumn get linkedEventId => text().nullable()();
   DateTimeColumn get linkedEventStart => dateTime().nullable()();
   TextColumn get linkedEventTitle => text().nullable()();
+
+  /// 연기해서 다른 날로 옮긴 할 일이면 처음 날 'yyyy-mm-dd'.
+  TextColumn get movedFrom => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   IntColumn get updatedAt => integer().withDefault(const Constant(0))();
   BoolColumn get dirty => boolean().withDefault(const Constant(true))();
@@ -153,10 +163,33 @@ class StudySessions extends Table {
   BoolColumn get dirty => boolean().withDefault(const Constant(true))();
 }
 
-/// 지운 할 일과 타이머 기록. 서버에 "지움 표시"로 올린 뒤 지워요.
+/// 빠른 기록: 앱에서 적은 일정(고정 약속), 메모, 생각, 하루 회고. 할 일은 [Tasks]에 있어요.
+@DataClassName('NoteRow')
+class Notes extends Table {
+  TextColumn get id => text()();
+
+  /// 'yyyy-mm-dd'.
+  TextColumn get day => text()();
+
+  /// 'event', 'note', 'idea', 'review'.
+  TextColumn get kind => text()();
+  TextColumn get body => text().withLength(min: 1, max: 200)();
+
+  /// 일정의 시작과 끝. 메모·생각·회고는 비어 있어요.
+  DateTimeColumn get start => dateTime().nullable()();
+  DateTimeColumn get end => dateTime().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  IntColumn get updatedAt => integer().withDefault(const Constant(0))();
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// 지운 할 일, 타이머 기록, 빠른 기록. 서버에 "지움 표시"로 올린 뒤 지워요.
 @DataClassName('TombstoneRow')
 class Tombstones extends Table {
-  /// 서버 표 이름: 'tasks' 또는 'study_sessions'.
+  /// 서버 표 이름: 'tasks', 'study_sessions', 'notes'.
   TextColumn get kind => text()();
 
   /// 할 일 ID, 타이머 기록은 전역 ID([StudySessions.uid]).

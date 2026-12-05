@@ -12,7 +12,9 @@ import '../data/study/study_repository.dart';
 import '../design/tokens.dart';
 import '../domain/health_days.dart';
 import '../domain/models.dart';
+import '../domain/quick_capture.dart';
 import '../domain/reminders.dart';
+import '../domain/replan.dart' as replan;
 import '../domain/schedule_changes.dart';
 import '../features/edit/subject_sheet.dart';
 import '../features/edit/task_sheet.dart';
@@ -397,6 +399,81 @@ class HomeController extends ChangeNotifier {
     if (!next.isAfter(start)) return;
     await _change(() => study.updateTask(task.copyWith(start: next)));
   }
+
+  /// 연기: 다음 날, 원래 시각에 가장 가까운 빈 시간으로(고정 약속과 다른 할 일을 피해요). 알림도 다시 잡아요.
+  Future<replan.TaskMove?> postponeToNextDay(String id) async {
+    final task = data.tasks.where((t) => t.id == id).firstOrNull;
+    if (task == null) return null;
+    final move = replan.postponeToNextDay(task, now: clock(), events: data.events, tasks: data.tasks);
+    await _change(() => study.updateTask(move.moved));
+    return move;
+  }
+
+  /// 연기할 때 갈 자리(미리 보여 주기용, 저장하지 않아요).
+  replan.TaskMove? previewPostpone(String id) {
+    final task = data.tasks.where((t) => t.id == id).firstOrNull;
+    if (task == null) return null;
+    return replan.postponeToNextDay(task, now: clock(), events: data.events, tasks: data.tasks);
+  }
+
+  /// 남은 일 다시 배치: 오늘 밀린 할 일을 지금 이후의 빈 시간에(모자라면 내일로). 캘린더 일정은 그대로예요.
+  Future<List<replan.TaskMove>> replanRemaining() async {
+    final moves = replan.replanRemaining(now: clock(), tasks: data.tasks, events: data.events);
+    if (moves.isNotEmpty) await _change(() => study.updateTasks([for (final m in moves) m.moved]));
+    return moves;
+  }
+
+  /// [day]에 못 한 일을 모두 다음 날로(하루 회고).
+  Future<List<replan.TaskMove>> postponeUndone(DateTime day) async {
+    final late = [
+      for (final t in data.tasksOn(day))
+        if (!t.done) t,
+    ];
+    final moves = replan.postponeAll(late, now: clock(), events: data.events, tasks: data.tasks);
+    if (moves.isNotEmpty) await _change(() => study.updateTasks([for (final m in moves) m.moved]));
+    return moves;
+  }
+
+  /// 옮긴 것을 되돌려요(옮기기 전 모습으로).
+  Future<void> undoMoves(List<replan.TaskMove> moves) =>
+      _change(() => study.updateTasks([for (final m in moves) m.task]));
+
+  // 빠른 기록
+
+  /// 입력창 하나로 적은 한 줄을 [kind]로 저장해요. 할 일은 [subjectId] 과목으로.
+  Future<void> saveCapture(Capture c, {required CaptureKind kind, String? subjectId}) async {
+    final text = c.text.trim();
+    if (text.isEmpty) return;
+    switch (kind) {
+      case CaptureKind.task:
+        final subject = subjectId ?? c.subjectId ?? data.subjects.firstOrNull?.id;
+        if (subject == null) return;
+        await _change(() => study.addTask(subjectId: subject, title: text, day: c.day, start: c.start));
+        if (c.start != null && await _askNotifyOnce()) await _replanReminders();
+      case CaptureKind.event:
+        final start = c.start;
+        await _change(
+          () => study.addNote(
+            kind: NoteKind.event,
+            day: c.day,
+            body: text,
+            start: start,
+            end: start == null ? null : (c.end ?? start.add(const Duration(hours: 1))),
+          ),
+        );
+      case CaptureKind.note:
+        await _change(() => study.addNote(kind: NoteKind.note, day: c.day, body: text));
+      case CaptureKind.idea:
+        await _change(() => study.addNote(kind: NoteKind.idea, day: c.day, body: text));
+    }
+  }
+
+  Future<void> updateNote(Note n) => _change(() => study.updateNote(n));
+
+  Future<void> deleteNote(String id) => _change(() => study.deleteNote(id));
+
+  /// 하루 회고 한 줄. 비우면 지워요.
+  Future<void> setReview(DateTime day, String text) => _change(() => study.setReview(day, text));
 
   Future<void> saveSubject({Subject? existing, required SubjectDraft draft}) => _change(() async {
     if (existing == null) {

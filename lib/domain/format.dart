@@ -8,6 +8,12 @@ abstract final class Fmt {
   /// 월요일
   static String weekday(DateTime d) => _weekdays[d.weekday - 1];
 
+  /// "수".
+  static String weekdayShort(DateTime d) => _weekdays[d.weekday - 1].substring(0, 1);
+
+  /// 옮긴 할 일의 처음 날과 지금 날: "수 → 목".
+  static String moved(DateTime from, DateTime to) => '${weekdayShort(from)} → ${weekdayShort(to)}';
+
   /// 14:00
   static String time(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 

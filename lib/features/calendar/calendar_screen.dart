@@ -12,6 +12,7 @@ import '../../domain/models.dart';
 import '../edit/subject_sheet.dart';
 import '../edit/task_sheet.dart';
 import '../home/widgets/week_strip.dart';
+import 'day_actions.dart';
 import 'day_timeline.dart';
 
 /// 캘린더 탭: 이번 주에서 하루를 골라 휴대폰 캘린더 일정과 할 일을 시간순 타일로 보고, 할 일을 더하거나 고쳐요.
@@ -176,6 +177,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           onSelect: (i) => setState(() => _selectedDay = i),
                         ),
                       ),
+                      const SizedBox(height: 10),
+                      CaptureBar(onTap: () => openCapture(context, c, day)),
                       const SizedBox(height: AppSpace.section),
                       _DayBar(
                         title: '$dayName 시간표',
@@ -186,7 +189,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           if (events.isNotEmpty) '일정 ${events.length}',
                         ].join(' · '),
                         access: data.calendarAccess,
-                        weekEvents: data.events.length,
+                        weekEvents: data.events.where((e) => !e.fromApp).length,
                         changeCount: data.changeCount,
                         onCalendar: c.connectCalendar,
                         onChanges: onChanges,
@@ -208,6 +211,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           label: '알림이 꺼져 있어요. 눌러서 켜기',
                           alert: true,
                           onTap: c.turnOnReminders,
+                        ),
+                      ],
+                      if (day == data.today && data.overdue.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        SlimAction(
+                          icon: Icons.auto_fix_high_rounded,
+                          label: '밀린 할 일 ${data.overdue.length}개 · 빈 시간에 다시 놓기',
+                          strong: true,
+                          onTap: () => replanNow(context, c),
                         ),
                       ],
                       const SizedBox(height: 6),
@@ -244,10 +256,28 @@ class _CalendarScreenState extends State<CalendarScreen> {
                               onToggle: (t) => c.setTaskDone(t.id, !t.done),
                               onEdit: _editTask,
                               onAdd: _addTask,
+                              notes: data.notesOn(day),
+                              onEditEvent: (e) => editAppEvent(context, c, e),
+                              onEditNote: (n) => editNote(context, c, n),
                             ),
                           ),
                         ),
                       ),
+                      if (!day.isAfter(data.today)) ...[
+                        const SizedBox(height: 8),
+                        SlimAction(
+                          icon: Icons.edit_note_rounded,
+                          label: switch (data.reviewOn(day)) {
+                            final r? => '회고 · ${r.body}',
+                            null => '$dayName 돌아보기 · 한 일, 못 한 일, 한 줄',
+                          },
+                          onTap: () => openReview(context, c, day),
+                        ),
+                      ],
+                      if (_week == 0 && data.movedThisWeek.isNotEmpty) ...[
+                        const SizedBox(height: AppSpace.section),
+                        _MovedWeek(tasks: data.movedThisWeek),
+                      ],
                     ],
                   ),
                 ),
@@ -465,6 +495,86 @@ class _SlimRow extends StatelessWidget {
                 ],
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 주간 기록: 이번 주에 다른 날로 옮긴 할 일과 결과("수 → 목 | 완료").
+class _MovedWeek extends StatelessWidget {
+  const _MovedWeek({required this.tasks});
+  final List<StudyTask> tasks;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text('이번 주 옮긴 할 일', style: AppType.text(15, weight: FontWeight.w800)),
+        ),
+        const SizedBox(height: 6),
+        DecoratedBox(
+          decoration: ShapeDecoration(
+            color: AppColors.tile,
+            shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(AppRadius.smallTile)),
+          ),
+          child: Column(
+            children: [
+              for (var i = 0; i < tasks.length; i++) ...[
+                if (i > 0)
+                  const ColoredBox(
+                    color: AppColors.background,
+                    child: SizedBox(height: 1, width: double.infinity),
+                  ),
+                _MovedRow(task: tasks[i]),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MovedRow extends StatelessWidget {
+  const _MovedRow({required this.task});
+  final StudyTask task;
+
+  @override
+  Widget build(BuildContext context) {
+    final from = task.movedFrom!;
+    final to = task.onDay ?? from;
+    final result = task.done ? '완료' : '남음';
+    return Semantics(
+      container: true,
+      label: '${task.title}, ${Fmt.weekday(from)}에서 ${Fmt.weekday(to)}로 옮김, $result',
+      excludeSemantics: true,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  task.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.text(14, weight: FontWeight.w600),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(Fmt.moved(from, to), style: AppType.text(14, weight: FontWeight.w700)),
+              Text('  |  ', style: AppType.text(14, color: AppColors.inkFaint)),
+              Text(
+                result,
+                style: AppType.text(14, weight: FontWeight.w800, color: task.done ? AppColors.ink : AppColors.inkMuted),
+              ),
+            ],
           ),
         ),
       ),

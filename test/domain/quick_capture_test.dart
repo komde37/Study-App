@@ -1,0 +1,80 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:study_planner/domain/quick_capture.dart';
+
+/// 빠른 기록 한 줄 읽기. 기준: 2026-12-02 수요일.
+void main() {
+  final wed = DateTime(2026, 12, 2, 9, 30);
+  DateTime d(int day, [int h = 0, int m = 0]) => DateTime(2026, 12, day, h, m);
+  Capture p(String line, {List<(String, String)> subjects = const []}) =>
+      parseCapture(line, today: wed, subjects: subjects);
+
+  test('아무것도 없으면 오늘, 내용 그대로', () {
+    expect(p('  기출 2회독 '), Capture(text: '기출 2회독', day: d(2)));
+  });
+
+  test('맨 앞 기호로 종류를 정해요', () {
+    expect(p('• 단어').kind, CaptureKind.task);
+    expect(p('* 단어').kind, CaptureKind.task);
+    expect(p('○ 스터디').kind, CaptureKind.event);
+    expect(p('@스터디').kind, CaptureKind.event);
+    expect(p('- 오답 이유부터').kind, CaptureKind.note);
+    expect(p('– 오답 이유부터').kind, CaptureKind.note);
+    expect(p('! 아침이 잘 됨').kind, CaptureKind.idea);
+    expect(p('! 아침이 잘 됨').text, '아침이 잘 됨');
+    // 가운데의 기호는 그대로예요.
+    expect(p('3-1 단원').kind, isNull);
+  });
+
+  test('오늘 · 내일 · 모레', () {
+    expect(p('내일 판례 정리').day, d(3));
+    expect(p('내일 판례 정리').text, '판례 정리');
+    expect(p('모레 모의고사').day, d(4));
+    expect(p('오늘 단어').day, d(2));
+    // 낱말 안의 "내일"은 날짜가 아니에요.
+    expect(p('내일배움카드 신청').day, d(2));
+  });
+
+  test('요일: 이번 주 그 요일(오늘이면 오늘), "다음 주"면 다음 주', () {
+    expect(p('금요일 모의고사').day, d(4));
+    expect(p('수요일 단어').day, d(2));
+    expect(p('월요일 학원').day, d(7));
+    expect(p('다음 주 수요일 면접').day, d(9));
+    expect(p('다음주 월요일 면접').day, d(7));
+    expect(p('다음 주 수요일 면접').text, '면접');
+  });
+
+  test('시각: 오전·오후 없이 1~6시는 오후, "반"은 30분, "에"는 빼요', () {
+    expect(p('3시에 학원'), Capture(text: '학원', day: d(2), start: d(2, 15)));
+    expect(p('9시 단어').start, d(2, 9));
+    expect(p('12시 점심').start, d(2, 12));
+    expect(p('오후 7시 반 스터디').start, d(2, 19, 30));
+    expect(p('저녁 8시 복습').start, d(2, 20));
+    expect(p('오전 6시 기상').start, d(2, 6));
+    expect(p('아침 7시 20분 단어').start, d(2, 7, 20));
+    expect(p('15:30 판례').start, d(2, 15, 30));
+    expect(p('내일 9:05 출발').start, d(3, 9, 5));
+  });
+
+  test('범위: 끝이 시작보다 이르면 오후로 봐요', () {
+    final c = p('○ 3시~5시 학원');
+    expect((c.kind, c.start, c.end, c.text), (CaptureKind.event, d(2, 15), d(2, 17), '학원'));
+    expect(p('11시~1시 스터디').end, d(2, 13));
+    expect(p('10시-12시 독서실').end, d(2, 12));
+    expect(p('15:00-17:30 학원').end, d(2, 17, 30));
+    final k = p('내일 오후 2시부터 4시까지 과외');
+    expect((k.day, k.start, k.end, k.text), (d(3), d(3, 14), d(3, 16), '과외'));
+  });
+
+  test('말이 안 되는 시각은 읽지 않아요', () {
+    expect(p('25시 드라마').start, isNull);
+    expect(p('25시 드라마').text, '25시 드라마');
+    expect(p('9:75 오타').start, isNull);
+  });
+
+  test('과목 이름이 있으면 그 과목', () {
+    const subjects = [('law', '행정법'), ('eng', '영어')];
+    expect(p('행정법 기출 2회독', subjects: subjects).subjectId, 'law');
+    expect(p('내일 영어 단어', subjects: subjects).subjectId, 'eng');
+    expect(p('국어 문법', subjects: subjects).subjectId, isNull);
+  });
+}

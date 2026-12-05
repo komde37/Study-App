@@ -48,7 +48,7 @@ class SyncEngine {
   final int batchSize;
 
   /// 받는 순서. 할 일과 타이머 기록이 과목을 가리켜서 과목을 먼저 받아요.
-  static const tables = ['subjects', 'tasks', 'study_sessions', 'settings'];
+  static const tables = ['subjects', 'tasks', 'study_sessions', 'settings', 'notes'];
 
   /// 서버에서 늦게 끝난 저장을 놓치지 않도록 마지막으로 받은 시각보다 이만큼 앞부터 다시 받아요.
   static const overlapMicros = 60 * 1000 * 1000;
@@ -77,7 +77,7 @@ class SyncEngine {
       await (_db.delete(_db.settings)..where((t) => t.key.like('sync.cursor.%'))).go();
       // 1차에서 만든 줄은 고친 시각이 0이에요. 두 폰의 같은 설정이 둘 다 0이면 어느 쪽이 이길지 정할 수 없어서
       // 지금 시각을 줘요.
-      for (final table in ['settings', 'subjects', 'tasks', 'study_sessions']) {
+      for (final table in ['settings', 'subjects', 'tasks', 'study_sessions', 'notes']) {
         await _db.customUpdate(
           'UPDATE $table SET updated_at = ? WHERE updated_at = 0',
           variables: [Variable.withInt(now)],
@@ -124,9 +124,9 @@ class SyncEngine {
     }
     count += sessions.length;
 
-    final settings = (await (_db.select(_db.settings)..where((t) => t.dirty.equals(true))).get())
-        .where((r) => SyncKeys.isSyncedSetting(r.key))
-        .toList();
+    final settings = (await (_db.select(
+      _db.settings,
+    )..where((t) => t.dirty.equals(true))).get()).where((r) => SyncKeys.isSyncedSetting(r.key)).toList();
     await _upsert('settings', [
       for (final r in settings) {'key': r.key, 'value': r.value, 'deleted': false, 'updated_at': r.updatedAt},
     ]);
@@ -136,6 +136,15 @@ class SyncEngine {
       );
     }
     count += settings.length;
+
+    final notes = await (_db.select(_db.notes)..where((t) => t.dirty.equals(true))).get();
+    await _upsert('notes', [for (final r in notes) _noteRow(r)]);
+    for (final r in notes) {
+      await (_db.update(_db.notes)..where((t) => t.id.equals(r.id) & t.updatedAt.equals(r.updatedAt))).write(
+        const NotesCompanion(dirty: Value(false)),
+      );
+    }
+    count += notes.length;
 
     // 지움 표시는 내용을 비워서 올려요. 서버에도 지운 할 일의 제목이 남지 않아요.
     final tombs = await _db.select(_db.tombstones).get();
@@ -149,6 +158,7 @@ class SyncEngine {
           'start_ms': null,
           'done': null,
           'created_ms': null,
+          'moved_from': null,
           'deleted': true,
           'updated_at': t.updatedAt,
         },
@@ -165,10 +175,24 @@ class SyncEngine {
           'updated_at': t.updatedAt,
         },
     ]);
+    await _upsert('notes', [
+      for (final t in tombs.where((t) => t.kind == 'notes'))
+        {
+          'id': t.id,
+          'day': null,
+          'kind': null,
+          'body': null,
+          'start_ms': null,
+          'end_ms': null,
+          'created_ms': null,
+          'deleted': true,
+          'updated_at': t.updatedAt,
+        },
+    ]);
     for (final t in tombs) {
-      await (_db.delete(_db.tombstones)
-            ..where((x) => x.kind.equals(t.kind) & x.id.equals(t.id) & x.updatedAt.equals(t.updatedAt)))
-          .go();
+      await (_db.delete(
+        _db.tombstones,
+      )..where((x) => x.kind.equals(t.kind) & x.id.equals(t.id) & x.updatedAt.equals(t.updatedAt))).go();
     }
     return count + tombs.length;
   }
@@ -198,6 +222,19 @@ class SyncEngine {
     'day': r.day,
     'start_ms': r.start?.millisecondsSinceEpoch,
     'done': r.done,
+    'created_ms': r.createdAt.millisecondsSinceEpoch,
+    'moved_from': r.movedFrom,
+    'deleted': false,
+    'updated_at': r.updatedAt,
+  };
+
+  static Map<String, Object?> _noteRow(NoteRow r) => {
+    'id': r.id,
+    'day': r.day,
+    'kind': r.kind,
+    'body': r.body,
+    'start_ms': r.start?.millisecondsSinceEpoch,
+    'end_ms': r.end?.millisecondsSinceEpoch,
     'created_ms': r.createdAt.millisecondsSinceEpoch,
     'deleted': false,
     'updated_at': r.updatedAt,
@@ -266,6 +303,7 @@ class SyncEngine {
         'tasks' => await _mergeTask(row),
         'study_sessions' => await _mergeSession(row),
         'settings' => await _mergeSetting(row),
+        'notes' => await _mergeNote(row),
         _ => _Merge.skipped,
       };
     } on InvalidDataException catch (e) {
@@ -276,13 +314,13 @@ class SyncEngine {
   }
 
   Future<bool> _hasSubject(Object? id) async =>
-      id is String &&
-      await (_db.select(_db.subjects)..where((t) => t.id.equals(id))).getSingleOrNull() != null;
+      id is String && await (_db.select(_db.subjects)..where((t) => t.id.equals(id))).getSingleOrNull() != null;
 
   /// 이 폰이 더 늦게 지웠으면 true.
   Future<bool> _deletedLaterHere(String kind, String id, int remoteAt) async {
-    final tomb =
-        await (_db.select(_db.tombstones)..where((t) => t.kind.equals(kind) & t.id.equals(id))).getSingleOrNull();
+    final tomb = await (_db.select(
+      _db.tombstones,
+    )..where((t) => t.kind.equals(kind) & t.id.equals(id))).getSingleOrNull();
     return tomb != null && tomb.updatedAt >= remoteAt;
   }
 
@@ -346,6 +384,7 @@ class SyncEngine {
               day: r['day']! as String,
               start: Value(start),
               done: Value(r['done'] == true),
+              movedFrom: Value(r['moved_from'] as String?),
               createdAt: _time(r['created_ms']),
               updatedAt: Value(remoteAt),
               dirty: const Value(false),
@@ -360,11 +399,43 @@ class SyncEngine {
           day: Value(r['day']! as String),
           start: Value(start),
           done: Value(r['done'] == true),
+          movedFrom: Value(r['moved_from'] as String?),
           updatedAt: Value(remoteAt),
           dirty: const Value(false),
         ),
       );
     }
+    return _Merge.applied;
+  }
+
+  Future<_Merge> _mergeNote(Map<String, Object?> r) async {
+    final id = r['id']! as String;
+    final remoteAt = _int(r['updated_at']);
+    if (await _deletedLaterHere('notes', id, remoteAt)) return _Merge.skipped;
+    final local = await (_db.select(_db.notes)..where((t) => t.id.equals(id))).getSingleOrNull();
+    if (local != null && local.updatedAt >= remoteAt) return _Merge.skipped;
+
+    if (r['deleted'] == true) {
+      await (_db.delete(_db.notes)..where((t) => t.id.equals(id))).go();
+      await _forgetTombstone('notes', id);
+      return local == null ? _Merge.skipped : _Merge.applied;
+    }
+    await _forgetTombstone('notes', id);
+    await _db
+        .into(_db.notes)
+        .insertOnConflictUpdate(
+          NotesCompanion.insert(
+            id: id,
+            day: r['day']! as String,
+            kind: r['kind']! as String,
+            body: r['body']! as String,
+            start: Value(r['start_ms'] == null ? null : _time(r['start_ms'])),
+            end: Value(r['end_ms'] == null ? null : _time(r['end_ms'])),
+            createdAt: _time(r['created_ms']),
+            updatedAt: Value(remoteAt),
+            dirty: const Value(false),
+          ),
+        );
     return _Merge.applied;
   }
 

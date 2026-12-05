@@ -63,6 +63,7 @@ class StudyTask {
     this.start,
     this.done = false,
     this.link,
+    this.movedFrom,
   });
 
   final String id;
@@ -78,6 +79,9 @@ class StudyTask {
 
   /// 캘린더 일정에 붙은 할 일이면 그 일정. 일정이 옮겨지면 같이 옮길지 물어봐요.
   final EventLink? link;
+
+  /// 연기해서 다른 날로 옮긴 할 일이면 처음 날(0시). 여러 번 옮겨도 처음 날 그대로예요(주간 기록 "수 → 목").
+  final DateTime? movedFrom;
 
   DateTime? get onDay {
     final d = day ?? start;
@@ -101,7 +105,27 @@ class StudyTask {
     start: clearStart ? null : (start ?? this.start),
     done: done ?? this.done,
     link: clearLink ? null : (link ?? this.link),
+    movedFrom: movedFrom,
   );
+
+  /// [day]의 [start](null이면 시간 없이)로 옮겨요. 다른 날로 가면 처음 날을 기억하고 캘린더 일정 연결은 끊어요.
+  StudyTask moveTo({required DateTime day, DateTime? start}) {
+    final d = DateTime(day.year, day.month, day.day);
+    final from = onDay;
+    final changesDay = from != d;
+    // 처음 날로 돌아오면 옮긴 기록도 지워요.
+    final origin = movedFrom ?? from;
+    return StudyTask(
+      id: id,
+      subjectId: subjectId,
+      title: title,
+      day: d,
+      start: start,
+      done: done,
+      link: changesDay ? null : link,
+      movedFrom: changesDay ? (origin == d ? null : origin) : movedFrom,
+    );
+  }
 }
 
 /// 할 일과 캘린더 일정의 연결.
@@ -132,6 +156,49 @@ String seriesIdOf(String eventId) {
   return at < 0 ? eventId : eventId.substring(0, at);
 }
 
+/// 빠른 기록의 종류(불렛저널). 할 일은 [StudyTask]예요.
+enum NoteKind {
+  /// 앱에서 적은 일정. 고정 약속이라 다시 배치할 때 피해요.
+  event('○', '일정'),
+  note('–', '메모'),
+  idea('!', '생각'),
+
+  /// 하루 회고. 하루에 하나예요.
+  review('', '회고');
+
+  const NoteKind(this.mark, this.label);
+  final String mark;
+  final String label;
+}
+
+/// 빠른 기록 하나.
+class Note {
+  const Note({required this.id, required this.day, required this.kind, required this.body, this.start, this.end});
+
+  final String id;
+
+  /// 적은 날(0시).
+  final DateTime day;
+  final NoteKind kind;
+  final String body;
+
+  /// 일정의 시작과 끝. 끝이 없으면 1시간으로 봐요.
+  final DateTime? start;
+  final DateTime? end;
+
+  /// 앱에서 적은 일정이면 시간표·빈 시간 계산에 쓰는 일정 모양. id는 "note:" + 기록 ID예요.
+  CalendarEvent? get asEvent {
+    final s = start;
+    if (kind != NoteKind.event || s == null) return null;
+    return CalendarEvent(id: '$appEventPrefix$id', title: body, start: s, end: end ?? s.add(const Duration(hours: 1)));
+  }
+
+  static const appEventPrefix = 'note:';
+
+  /// 하루 회고 기록의 ID. 두 폰에서 같은 날 회고를 적어도 한 줄로 모여요.
+  static String reviewId(String dayKey) => 'review.$dayKey';
+}
+
 /// 휴대폰 캘린더의 일정 하나. 반복 일정은 회차마다 하나씩이에요.
 class CalendarEvent {
   const CalendarEvent({
@@ -152,6 +219,9 @@ class CalendarEvent {
   final bool allDay;
 
   String get seriesId => seriesIdOf(id);
+
+  /// 앱의 빠른 기록에서 온 일정인지(휴대폰 캘린더 일정이 아니라서 할 일을 붙이지 않아요).
+  bool get fromApp => id.startsWith(Note.appEventPrefix);
 
   /// [t]에 이 일정으로 바쁜지("지금 할 일"에서 겹치는 할 일을 뺄 때 써요).
   /// 종일 일정과 24시간 넘게 이어지는 일정(여행, 캠프)은 바쁜 시간으로 보지 않아요.

@@ -9,6 +9,7 @@ import '../../domain/goal_nudge.dart';
 import '../../domain/health_days.dart';
 import '../../domain/models.dart';
 import '../../domain/now_task.dart';
+import '../../domain/replan.dart' as replan;
 import '../../domain/study_stats.dart' as stats;
 
 /// 홈 화면이 그리는 데 필요한 값 묶음. 화면은 계산하지 않고 이것만 읽어요.
@@ -34,6 +35,7 @@ class HomeViewData {
     this.todayGoalFactor = 1,
     this.goalNudge,
     this.remindersOff = false,
+    this.notes = const [],
   }) : focus = bestFocusWindow(focusMinutesByHour);
 
   factory HomeViewData.sample({SampleData? source, AccentColor accent = AccentColor.blue}) {
@@ -75,7 +77,9 @@ class HomeViewData {
       accent: study.accent,
       subjects: study.subjects,
       tasks: study.tasks,
-      events: events,
+      // 앱에서 적은 일정도 고정 약속이라 시간표와 빈 시간 계산에 같이 넣어요.
+      events: [...events, for (final n in study.notes) ?n.asEvent],
+      notes: study.notes,
       studiedMinutes: stats.studiedMinutesOn(today, study.sessions, now),
       focusMinutesByHour: stats.focusMinutesByHour(study.sessions, now),
       weekProgress: stats.weekProgress(
@@ -106,7 +110,12 @@ class HomeViewData {
   final AccentColor accent;
   final List<Subject> subjects;
   final List<StudyTask> tasks;
+
+  /// 휴대폰 캘린더 일정과 앱에서 적은 일정([CalendarEvent.fromApp]).
   final List<CalendarEvent> events;
+
+  /// 이번 주와 다음 주의 빠른 기록.
+  final List<Note> notes;
   final Map<String, int> studiedMinutes;
   final List<int> focusMinutesByHour;
   final List<double> weekProgress;
@@ -155,11 +164,45 @@ class HomeViewData {
       if (e.touches(day)) e,
   ];
 
-  /// [day]에 할 일을 붙일 수 있는 일정: 그날 시작하는 일정만(종일 일정과 전날부터 이어지는 일정 빼고).
+  /// [day]에 할 일을 붙일 수 있는 일정: 그날 시작하는 휴대폰 캘린더 일정만(종일 일정, 전날부터 이어지는 일정,
+  /// 앱에서 적은 일정은 빼요).
   List<CalendarEvent> linkableEventsOn(DateTime day) => [
     for (final e in eventsOn(day))
-      if (!e.allDay && e.start.year == day.year && e.start.month == day.month && e.start.day == day.day) e,
+      if (!e.allDay && !e.fromApp && e.start.year == day.year && e.start.month == day.month && e.start.day == day.day)
+        e,
   ];
+
+  /// [day]의 메모·생각, 그리고 시각 없이 적은 일정(시간표 아래 "메모"에 보여요).
+  List<Note> notesOn(DateTime day) {
+    final d = DateTime(day.year, day.month, day.day);
+    return [
+      for (final n in notes)
+        if (n.day == d && n.kind != NoteKind.review && n.asEvent == null) n,
+    ];
+  }
+
+  /// [day]의 하루 회고.
+  Note? reviewOn(DateTime day) {
+    final d = DateTime(day.year, day.month, day.day);
+    return notes.where((n) => n.kind == NoteKind.review && n.day == d).firstOrNull;
+  }
+
+  /// 앱에서 적은 일정의 원래 기록.
+  Note? noteOfEvent(CalendarEvent e) =>
+      e.fromApp ? notes.where((n) => '${Note.appEventPrefix}${n.id}' == e.id).firstOrNull : null;
+
+  /// 오늘 시작 시각이 지났는데 안 한 할 일(다시 배치할 것).
+  List<StudyTask> get overdue => replan.overdueToday(tasks, now);
+
+  /// 이번 주에 다른 날로 옮긴 할 일(처음 날 순서). 주간 기록 "수 → 목 | 완료".
+  List<StudyTask> get movedThisWeek {
+    final start = stats.weekStartOf(now);
+    final end = DateTime(start.year, start.month, start.day + 7);
+    return [
+      for (final t in tasks)
+        if (t.movedFrom != null && !t.movedFrom!.isBefore(start) && t.movedFrom!.isBefore(end)) t,
+    ]..sort((a, b) => a.movedFrom!.compareTo(b.movedFrom!));
+  }
 
   DateTime get today => DateTime(now.year, now.month, now.day);
 

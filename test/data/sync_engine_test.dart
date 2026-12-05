@@ -242,6 +242,45 @@ void main() {
     expect(other.row('subjects', law.id)!['name'], '행정법');
   });
 
+  test('연기한 할 일의 처음 날과 빠른 기록(일정 · 생각 · 회고)이 B로 오고, 지우면 B에서도 지워져요', () async {
+    final law = await a.repo.addSubject(name: '행정법');
+    final id = await a.repo.addTask(subjectId: law.id, title: '판례', day: day, start: DateTime(2026, 12, 7, 16));
+    final task = (await a.repo.load(readAt)).tasks.single;
+    await a.repo.updateTask(task.moveTo(day: DateTime(2026, 12, 8), start: DateTime(2026, 12, 8, 16)));
+    final eventId = await a.repo.addNote(
+      kind: NoteKind.event,
+      day: day,
+      body: '스터디',
+      start: DateTime(2026, 12, 7, 19),
+      end: DateTime(2026, 12, 7, 21),
+    );
+    await a.repo.addNote(kind: NoteKind.idea, day: day, body: '오답은 이유부터');
+    await a.repo.setReview(day, '오전 집중이 좋았어요');
+    await a.sync();
+    expect(server.row('tasks', id)!['moved_from'], '2026-12-07');
+
+    await b.sync();
+    final s = await b.repo.load(readAt);
+    expect(s.tasks.single.movedFrom, day);
+    expect(s.tasks.single.onDay, DateTime(2026, 12, 8));
+    expect(
+      {for (final n in s.notes) n.kind: n.body},
+      {NoteKind.event: '스터디', NoteKind.idea: '오답은 이유부터', NoteKind.review: '오전 집중이 좋았어요'},
+    );
+    final event = s.notes.firstWhere((n) => n.kind == NoteKind.event);
+    expect((event.start, event.end), (DateTime(2026, 12, 7, 19), DateTime(2026, 12, 7, 21)));
+
+    // 회고는 날마다 한 줄이라, B에서 고쳐도 A와 같은 줄이에요.
+    b.now = DateTime(2026, 12, 7, 22);
+    await b.repo.setReview(day, '저녁엔 졸렸어요');
+    await b.repo.deleteNote(eventId);
+    await b.sync();
+    await a.sync();
+    final onA = (await a.repo.load(readAt)).notes;
+    expect([for (final n in onA) n.body], unorderedEquals(['오답은 이유부터', '저녁엔 졸렸어요']));
+    expect(server.row('notes', eventId)!['body'], isNull, reason: '지운 기록의 내용은 서버에 남지 않아요');
+  });
+
   test('줄이 많으면 나눠서 올리고 나눠서 받아요', () async {
     final law = await a.repo.addSubject(name: '행정법');
     for (var i = 0; i < 25; i++) {

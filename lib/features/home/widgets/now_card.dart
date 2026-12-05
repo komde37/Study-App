@@ -78,8 +78,7 @@ class NowCard extends StatelessWidget {
       trailing: [
         if (onStart != null) _Action(icon: Icons.play_arrow_rounded, label: '시작', color: main, onTap: onStart!),
         if (onDone != null) _Action(icon: Icons.check_rounded, label: '완료', color: main, onTap: onDone!),
-        if (onPostpone != null && start != null)
-          _Action(icon: Icons.update_rounded, label: '미루기', color: main, onTap: onPostpone!),
+        if (onPostpone != null) _Action(icon: Icons.update_rounded, label: '미루기', color: main, onTap: onPostpone!),
       ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,0 +1,205 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../design/motion.dart';
+import '../../design/tokens.dart';
+import '../../design/typography.dart';
+import '../../design/widgets/sheet.dart';
+import '../../domain/format.dart';
+import '../../domain/models.dart';
+import '../../domain/quick_capture.dart';
+
+/// 저장하는 쪽. 할 일이면 [subjectId] 과목으로 저장해요.
+typedef SaveCapture = Future<void> Function(Capture capture, CaptureKind kind, String? subjectId);
+
+/// 빠르게 적기: 입력창 하나로 할 일 · 일정 · 메모 · 생각을 적어요(불렛저널).
+///
+/// 적고 나면 창이 닫히지 않고 비워져서 바로 다음 줄을 적을 수 있어요. 아래로 밀거나 바깥을 누르면 닫혀요.
+Future<void> showCaptureSheet(
+  BuildContext context, {
+  required List<Subject> subjects,
+  required DateTime day,
+  required DateTime now,
+  required SaveCapture onSave,
+}) {
+  return showAppSheet<void>(
+    context,
+    title: '빠르게 적기',
+    builder: (_) => _CaptureForm(subjects: subjects, day: day, now: now, onSave: onSave),
+  );
+}
+
+class _CaptureForm extends StatefulWidget {
+  const _CaptureForm({required this.subjects, required this.day, required this.now, required this.onSave});
+  final List<Subject> subjects;
+
+  /// 날짜 말이 없을 때의 날(고른 날).
+  final DateTime day;
+  final DateTime now;
+  final SaveCapture onSave;
+
+  @override
+  State<_CaptureForm> createState() => _CaptureFormState();
+}
+
+class _CaptureFormState extends State<_CaptureForm> {
+  final _text = TextEditingController();
+  final _focus = FocusNode();
+  late CaptureKind _kind = widget.subjects.isEmpty ? CaptureKind.note : CaptureKind.task;
+  late String? _subjectId = widget.subjects.firstOrNull?.id;
+
+  /// 사용자가 과목을 직접 골랐으면, 내용 속 과목 이름보다 그걸 따라요.
+  bool _subjectPicked = false;
+  bool _saving = false;
+  int _saved = 0;
+  String? _last;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  Capture get _capture =>
+      parseCapture(_text.text, today: widget.day, subjects: [for (final s in widget.subjects) (s.id, s.name)]);
+
+  /// 맨 앞 기호가 있으면 그 종류, 없으면 고른 종류.
+  CaptureKind _kindOf(Capture c) {
+    final k = c.kind ?? _kind;
+    return k == CaptureKind.task && widget.subjects.isEmpty ? CaptureKind.note : k;
+  }
+
+  String? _subjectOf(Capture c) => _subjectPicked ? _subjectId : (c.subjectId ?? _subjectId);
+
+  Future<void> _save() async {
+    final c = _capture;
+    if (c.text.isEmpty || _saving) return;
+    final kind = _kindOf(c);
+    setState(() => _saving = true);
+    try {
+      await widget.onSave(c, kind, kind == CaptureKind.task ? _subjectOf(c) : null);
+      _text.clear();
+      setState(() {
+        _saved++;
+        _last = '${kind.mark} ${c.text}';
+        // 기호로 바꾼 종류는 다음 줄에도 이어져요.
+        _kind = kind;
+      });
+      _focus.requestFocus();
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  /// 읽은 결과: "내일 15:00–17:00 · 일정".
+  String _preview(Capture c, CaptureKind kind) {
+    final parts = <String>[];
+    final day = Fmt.dayName(c.day, DateTime(widget.now.year, widget.now.month, widget.now.day));
+    final start = c.start;
+    final end = c.end;
+    if (start != null) {
+      parts.add('$day ${Fmt.time(start)}${end != null ? '–${Fmt.time(end)}' : ''}');
+    } else if (kind == CaptureKind.task || kind == CaptureKind.event || c.day != widget.day) {
+      parts.add('$day · 시간 없이');
+    } else {
+      parts.add(day);
+    }
+    if (kind == CaptureKind.task) {
+      final s = widget.subjects.where((s) => s.id == _subjectOf(c)).firstOrNull;
+      parts.add('${s?.name ?? ''} 할 일'.trim());
+    } else {
+      parts.add(kind.label);
+    }
+    return parts.join(' · ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _capture;
+    final kind = _kindOf(c);
+    final subjectId = _subjectOf(c);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppTextField(
+          controller: _text,
+          focusNode: _focus,
+          hint: '예: 내일 3시 학원 · ! 오답은 이유부터',
+          autofocus: true,
+          maxLength: kind == CaptureKind.task ? 60 : 200,
+          textInputAction: TextInputAction.done,
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (_) => _save(),
+        ),
+        const SizedBox(height: 8),
+        // 읽은 결과를 바로 보여 줘서 날짜·시각을 잘못 읽었으면 바로 고칠 수 있어요.
+        SmoothSize(
+          alignment: Alignment.topLeft,
+          child: c.text.isEmpty
+              ? Text('맨 앞에 • 할 일  ○ 일정  – 메모  ! 생각', style: AppType.text(13, color: AppColors.inkMuted))
+              : Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _preview(c, kind),
+                    style: AppType.text(13, weight: FontWeight.w700, color: AppColors.ink),
+                  ),
+                ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final k in CaptureKind.values)
+              if (k != CaptureKind.task || widget.subjects.isNotEmpty)
+                PillChoice(
+                  label: '${k.mark} ${k.label}',
+                  selected: kind == k,
+                  onTap: () {
+                    // 기호로 정한 종류를 바꾸면 기호도 지워요.
+                    final sym = RegExp(r'^\s*[•*○@\-–!]\s*').firstMatch(_text.text);
+                    if (sym != null) _text.text = _text.text.substring(sym.end);
+                    setState(() => _kind = k);
+                  },
+                ),
+          ],
+        ),
+        if (kind == CaptureKind.task) ...[
+          const FieldLabel('과목'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final s in widget.subjects)
+                PillChoice(
+                  label: s.name,
+                  selected: s.id == subjectId,
+                  color: s.palette.main,
+                  tint: s.palette.tint,
+                  onTap: () => setState(() {
+                    _subjectId = s.id;
+                    _subjectPicked = true;
+                  }),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 20),
+        AppButton(label: '적기', onPressed: c.text.isEmpty || _saving ? null : _save),
+        if (_last != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                '적었어요($_saved) · $_last',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppType.text(13, color: AppColors.inkMuted),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}

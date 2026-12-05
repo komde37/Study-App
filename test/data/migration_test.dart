@@ -29,6 +29,13 @@ void main() {
     await db.close();
   }
 
+  /// 5판(연기한 날, 빠른 기록)에서 생긴 것을 지워 4판 모양으로 돌려요.
+  void undoV5(dynamic raw) {
+    raw
+      ..execute('DROP TABLE notes')
+      ..execute('ALTER TABLE tasks DROP COLUMN moved_from');
+  }
+
   /// 4판(계정 동기화)에서 생긴 것을 지워 3판 모양으로 돌려요.
   void undoV4(dynamic raw) {
     raw
@@ -48,13 +55,54 @@ void main() {
   Future<int> userVersion(AppDatabase db) =>
       db.customSelect('PRAGMA user_version').map((r) => r.read<int>('user_version')).getSingle();
 
-  test('3판(동기화 전) → 4판: 기록이 남고, 타이머 기록마다 겹치지 않는 전역 ID가 생겨요', () async {
+  test('4판(동기화) → 5판: 할 일이 남고, 연기한 날과 빠른 기록을 저장할 수 있어요', () async {
     await createCurrent();
     final db = AppDatabase(
       NativeDatabase(
         file,
         setup: (raw) {
-          if (raw.userVersion != 4) return;
+          if (raw.userVersion != 5) return;
+          undoV5(raw);
+          raw
+            ..execute(
+              "INSERT INTO subjects (id, name, palette_index, daily_goal_minutes, sort_order, archived, updated_at, dirty) "
+              "VALUES ('law', '행정법', 0, 120, 0, 0, 7, 0)",
+            )
+            ..execute(
+              "INSERT INTO tasks (id, subject_id, title, day, start, done, created_at, updated_at, dirty) "
+              "VALUES ('t1', 'law', '기출 2회독', '2026-11-27', ${secs(16) - 86400}, 0, 0, 7, 0)",
+            )
+            ..userVersion = 4;
+        },
+      ),
+    );
+    addTearDown(db.close);
+    final repo = StudyRepository(db);
+
+    final before = await repo.load(DateTime(2026, 11, 28, 14));
+    final task = before.tasks.single;
+    expect(task.movedFrom, isNull);
+    // 이미 서버에 올린 줄은 그대로 "올린 것"이에요(판이 바뀌었다고 다시 올리지 않아요).
+    expect((await db.select(db.tasks).getSingle()).dirty, isFalse);
+
+    await repo.updateTask(task.moveTo(day: today, start: DateTime(2026, 11, 28, 16)));
+    final after = await repo.load(DateTime(2026, 11, 28, 14));
+    expect(after.tasks.single.movedFrom, DateTime(2026, 11, 27));
+    expect(after.tasks.single.onDay, today);
+
+    await repo.addNote(kind: NoteKind.idea, day: today, body: '오답은 이유부터');
+    expect((await repo.load(DateTime(2026, 11, 28, 14))).notes.single.body, '오답은 이유부터');
+    expect(await userVersion(db), 5);
+  });
+
+  test('3판(동기화 전) → 5판: 기록이 남고, 타이머 기록마다 겹치지 않는 전역 ID가 생겨요', () async {
+    await createCurrent();
+    final db = AppDatabase(
+      NativeDatabase(
+        file,
+        setup: (raw) {
+          if (raw.userVersion != 5) return;
+          undoV5(raw);
           undoV4(raw);
           raw
             ..execute(
@@ -91,16 +139,18 @@ void main() {
     expect(sessions.every((s) => s.dirty && s.updatedAt == 0), isTrue);
     expect((await db.select(db.tasks).getSingle()).dirty, isTrue);
     expect(await db.select(db.tombstones).get(), isEmpty);
-    expect(await userVersion(db), 4);
+    expect(await db.select(db.notes).get(), isEmpty);
+    expect(await userVersion(db), 5);
   });
 
-  test('2판(할 일에 일정 ID만 있던 때) → 4판: 할 일이 남고, 일정 연결을 저장할 수 있어요', () async {
+  test('2판(할 일에 일정 ID만 있던 때) → 5판: 할 일이 남고, 일정 연결을 저장할 수 있어요', () async {
     await createCurrent();
     final db = AppDatabase(
       NativeDatabase(
         file,
         setup: (raw) {
-          if (raw.userVersion != 4) return;
+          if (raw.userVersion != 5) return;
+          undoV5(raw);
           undoV4(raw);
           raw
             ..execute('ALTER TABLE tasks DROP COLUMN linked_event_start')
@@ -141,17 +191,18 @@ void main() {
     final linked = after.tasks.firstWhere((t) => t.title == '판례 요약').link!;
     expect(linked.eventStart, DateTime(2026, 11, 28, 18));
     expect(linked.eventTitle, '학원 수업');
-    expect(await userVersion(db), 4);
+    expect(await userVersion(db), 5);
   });
 
-  test('1판(건강 기록만 있던 때) → 4판: 공부 표가 새로 생기고 건강 기록은 그대로예요', () async {
+  test('1판(건강 기록만 있던 때) → 5판: 공부 표가 새로 생기고 건강 기록은 그대로예요', () async {
     await createCurrent();
     final db = AppDatabase(
       NativeDatabase(
         file,
         setup: (raw) {
-          if (raw.userVersion != 4) return;
+          if (raw.userVersion != 5) return;
           raw
+            ..execute('DROP TABLE notes')
             ..execute('DROP TABLE tombstones')
             ..execute('DROP TABLE study_sessions')
             ..execute('DROP TABLE tasks')
@@ -180,5 +231,6 @@ void main() {
 
     final health = await db.select(db.healthDays).get();
     expect(health.single.sleepMinutes, 430);
+    expect(await userVersion(db), 5);
   });
 }

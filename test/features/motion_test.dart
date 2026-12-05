@@ -91,8 +91,11 @@ void main() {
     final c = await seed(tester);
     await open(tester, c);
 
-    // 원 아래 이름을 눌러도 돼요(누르는 영역이 원과 이름을 합친 곳 전체).
+    // 원 아래 이름을 눌러도 돼요(누르는 영역이 원과 이름을 합친 곳 전체). 30분 뒤와 다음 날 빈 시간 중에 골라요.
     await tester.tap(find.text('미루기'));
+    await tester.pumpAndSettle();
+    expect(find.text('다음 날 빈 시간 · 내일 16:00'), findsOneWidget);
+    await tester.tap(find.text('30분 뒤 · 16:30'));
     await settle(tester);
     expect(c.data.tasks.firstWhere((t) => t.title == '기출 2회독').start, DateTime(2026, 11, 28, 16, 30));
     expect(find.bySemanticsLabel(RegExp('^지금 할 일, 행정법, 기출 2회독, 16:30 시작')), findsOneWidget);
@@ -187,6 +190,8 @@ void main() {
         .entry(0, 0);
     expect(scale(), 1);
 
+    await tester.ensureVisible(find.bySemanticsLabel('할 일 추가'));
+    await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('할 일 추가'));
     await frames(tester, 160);
     final mid = scale();

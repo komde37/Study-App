@@ -13,6 +13,7 @@ class SupabaseSyncRemote implements SyncRemote {
     'tasks': 'user_id,id',
     'study_sessions': 'user_id,id',
     'settings': 'user_id,key',
+    'notes': 'user_id,id',
   };
 
   String get _userId {

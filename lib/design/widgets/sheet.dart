@@ -80,6 +80,8 @@ class AppTextField extends StatelessWidget {
     this.maxLength,
     this.onChanged,
     this.onSubmitted,
+    this.focusNode,
+    this.textInputAction,
   });
 
   final TextEditingController controller;
@@ -88,11 +90,15 @@ class AppTextField extends StatelessWidget {
   final int? maxLength;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
+  final FocusNode? focusNode;
+  final TextInputAction? textInputAction;
 
   @override
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
+      focusNode: focusNode,
+      textInputAction: textInputAction,
       autofocus: autofocus,
       maxLength: maxLength,
       onChanged: onChanged,

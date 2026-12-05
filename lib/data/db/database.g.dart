@@ -1379,6 +1379,17 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskRow> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _movedFromMeta = const VerificationMeta(
+    'movedFrom',
+  );
+  @override
+  late final GeneratedColumn<String> movedFrom = GeneratedColumn<String>(
+    'moved_from',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -1426,6 +1437,7 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskRow> {
     linkedEventId,
     linkedEventStart,
     linkedEventTitle,
+    movedFrom,
     createdAt,
     updatedAt,
     dirty,
@@ -1510,6 +1522,12 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskRow> {
         ),
       );
     }
+    if (data.containsKey('moved_from')) {
+      context.handle(
+        _movedFromMeta,
+        movedFrom.isAcceptableOrUnknown(data['moved_from']!, _movedFromMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -1575,6 +1593,10 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskRow> {
         DriftSqlType.string,
         data['${effectivePrefix}linked_event_title'],
       ),
+      movedFrom: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}moved_from'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -1610,6 +1632,9 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
   final String? linkedEventId;
   final DateTime? linkedEventStart;
   final String? linkedEventTitle;
+
+  /// 연기해서 다른 날로 옮긴 할 일이면 처음 날 'yyyy-mm-dd'.
+  final String? movedFrom;
   final DateTime createdAt;
   final int updatedAt;
   final bool dirty;
@@ -1623,6 +1648,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     this.linkedEventId,
     this.linkedEventStart,
     this.linkedEventTitle,
+    this.movedFrom,
     required this.createdAt,
     required this.updatedAt,
     required this.dirty,
@@ -1646,6 +1672,9 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     }
     if (!nullToAbsent || linkedEventTitle != null) {
       map['linked_event_title'] = Variable<String>(linkedEventTitle);
+    }
+    if (!nullToAbsent || movedFrom != null) {
+      map['moved_from'] = Variable<String>(movedFrom);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<int>(updatedAt);
@@ -1672,6 +1701,9 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       linkedEventTitle: linkedEventTitle == null && nullToAbsent
           ? const Value.absent()
           : Value(linkedEventTitle),
+      movedFrom: movedFrom == null && nullToAbsent
+          ? const Value.absent()
+          : Value(movedFrom),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       dirty: Value(dirty),
@@ -1695,6 +1727,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
         json['linkedEventStart'],
       ),
       linkedEventTitle: serializer.fromJson<String?>(json['linkedEventTitle']),
+      movedFrom: serializer.fromJson<String?>(json['movedFrom']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
       dirty: serializer.fromJson<bool>(json['dirty']),
@@ -1713,6 +1746,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       'linkedEventId': serializer.toJson<String?>(linkedEventId),
       'linkedEventStart': serializer.toJson<DateTime?>(linkedEventStart),
       'linkedEventTitle': serializer.toJson<String?>(linkedEventTitle),
+      'movedFrom': serializer.toJson<String?>(movedFrom),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<int>(updatedAt),
       'dirty': serializer.toJson<bool>(dirty),
@@ -1729,6 +1763,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     Value<String?> linkedEventId = const Value.absent(),
     Value<DateTime?> linkedEventStart = const Value.absent(),
     Value<String?> linkedEventTitle = const Value.absent(),
+    Value<String?> movedFrom = const Value.absent(),
     DateTime? createdAt,
     int? updatedAt,
     bool? dirty,
@@ -1748,6 +1783,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     linkedEventTitle: linkedEventTitle.present
         ? linkedEventTitle.value
         : this.linkedEventTitle,
+    movedFrom: movedFrom.present ? movedFrom.value : this.movedFrom,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     dirty: dirty ?? this.dirty,
@@ -1769,6 +1805,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       linkedEventTitle: data.linkedEventTitle.present
           ? data.linkedEventTitle.value
           : this.linkedEventTitle,
+      movedFrom: data.movedFrom.present ? data.movedFrom.value : this.movedFrom,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       dirty: data.dirty.present ? data.dirty.value : this.dirty,
@@ -1787,6 +1824,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
           ..write('linkedEventId: $linkedEventId, ')
           ..write('linkedEventStart: $linkedEventStart, ')
           ..write('linkedEventTitle: $linkedEventTitle, ')
+          ..write('movedFrom: $movedFrom, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('dirty: $dirty')
@@ -1805,6 +1843,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     linkedEventId,
     linkedEventStart,
     linkedEventTitle,
+    movedFrom,
     createdAt,
     updatedAt,
     dirty,
@@ -1822,6 +1861,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
           other.linkedEventId == this.linkedEventId &&
           other.linkedEventStart == this.linkedEventStart &&
           other.linkedEventTitle == this.linkedEventTitle &&
+          other.movedFrom == this.movedFrom &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.dirty == this.dirty);
@@ -1837,6 +1877,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
   final Value<String?> linkedEventId;
   final Value<DateTime?> linkedEventStart;
   final Value<String?> linkedEventTitle;
+  final Value<String?> movedFrom;
   final Value<DateTime> createdAt;
   final Value<int> updatedAt;
   final Value<bool> dirty;
@@ -1851,6 +1892,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     this.linkedEventId = const Value.absent(),
     this.linkedEventStart = const Value.absent(),
     this.linkedEventTitle = const Value.absent(),
+    this.movedFrom = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.dirty = const Value.absent(),
@@ -1866,6 +1908,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     this.linkedEventId = const Value.absent(),
     this.linkedEventStart = const Value.absent(),
     this.linkedEventTitle = const Value.absent(),
+    this.movedFrom = const Value.absent(),
     required DateTime createdAt,
     this.updatedAt = const Value.absent(),
     this.dirty = const Value.absent(),
@@ -1885,6 +1928,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     Expression<String>? linkedEventId,
     Expression<DateTime>? linkedEventStart,
     Expression<String>? linkedEventTitle,
+    Expression<String>? movedFrom,
     Expression<DateTime>? createdAt,
     Expression<int>? updatedAt,
     Expression<bool>? dirty,
@@ -1900,6 +1944,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
       if (linkedEventId != null) 'linked_event_id': linkedEventId,
       if (linkedEventStart != null) 'linked_event_start': linkedEventStart,
       if (linkedEventTitle != null) 'linked_event_title': linkedEventTitle,
+      if (movedFrom != null) 'moved_from': movedFrom,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (dirty != null) 'dirty': dirty,
@@ -1917,6 +1962,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     Value<String?>? linkedEventId,
     Value<DateTime?>? linkedEventStart,
     Value<String?>? linkedEventTitle,
+    Value<String?>? movedFrom,
     Value<DateTime>? createdAt,
     Value<int>? updatedAt,
     Value<bool>? dirty,
@@ -1932,6 +1978,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
       linkedEventId: linkedEventId ?? this.linkedEventId,
       linkedEventStart: linkedEventStart ?? this.linkedEventStart,
       linkedEventTitle: linkedEventTitle ?? this.linkedEventTitle,
+      movedFrom: movedFrom ?? this.movedFrom,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       dirty: dirty ?? this.dirty,
@@ -1969,6 +2016,9 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     if (linkedEventTitle.present) {
       map['linked_event_title'] = Variable<String>(linkedEventTitle.value);
     }
+    if (movedFrom.present) {
+      map['moved_from'] = Variable<String>(movedFrom.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -1996,6 +2046,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
           ..write('linkedEventId: $linkedEventId, ')
           ..write('linkedEventStart: $linkedEventStart, ')
           ..write('linkedEventTitle: $linkedEventTitle, ')
+          ..write('movedFrom: $movedFrom, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('dirty: $dirty, ')
@@ -2592,7 +2643,7 @@ class $TombstonesTable extends Tombstones
 }
 
 class TombstoneRow extends DataClass implements Insertable<TombstoneRow> {
-  /// 서버 표 이름: 'tasks' 또는 'study_sessions'.
+  /// 서버 표 이름: 'tasks', 'study_sessions', 'notes'.
   final String kind;
 
   /// 할 일 ID, 타이머 기록은 전역 ID([StudySessions.uid]).
@@ -2753,6 +2804,553 @@ class TombstonesCompanion extends UpdateCompanion<TombstoneRow> {
   }
 }
 
+class $NotesTable extends Notes with TableInfo<$NotesTable, NoteRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NotesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  @override
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 200,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _startMeta = const VerificationMeta('start');
+  @override
+  late final GeneratedColumn<DateTime> start = GeneratedColumn<DateTime>(
+    'start',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _endMeta = const VerificationMeta('end');
+  @override
+  late final GeneratedColumn<DateTime> end = GeneratedColumn<DateTime>(
+    'end',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+    'dirty',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("dirty" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    day,
+    kind,
+    body,
+    start,
+    end,
+    createdAt,
+    updatedAt,
+    dirty,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'notes';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<NoteRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('body')) {
+      context.handle(
+        _bodyMeta,
+        body.isAcceptableOrUnknown(data['body']!, _bodyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bodyMeta);
+    }
+    if (data.containsKey('start')) {
+      context.handle(
+        _startMeta,
+        start.isAcceptableOrUnknown(data['start']!, _startMeta),
+      );
+    }
+    if (data.containsKey('end')) {
+      context.handle(
+        _endMeta,
+        end.isAcceptableOrUnknown(data['end']!, _endMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('dirty')) {
+      context.handle(
+        _dirtyMeta,
+        dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  NoteRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NoteRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}day'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      )!,
+      start: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}start'],
+      ),
+      end: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}end'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      dirty: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}dirty'],
+      )!,
+    );
+  }
+
+  @override
+  $NotesTable createAlias(String alias) {
+    return $NotesTable(attachedDatabase, alias);
+  }
+}
+
+class NoteRow extends DataClass implements Insertable<NoteRow> {
+  final String id;
+
+  /// 'yyyy-mm-dd'.
+  final String day;
+
+  /// 'event', 'note', 'idea', 'review'.
+  final String kind;
+  final String body;
+
+  /// 일정의 시작과 끝. 메모·생각·회고는 비어 있어요.
+  final DateTime? start;
+  final DateTime? end;
+  final DateTime createdAt;
+  final int updatedAt;
+  final bool dirty;
+  const NoteRow({
+    required this.id,
+    required this.day,
+    required this.kind,
+    required this.body,
+    this.start,
+    this.end,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.dirty,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['day'] = Variable<String>(day);
+    map['kind'] = Variable<String>(kind);
+    map['body'] = Variable<String>(body);
+    if (!nullToAbsent || start != null) {
+      map['start'] = Variable<DateTime>(start);
+    }
+    if (!nullToAbsent || end != null) {
+      map['end'] = Variable<DateTime>(end);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    map['dirty'] = Variable<bool>(dirty);
+    return map;
+  }
+
+  NotesCompanion toCompanion(bool nullToAbsent) {
+    return NotesCompanion(
+      id: Value(id),
+      day: Value(day),
+      kind: Value(kind),
+      body: Value(body),
+      start: start == null && nullToAbsent
+          ? const Value.absent()
+          : Value(start),
+      end: end == null && nullToAbsent ? const Value.absent() : Value(end),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      dirty: Value(dirty),
+    );
+  }
+
+  factory NoteRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NoteRow(
+      id: serializer.fromJson<String>(json['id']),
+      day: serializer.fromJson<String>(json['day']),
+      kind: serializer.fromJson<String>(json['kind']),
+      body: serializer.fromJson<String>(json['body']),
+      start: serializer.fromJson<DateTime?>(json['start']),
+      end: serializer.fromJson<DateTime?>(json['end']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'day': serializer.toJson<String>(day),
+      'kind': serializer.toJson<String>(kind),
+      'body': serializer.toJson<String>(body),
+      'start': serializer.toJson<DateTime?>(start),
+      'end': serializer.toJson<DateTime?>(end),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'dirty': serializer.toJson<bool>(dirty),
+    };
+  }
+
+  NoteRow copyWith({
+    String? id,
+    String? day,
+    String? kind,
+    String? body,
+    Value<DateTime?> start = const Value.absent(),
+    Value<DateTime?> end = const Value.absent(),
+    DateTime? createdAt,
+    int? updatedAt,
+    bool? dirty,
+  }) => NoteRow(
+    id: id ?? this.id,
+    day: day ?? this.day,
+    kind: kind ?? this.kind,
+    body: body ?? this.body,
+    start: start.present ? start.value : this.start,
+    end: end.present ? end.value : this.end,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    dirty: dirty ?? this.dirty,
+  );
+  NoteRow copyWithCompanion(NotesCompanion data) {
+    return NoteRow(
+      id: data.id.present ? data.id.value : this.id,
+      day: data.day.present ? data.day.value : this.day,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      body: data.body.present ? data.body.value : this.body,
+      start: data.start.present ? data.start.value : this.start,
+      end: data.end.present ? data.end.value : this.end,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NoteRow(')
+          ..write('id: $id, ')
+          ..write('day: $day, ')
+          ..write('kind: $kind, ')
+          ..write('body: $body, ')
+          ..write('start: $start, ')
+          ..write('end: $end, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('dirty: $dirty')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, day, kind, body, start, end, createdAt, updatedAt, dirty);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NoteRow &&
+          other.id == this.id &&
+          other.day == this.day &&
+          other.kind == this.kind &&
+          other.body == this.body &&
+          other.start == this.start &&
+          other.end == this.end &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.dirty == this.dirty);
+}
+
+class NotesCompanion extends UpdateCompanion<NoteRow> {
+  final Value<String> id;
+  final Value<String> day;
+  final Value<String> kind;
+  final Value<String> body;
+  final Value<DateTime?> start;
+  final Value<DateTime?> end;
+  final Value<DateTime> createdAt;
+  final Value<int> updatedAt;
+  final Value<bool> dirty;
+  final Value<int> rowid;
+  const NotesCompanion({
+    this.id = const Value.absent(),
+    this.day = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.body = const Value.absent(),
+    this.start = const Value.absent(),
+    this.end = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  NotesCompanion.insert({
+    required String id,
+    required String day,
+    required String kind,
+    required String body,
+    this.start = const Value.absent(),
+    this.end = const Value.absent(),
+    required DateTime createdAt,
+    this.updatedAt = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       day = Value(day),
+       kind = Value(kind),
+       body = Value(body),
+       createdAt = Value(createdAt);
+  static Insertable<NoteRow> custom({
+    Expression<String>? id,
+    Expression<String>? day,
+    Expression<String>? kind,
+    Expression<String>? body,
+    Expression<DateTime>? start,
+    Expression<DateTime>? end,
+    Expression<DateTime>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<bool>? dirty,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (day != null) 'day': day,
+      if (kind != null) 'kind': kind,
+      if (body != null) 'body': body,
+      if (start != null) 'start': start,
+      if (end != null) 'end': end,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (dirty != null) 'dirty': dirty,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  NotesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? day,
+    Value<String>? kind,
+    Value<String>? body,
+    Value<DateTime?>? start,
+    Value<DateTime?>? end,
+    Value<DateTime>? createdAt,
+    Value<int>? updatedAt,
+    Value<bool>? dirty,
+    Value<int>? rowid,
+  }) {
+    return NotesCompanion(
+      id: id ?? this.id,
+      day: day ?? this.day,
+      kind: kind ?? this.kind,
+      body: body ?? this.body,
+      start: start ?? this.start,
+      end: end ?? this.end,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      dirty: dirty ?? this.dirty,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (day.present) {
+      map['day'] = Variable<String>(day.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (start.present) {
+      map['start'] = Variable<DateTime>(start.value);
+    }
+    if (end.present) {
+      map['end'] = Variable<DateTime>(end.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NotesCompanion(')
+          ..write('id: $id, ')
+          ..write('day: $day, ')
+          ..write('kind: $kind, ')
+          ..write('body: $body, ')
+          ..write('start: $start, ')
+          ..write('end: $end, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('dirty: $dirty, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2762,6 +3360,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $TasksTable tasks = $TasksTable(this);
   late final $StudySessionsTable studySessions = $StudySessionsTable(this);
   late final $TombstonesTable tombstones = $TombstonesTable(this);
+  late final $NotesTable notes = $NotesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2773,6 +3372,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     tasks,
     studySessions,
     tombstones,
+    notes,
   ];
 }
 
@@ -3661,6 +4261,7 @@ typedef $$TasksTableCreateCompanionBuilder = TasksCompanion Function({
   Value<String?> linkedEventId,
   Value<DateTime?> linkedEventStart,
   Value<String?> linkedEventTitle,
+  Value<String?> movedFrom,
   required DateTime createdAt,
   Value<int> updatedAt,
   Value<bool> dirty,
@@ -3676,6 +4277,7 @@ typedef $$TasksTableUpdateCompanionBuilder = TasksCompanion Function({
   Value<String?> linkedEventId,
   Value<DateTime?> linkedEventStart,
   Value<String?> linkedEventTitle,
+  Value<String?> movedFrom,
   Value<DateTime> createdAt,
   Value<int> updatedAt,
   Value<bool> dirty,
@@ -3749,6 +4351,11 @@ class $$TasksTableFilterComposer extends Composer<_$AppDatabase, $TasksTable> {
 
   ColumnFilters<String> get linkedEventTitle => $composableBuilder(
     column: $table.linkedEventTitle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get movedFrom => $composableBuilder(
+    column: $table.movedFrom,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3840,6 +4447,11 @@ class $$TasksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get movedFrom => $composableBuilder(
+    column: $table.movedFrom,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -3918,6 +4530,9 @@ class $$TasksTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get movedFrom =>
+      $composableBuilder(column: $table.movedFrom, builder: (column) => column);
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -3988,6 +4603,7 @@ class $$TasksTableTableManager
                 Value<String?> linkedEventId = const Value.absent(),
                 Value<DateTime?> linkedEventStart = const Value.absent(),
                 Value<String?> linkedEventTitle = const Value.absent(),
+                Value<String?> movedFrom = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
                 Value<bool> dirty = const Value.absent(),
@@ -4002,6 +4618,7 @@ class $$TasksTableTableManager
                 linkedEventId: linkedEventId,
                 linkedEventStart: linkedEventStart,
                 linkedEventTitle: linkedEventTitle,
+                movedFrom: movedFrom,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 dirty: dirty,
@@ -4018,6 +4635,7 @@ class $$TasksTableTableManager
                 Value<String?> linkedEventId = const Value.absent(),
                 Value<DateTime?> linkedEventStart = const Value.absent(),
                 Value<String?> linkedEventTitle = const Value.absent(),
+                Value<String?> movedFrom = const Value.absent(),
                 required DateTime createdAt,
                 Value<int> updatedAt = const Value.absent(),
                 Value<bool> dirty = const Value.absent(),
@@ -4032,6 +4650,7 @@ class $$TasksTableTableManager
                 linkedEventId: linkedEventId,
                 linkedEventStart: linkedEventStart,
                 linkedEventTitle: linkedEventTitle,
+                movedFrom: movedFrom,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 dirty: dirty,
@@ -4642,6 +5261,282 @@ typedef $$TombstonesTableProcessedTableManager =
       TombstoneRow,
       PrefetchHooks Function()
     >;
+typedef $$NotesTableCreateCompanionBuilder = NotesCompanion Function({
+  required String id,
+  required String day,
+  required String kind,
+  required String body,
+  Value<DateTime?> start,
+  Value<DateTime?> end,
+  required DateTime createdAt,
+  Value<int> updatedAt,
+  Value<bool> dirty,
+  Value<int> rowid,
+});
+typedef $$NotesTableUpdateCompanionBuilder = NotesCompanion Function({
+  Value<String> id,
+  Value<String> day,
+  Value<String> kind,
+  Value<String> body,
+  Value<DateTime?> start,
+  Value<DateTime?> end,
+  Value<DateTime> createdAt,
+  Value<int> updatedAt,
+  Value<bool> dirty,
+  Value<int> rowid,
+});
+
+class $$NotesTableFilterComposer extends Composer<_$AppDatabase, $NotesTable> {
+  $$NotesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get start => $composableBuilder(
+    column: $table.start,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get end => $composableBuilder(
+    column: $table.end,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$NotesTableOrderingComposer
+    extends Composer<_$AppDatabase, $NotesTable> {
+  $$NotesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get start => $composableBuilder(
+    column: $table.start,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get end => $composableBuilder(
+    column: $table.end,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$NotesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NotesTable> {
+  $$NotesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get start =>
+      $composableBuilder(column: $table.start, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get end =>
+      $composableBuilder(column: $table.end, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
+}
+
+class $$NotesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $NotesTable,
+          NoteRow,
+          $$NotesTableFilterComposer,
+          $$NotesTableOrderingComposer,
+          $$NotesTableAnnotationComposer,
+          $$NotesTableCreateCompanionBuilder,
+          $$NotesTableUpdateCompanionBuilder,
+          (NoteRow, BaseReferences<_$AppDatabase, $NotesTable, NoteRow>),
+          NoteRow,
+          PrefetchHooks Function()
+        > {
+  $$NotesTableTableManager(_$AppDatabase db, $NotesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NotesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$NotesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$NotesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> day = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> body = const Value.absent(),
+                Value<DateTime?> start = const Value.absent(),
+                Value<DateTime?> end = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<bool> dirty = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => NotesCompanion(
+                id: id,
+                day: day,
+                kind: kind,
+                body: body,
+                start: start,
+                end: end,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                dirty: dirty,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String day,
+                required String kind,
+                required String body,
+                Value<DateTime?> start = const Value.absent(),
+                Value<DateTime?> end = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> updatedAt = const Value.absent(),
+                Value<bool> dirty = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => NotesCompanion.insert(
+                id: id,
+                day: day,
+                kind: kind,
+                body: body,
+                start: start,
+                end: end,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                dirty: dirty,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$NotesTable, NoteRow>(table),
+                  BaseReferences<_$AppDatabase, $NotesTable, NoteRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$NotesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $NotesTable,
+      NoteRow,
+      $$NotesTableFilterComposer,
+      $$NotesTableOrderingComposer,
+      $$NotesTableAnnotationComposer,
+      $$NotesTableCreateCompanionBuilder,
+      $$NotesTableUpdateCompanionBuilder,
+      (NoteRow, BaseReferences<_$AppDatabase, $NotesTable, NoteRow>),
+      NoteRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -4658,4 +5553,6 @@ class $AppDatabaseManager {
       $$StudySessionsTableTableManager(_db, _db.studySessions);
   $$TombstonesTableTableManager get tombstones =>
       $$TombstonesTableTableManager(_db, _db.tombstones);
+  $$NotesTableTableManager get notes =>
+      $$NotesTableTableManager(_db, _db.notes);
 }

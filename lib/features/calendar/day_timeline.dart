@@ -9,7 +9,8 @@ import '../../domain/models.dart';
 /// 하루의 할 일과 캘린더 일정을 시간순으로 세로로 쌓은 목록(개발 메모: "시간별로 세로로 쌓기").
 ///
 /// 한 줄: 왼쪽 시각 | 과목 색 막대 | 제목과 과목 | 오른쪽 체크. 오늘이면 지금 시각 자리에 선을 그어요.
-/// 시각이 없는 할 일과 종일 일정은 아래 "시간 없이"에 모아요.
+/// 시각이 없는 할 일과 종일 일정은 아래 "시간 없이"에, 빠른 기록의 메모·생각은 맨 아래 "메모"에 모아요.
+/// 다른 날에서 옮겨 온 할 일은 과목 옆에 "수 → 목"이 붙어요.
 class DayTimeline extends StatelessWidget {
   const DayTimeline({
     super.key,
@@ -23,6 +24,9 @@ class DayTimeline extends StatelessWidget {
     this.onAdd,
     this.timedLabel,
     this.emptyText = '시간을 정한 일정이 없어요',
+    this.notes = const [],
+    this.onEditEvent,
+    this.onEditNote,
   });
 
   /// 보여 주는 날(0시).
@@ -42,6 +46,13 @@ class DayTimeline extends StatelessWidget {
 
   /// 시각을 정한 줄이 하나도 없을 때 보여 줄 말.
   final String emptyText;
+
+  /// 그날의 메모·생각(시각 없는 앱 일정 포함).
+  final List<Note> notes;
+
+  /// 앱에서 적은 일정([CalendarEvent.fromApp])을 눌렀을 때. 휴대폰 캘린더 일정은 눌러도 아무 일 없어요.
+  final ValueChanged<CalendarEvent>? onEditEvent;
+  final ValueChanged<Note>? onEditNote;
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +76,11 @@ class DayTimeline extends StatelessWidget {
       item: i,
       day: day,
       subject: i.task == null ? null : subjectOf(i.task!.subjectId),
-      onTap: i.task == null || onEdit == null ? null : () => onEdit!(i.task!),
+      onTap: switch (i) {
+        _Item(task: final t?) when onEdit != null => () => onEdit!(t),
+        _Item(event: final e?) when e.fromApp && onEditEvent != null => () => onEditEvent!(e),
+        _ => null,
+      },
       onToggle: i.task == null || onToggle == null ? null : () => onToggle!(i.task!),
     );
     final add = onAdd == null ? null : _AddRow(onTap: onAdd!);
@@ -87,6 +102,14 @@ class DayTimeline extends StatelessWidget {
         if (untimed.isNotEmpty) ...[
           if (timed.isNotEmpty || timedLabel != null) const _Label('시간 없이') else const SizedBox.shrink(),
           _Group(children: [for (final i in untimed) row(i), ?add]),
+        ],
+        if (notes.isNotEmpty) ...[
+          const _Label('메모'),
+          _Group(
+            children: [
+              for (final n in notes) _NoteRow(note: n, onTap: onEditNote == null ? null : () => onEditNote!(n)),
+            ],
+          ),
         ],
       ],
     );
@@ -167,7 +190,10 @@ class _Row extends StatelessWidget {
     final t = item.task;
     final e = item.event;
     final done = t?.done ?? false;
-    final color = e != null ? AppColors.barIdle : (subject?.palette.main ?? AppColors.strong);
+    final mine = e?.fromApp ?? false;
+    final color = e != null
+        ? (mine ? AppColors.inkMuted : AppColors.barIdle)
+        : (subject?.palette.main ?? AppColors.strong);
 
     // 시각 칸: 할 일은 시작 시각, 일정은 시작과 끝(하루를 넘으면 "~18시", "23시~").
     final String top;
@@ -186,11 +212,17 @@ class _Row extends StatelessWidget {
 
     final title = t?.title ?? e!.title;
     final String sub;
+    final from = t?.movedFrom;
+    final source = mine ? '내 일정' : '캘린더';
     if (e != null) {
       final minutes = e.end.difference(e.start).inMinutes;
-      sub = e.allDay || minutes <= 0 ? '캘린더' : '캘린더 · ${Fmt.duration(minutes.toDouble())}';
+      sub = e.allDay || minutes <= 0 ? source : '$source · ${Fmt.duration(minutes.toDouble())}';
     } else {
-      sub = [subject?.name ?? '할 일', if (t!.link != null) '${t.link!.eventTitle}에 붙음'].join(' · ');
+      sub = [
+        subject?.name ?? '할 일',
+        if (from != null && t!.onDay != null) Fmt.moved(from, t.onDay!),
+        if (t!.link != null) '${t.link!.eventTitle}에 붙음',
+      ].join(' · ');
     }
     // 화면의 "~18시", "23시~"는 읽어 줄 때 "18시까지", "23시부터"로.
     final String heardTime;
@@ -205,7 +237,15 @@ class _Row extends StatelessWidget {
     } else {
       heardTime = top;
     }
-    final spoken = e != null ? '캘린더 일정 $title, $heardTime' : '$sub 할 일 $title, $heardTime${done ? ', 완료' : ''}';
+    // 읽어 줄 때는 "수 → 목"을 시각 뒤에 "수요일에서 목요일로 옮김"으로.
+    final spokenSub = e != null
+        ? ''
+        : [subject?.name ?? '할 일', if (t!.link != null) '${t.link!.eventTitle}에 붙음'].join(' · ');
+    final onDay = t?.onDay;
+    final spokenMove = from != null && onDay != null ? ', ${Fmt.weekday(from)}에서 ${Fmt.weekday(onDay)}로 옮김' : '';
+    final spoken = e != null
+        ? '${mine ? '내 일정' : '캘린더 일정'} $title, $heardTime'
+        : '$spokenSub 할 일 $title, $heardTime$spokenMove${done ? ', 완료' : ''}';
 
     return Material(
       type: MaterialType.transparency,
@@ -344,6 +384,56 @@ class _Check extends StatelessWidget {
                 border: Border.all(color: done ? AppColors.strong : color, width: 2),
               ),
               child: done ? const Icon(Icons.check_rounded, size: 15, color: AppColors.onStrong) : null,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 메모·생각 한 줄: 불렛저널 기호와 내용.
+class _NoteRow extends StatelessWidget {
+  const _NoteRow({required this.note, this.onTap});
+  final Note note;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      label: '${note.kind.label} ${note.body}',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 16, 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: _timeWidth,
+                    child: Text(
+                      note.kind.mark,
+                      style: AppType.text(16, weight: FontWeight.w800, color: AppColors.inkMuted),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      note.body,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppType.text(14, weight: note.kind == NoteKind.idea ? FontWeight.w700 : FontWeight.w500),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

@@ -11,6 +11,7 @@ import '../../domain/format.dart';
 import '../../domain/models.dart';
 import '../edit/exam_sheet.dart';
 import '../edit/subject_sheet.dart';
+import '../calendar/day_actions.dart';
 import '../calendar/day_timeline.dart';
 import '../edit/task_sheet.dart';
 import '../health/health_consent.dart';
@@ -292,6 +293,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         onSelect: (i) => setState(() => _selectedDay = i),
                       ),
                     ),
+                    // 입력창 하나로 할 일 · 일정 · 메모 · 생각(불렛저널). 고른 날에 적어요.
+                    if (c != null) ...[
+                      const SizedBox(height: 10),
+                      _in(1, CaptureBar(onTap: () => openCapture(context, c, selectedDate))),
+                    ],
                     const SizedBox(height: AppSpace.section),
                     // 지금 할 일: 화면 폭 전체의 얇은 카드. 시작·완료·미루기가 늘 보여요.
                     _in(
@@ -314,7 +320,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                         ? widget.onOpenTimer
                                         : () => c.startTimer(subjectId: nowTask.subjectId, taskId: nowTask.id)),
                               onDone: nowTask == null || c == null ? null : () => c.setTaskDone(nowTask.id, true),
-                              onPostpone: nowTask == null || c == null ? null : () => c.postponeTask(nowTask.id),
+                              onPostpone: nowTask == null || c == null ? null : () => postponeMenu(context, c, nowTask),
                               emptyText: data.subjects.isEmpty && c != null
                                   ? '과목을 추가해요'
                                   : (todayTasks.isEmpty && c != null ? '오늘 할 일을 추가해요' : '오늘 할 일을 다 했어요'),
@@ -331,6 +337,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         onTitleTap: data.subjects.isEmpty ? null : _pickSubject,
                       ),
                     ),
+                    // 계획이 틀어졌을 때: 밀린 할 일을 한 번에 빈 시간으로(캘린더 일정은 그대로).
+                    if (c != null && selected == null && selectedDate == today && data.overdue.isNotEmpty) ...[
+                      SlimAction(
+                        icon: Icons.auto_fix_high_rounded,
+                        label: '밀린 할 일 ${data.overdue.length}개 · 빈 시간에 다시 놓기',
+                        strong: true,
+                        onTap: () => replanNow(context, c),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                     _in(
                       4,
                       DayTimeline(
@@ -349,8 +365,22 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         onEdit: c == null ? null : (t) => _editTask(t.id),
                         onAdd: c == null ? null : _addTask,
                         emptyText: c != null && visibleTasks.isEmpty ? '할 일을 추가해요' : '남은 일정이 없어요',
+                        notes: selected == null ? data.notesOn(selectedDate) : const [],
+                        onEditEvent: c == null ? null : (e) => editAppEvent(context, c, e),
+                        onEditNote: c == null ? null : (n) => editNote(context, c, n),
                       ),
                     ),
+                    if (c != null && selected == null && showsReview(data, selectedDate)) ...[
+                      const SizedBox(height: 8),
+                      SlimAction(
+                        icon: Icons.edit_note_rounded,
+                        label: switch (data.reviewOn(selectedDate)) {
+                          final r? => '회고 · ${r.body}',
+                          null => '$dayName 돌아보기 · 한 일, 못 한 일, 한 줄',
+                        },
+                        onTap: () => openReview(context, c, selectedDate),
+                      ),
+                    ],
                     if (c != null && selected == null && data.calendarPrompt != null) ...[
                       const SizedBox(height: 8),
                       _PromptRow(label: data.calendarPrompt!, onTap: c.connectCalendar),

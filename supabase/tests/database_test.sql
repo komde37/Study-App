@@ -88,9 +88,50 @@ on conflict (user_id, id) do update set subject_id = excluded.subject_id, title 
   updated_at = excluded.updated_at;
 select pg_temp.check((select deleted and title is null from public.tasks where id = 't1'), '지움 표시는 내용을 비워요');
 
+-- 연기한 할 일은 처음 날짜를 같이 올려요.
+insert into public.tasks (user_id, id, subject_id, title, day, done, created_ms, moved_from, updated_at)
+values ('11111111-1111-1111-1111-111111111111', 't2', 's1', '판례 정리', '2026-12-03', true, 1, '2026-12-02', 1);
+select pg_temp.check((select moved_from = '2026-12-02' from public.tasks where id = 't2'), '처음 날짜가 올라가요');
+
+-- 빠른 기록: 일정 · 메모 · 생각 · 하루 회고.
+insert into public.notes (user_id, id, day, kind, body, start_ms, end_ms, created_ms, updated_at)
+values ('11111111-1111-1111-1111-111111111111', 'n1', '2026-12-05', 'event', '스터디', 1000, 4600, 1, 1),
+       ('11111111-1111-1111-1111-111111111111', 'n2', '2026-12-05', 'idea', '오답은 이유부터 적기', null, null, 1, 1),
+       ('11111111-1111-1111-1111-111111111111', 'review.2026-12-05', '2026-12-05', 'review', '오전에 집중이 잘 됐어요',
+        null, null, 1, 1);
+select pg_temp.check((select count(*) = 3 and min(seq) > 0 from public.notes), '기록이 올라가고 순번이 매겨져요');
+do $$
+begin
+  begin
+    insert into public.notes (user_id, id, day, kind, body, created_ms, updated_at)
+    values ('11111111-1111-1111-1111-111111111111', 'n3', '2026-12-05', 'secret', '?', 1, 1);
+    raise exception 'FAIL: 모르는 종류의 기록이 들어가요';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.notes (user_id, id, day, kind, body, start_ms, end_ms, created_ms, updated_at)
+    values ('11111111-1111-1111-1111-111111111111', 'n4', '2026-12-05', 'event', '거꾸로', 5000, 1000, 1, 1);
+    raise exception 'FAIL: 끝이 시작보다 이른 일정이 들어가요';
+  exception when check_violation then null;
+  end;
+  begin
+    delete from public.notes where id = 'n1';
+    raise exception 'FAIL: 기록을 지울 수 있어요';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$$;
+insert into public.notes (user_id, id, deleted, updated_at)
+values ('11111111-1111-1111-1111-111111111111', 'n2', true, 5)
+on conflict (user_id, id) do update set day = excluded.day, kind = excluded.kind, body = excluded.body,
+  start_ms = excluded.start_ms, end_ms = excluded.end_ms, created_ms = excluded.created_ms, deleted = excluded.deleted,
+  updated_at = excluded.updated_at;
+select pg_temp.check((select deleted and body is null from public.notes where id = 'n2'), '기록 지움 표시는 내용을 비워요');
+
 -- 사용자2는 사용자1의 줄을 보지도 고치지도 못해요.
 set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
 select pg_temp.check((select count(*) = 0 from public.subjects), '남의 줄이 보여요');
+select pg_temp.check((select count(*) = 0 from public.notes), '남의 기록이 보여요');
 update public.subjects set name = '덮어쓰기', updated_at = 99999 where id = 's1';
 set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
 select pg_temp.check((select name = '새이름' from public.subjects where id = 's1'), '남이 내 줄을 고쳤어요');
@@ -130,7 +171,7 @@ reset role;
 delete from auth.users where id = '11111111-1111-1111-1111-111111111111';
 select pg_temp.check(
   (select count(*) from public.subjects) + (select count(*) from public.tasks) + (select count(*) from public.settings)
-    + (select count(*) from public.ai_usage) = 0,
+    + (select count(*) from public.ai_usage) + (select count(*) from public.notes) = 0,
   '계정 삭제 뒤에 기록이 남아요');
 
 \echo 'database_test: 모두 통과'
