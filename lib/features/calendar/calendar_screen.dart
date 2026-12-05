@@ -5,15 +5,14 @@ import '../../data/calendar/calendar_source.dart';
 import '../../design/motion.dart';
 import '../../design/tokens.dart';
 import '../../design/typography.dart';
-import '../../design/widgets/progress_ring.dart';
 import '../../design/widgets/screen_parts.dart';
 import '../../design/widgets/sheet.dart';
-import '../../design/widgets/square_tile.dart';
 import '../../domain/format.dart';
 import '../../domain/models.dart';
 import '../edit/subject_sheet.dart';
 import '../edit/task_sheet.dart';
 import '../home/widgets/week_strip.dart';
+import 'day_timeline.dart';
 
 /// 캘린더 탭: 이번 주에서 하루를 골라 휴대폰 캘린더 일정과 할 일을 시간순 타일로 보고, 할 일을 더하거나 고쳐요.
 class CalendarScreen extends StatefulWidget {
@@ -68,14 +67,27 @@ class _CalendarScreenState extends State<CalendarScreen> {
       return;
     }
     final day = _selectedDate;
-    final r = await showTaskSheet(context, subjects: data.subjects, events: data.linkableEventsOn(day));
+    final r = await showTaskSheet(
+      context,
+      subjects: data.subjects,
+      events: data.linkableEventsOn(day),
+      day: day,
+      now: data.now,
+    );
     if (r is Saved<TaskDraft>) await _c.saveTask(day: day, draft: r.value);
   }
 
   Future<void> _editTask(StudyTask task) async {
     final data = _c.data;
     final day = task.onDay ?? _selectedDate;
-    final r = await showTaskSheet(context, subjects: data.subjects, initial: task, events: data.linkableEventsOn(day));
+    final r = await showTaskSheet(
+      context,
+      subjects: data.subjects,
+      initial: task,
+      events: data.linkableEventsOn(day),
+      day: day,
+      now: data.now,
+    );
     switch (r) {
       case Saved(:final value):
         await _c.saveTask(existing: task, day: day, draft: value);
@@ -88,8 +100,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // 화면 폭에서 바로 구해요(페이지를 LayoutBuilder로 감싸면 움직이는 위젯 때문에 매 프레임 다시 배치돼요).
-    final grid = TileGrid.of(context);
     final c = _c;
     final data = c.data;
     _followToday(data.today);
@@ -97,18 +107,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final dayName = Fmt.dayName(day, data.today);
     final tasks = data.tasksOn(day);
     final events = data.eventsOn(day);
-    final timed = <_Entry>[
-      for (final t in tasks)
-        if (t.start != null) _Entry.task(t),
-      for (final e in events)
-        if (!e.allDay) _Entry.event(e),
-    ]..sort((a, b) => a.time!.compareTo(b.time!));
-    final untimed = <_Entry>[
-      for (final e in events)
-        if (e.allDay) _Entry.event(e),
-      for (final t in tasks)
-        if (t.start == null) _Entry.task(t),
-    ];
     final onChanges = data.changeCount > 0 ? widget.onOpenChanges : null;
     // 다음 주는 아직 공부 기록이 없어서 링이 비어 있어요.
     final progress = _week == 0 ? data.weekProgress : List.filled(7, 0.0);
@@ -124,15 +122,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
           bottom: false,
           child: Builder(
             builder: (context) {
-              Widget tile(_Entry e) => _EntryTile(
-                size: grid.small,
-                entry: e,
-                day: _selectedDate,
-                subject: e.task == null ? null : data.subjectOrNull(e.task!.subjectId),
-                onTap: e.task == null ? null : () => _editTask(e.task!),
-                onLongPress: e.task == null ? null : () => c.setTaskDone(e.task!.id, !e.task!.done),
-              );
-              final add = AddTile(size: grid.small, label: '할 일 추가', onTap: _addTask);
               return RefreshIndicator.adaptive(
                 onRefresh: c.refresh,
                 color: AppColors.strong,
@@ -171,6 +160,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         child: WeekStrip(
                           key: ValueKey(_week),
                           weekStart: _weekStart,
+                          today: data.today,
+                          counts: [
+                            for (var i = 0; i < 7; i++)
+                              () {
+                                final ts = data.tasksOn(
+                                  DateTime(_weekStart.year, _weekStart.month, _weekStart.day + i),
+                                );
+                                return DayCount(ts.where((t) => t.done).length, ts.length);
+                              }(),
+                          ],
                           progress: progress,
                           selectedIndex: _selectedDay,
                           accent: data.accent.color,
@@ -178,44 +177,40 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         ),
                       ),
                       const SizedBox(height: AppSpace.section),
-                      TileRow(
-                        children: [
-                          _DayTile(
-                            size: grid.big,
-                            name: dayName,
-                            date: day,
-                            done: tasks.where((t) => t.done).length,
-                            total: tasks.length,
-                            events: events.length,
-                            progress: _selectedDay < progress.length ? progress[_selectedDay] : 0,
-                            accent: data.accent.color,
-                          ),
-                          _CalendarLinkTile(
-                            size: grid.big,
-                            access: data.calendarAccess,
-                            weekEvents: data.events.length,
-                            changeCount: data.changeCount,
-                            onTap: onChanges ?? c.connectCalendar,
-                          ),
-                        ],
+                      _DayBar(
+                        title: '$dayName 시간표',
+                        detail: [
+                          if (!dayName.contains('월 ')) '${day.month}월 ${day.day}일',
+                          Fmt.weekday(day),
+                          '할 일 ${tasks.where((t) => t.done).length}/${tasks.length}',
+                          if (events.isNotEmpty) '일정 ${events.length}',
+                        ].join(' · '),
+                        access: data.calendarAccess,
+                        weekEvents: data.events.length,
+                        changeCount: data.changeCount,
+                        onCalendar: c.connectCalendar,
+                        onChanges: onChanges,
                       ),
-                      if (data.remindersOff) ...[
-                        const SizedBox(height: AppSpace.gap),
-                        TileRow(
-                          fill: 2,
-                          slot: grid.big,
-                          children: [
-                            NoteTile(
-                              size: grid.big,
-                              icon: Icons.notifications_off_outlined,
-                              title: '알림이 꺼져 있어요',
-                              body: '할 일 알림이 울리지 않아요. 눌러서 켜 주세요.',
-                              alert: true,
-                              onTap: c.turnOnReminders,
-                            ),
-                          ],
+                      // 캘린더를 아직 안 불러왔거나 권한이 없을 때만 얇은 안내 줄을 보여요.
+                      if (data.calendarAccess == CalendarAccess.notAsked ||
+                          data.calendarAccess == CalendarAccess.denied) ...[
+                        const SizedBox(height: 8),
+                        _SlimRow(
+                          icon: Icons.calendar_month_rounded,
+                          label: data.calendarAccess == CalendarAccess.denied ? '캘린더 권한 켜기' : '캘린더 일정 불러오기',
+                          onTap: c.connectCalendar,
                         ),
                       ],
+                      if (data.remindersOff) ...[
+                        const SizedBox(height: 8),
+                        _SlimRow(
+                          icon: Icons.notifications_off_outlined,
+                          label: '알림이 꺼져 있어요. 눌러서 켜기',
+                          alert: true,
+                          onTap: c.turnOnReminders,
+                        ),
+                      ],
+                      const SizedBox(height: 6),
                       // 날짜를 고르면 시간표가 살짝 올라오며 바뀌고, 높이는 새 날에 맞춰 미끄러져요.
                       SmoothSize(
                         alignment: Alignment.topCenter,
@@ -237,25 +232,19 @@ class _CalendarScreenState extends State<CalendarScreen> {
                               child: child,
                             ),
                           ),
-                          child: Column(
+                          child: Padding(
                             key: ValueKey(_selectedDate),
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              SectionLabel('$dayName 시간표'),
-                              TileWrap(
-                                perRow: 4,
-                                slot: grid.small,
-                                children: [for (final e in timed) tile(e), if (untimed.isEmpty) add],
-                              ),
-                              if (untimed.isNotEmpty) ...[
-                                const SectionLabel('시간 없이'),
-                                TileWrap(
-                                  perRow: 4,
-                                  slot: grid.small,
-                                  children: [for (final e in untimed) tile(e), add],
-                                ),
-                              ],
-                            ],
+                            padding: const EdgeInsets.only(top: 4),
+                            child: DayTimeline(
+                              day: day,
+                              tasks: tasks,
+                              events: events,
+                              subjectOf: data.subjectOrNull,
+                              now: day == data.today ? data.now : null,
+                              onToggle: (t) => c.setTaskDone(t.id, !t.done),
+                              onEdit: _editTask,
+                              onAdd: _addTask,
+                            ),
                           ),
                         ),
                       ),
@@ -311,289 +300,172 @@ class _WeekSwitch extends StatelessWidget {
   }
 }
 
-class _Entry {
-  const _Entry.task(StudyTask this.task) : event = null;
-  const _Entry.event(CalendarEvent this.event) : task = null;
-  final StudyTask? task;
-  final CalendarEvent? event;
-  DateTime? get time => task?.start ?? event?.start;
-}
-
-/// 고른 날 요약: 할 일 완료 수, 일정 수, 그날 공부 목표 링.
-class _DayTile extends StatelessWidget {
-  const _DayTile({
-    required this.size,
-    required this.name,
-    required this.date,
-    required this.done,
-    required this.total,
-    required this.events,
-    required this.progress,
-    required this.accent,
-  });
-  final double size;
-  final String name;
-  final DateTime date;
-  final int done;
-  final int total;
-  final int events;
-  final double progress;
-  final Color accent;
-
-  @override
-  Widget build(BuildContext context) {
-    final ring = (size * 0.36).clamp(44.0, 64.0);
-    final pct = (progress * 100).round();
-    return SquareTile(
-      size: size,
-      color: AppColors.tile,
-      radius: AppRadius.bigTile,
-      padding: AppSpace.bigTilePadding,
-      semanticLabel: '${Fmt.dateLong(date)}, 할 일 $total개 중 $done개 완료, 캘린더 일정 $events개, 공부 목표 $pct%',
-      child: ExcludeSemantics(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              // "오늘 토요일"처럼 가까운 날은 이름을 붙이고, 아니면 요일만(날짜는 아래에 크게 있어요).
-              name.contains('월 ') ? Fmt.weekday(date) : '$name ${Fmt.weekday(date)}',
-              style: AppType.text(13, weight: FontWeight.w700, color: AppColors.inkMuted),
-            ),
-            Text('${date.month}월 ${date.day}일', style: AppType.text(17, weight: FontWeight.w800), maxLines: 1),
-            const Spacer(),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _Count(label: '할 일', value: '$done/$total'),
-                      const SizedBox(height: 4),
-                      _Count(label: '일정', value: '$events'),
-                    ],
-                  ),
-                ),
-                ProgressRing(
-                  size: ring,
-                  value: progress,
-                  color: accent,
-                  trackColor: AppColors.background,
-                  strokeWidth: 6,
-                  child: Swap(
-                    value: pct,
-                    child: Text('$pct', style: AppType.number(13)),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Count extends StatelessWidget {
-  const _Count({required this.label, required this.value});
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: Alignment.centerLeft,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(label, style: AppType.text(12, color: AppColors.inkMuted)),
-          const SizedBox(width: 6),
-          Swap(
-            value: value,
-            child: Text(value, style: AppType.number(15)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 휴대폰 캘린더 연결 상태(검은 바탕). 바뀐 일정이 있으면 그 수를 보여 주고, 누르면 고르는 화면을 열어요.
-class _CalendarLinkTile extends StatelessWidget {
-  const _CalendarLinkTile({
-    required this.size,
+/// 고른 날 한 줄 요약과 휴대폰 캘린더 알약.
+///
+/// 캘린더는 한 번 불러오면 큰 타일이 필요 없어서(개발 메모) 작은 알약으로 줄였어요.
+/// 일정이 바뀐 할 일이 있으면 알약이 빨갛게 바뀌고, 누르면 고르는 화면을 열어요.
+class _DayBar extends StatelessWidget {
+  const _DayBar({
+    required this.title,
+    required this.detail,
     required this.access,
     required this.weekEvents,
     required this.changeCount,
-    required this.onTap,
+    required this.onCalendar,
+    this.onChanges,
   });
-  final double size;
+
+  final String title;
+  final String detail;
   final CalendarAccess? access;
   final int weekEvents;
   final int changeCount;
-  final VoidCallback onTap;
-
-  (String, IconData) get _status {
-    if (changeCount > 0) return ('일정 변경 $changeCount', Icons.update_rounded);
-    return switch (access) {
-      CalendarAccess.granted => ('일정 $weekEvents개 읽음', Icons.check_circle_rounded),
-      CalendarAccess.notAsked => ('일정 불러오기', Icons.add_link_rounded),
-      CalendarAccess.denied => ('권한 켜기', Icons.settings_outlined),
-      null => ('확인하는 중', Icons.more_horiz_rounded),
-    };
-  }
+  final VoidCallback onCalendar;
+  final VoidCallback? onChanges;
 
   @override
   Widget build(BuildContext context) {
-    final (status, icon) = _status;
-    final alert = changeCount > 0;
-    return SquareTile(
-      size: size,
-      color: alert ? AppColors.alert : AppColors.strong,
-      radius: AppRadius.bigTile,
-      padding: AppSpace.bigTilePadding,
-      onTap: onTap,
-      semanticLabel: alert ? '캘린더 일정 변경 $changeCount개 확인하기' : '휴대폰 캘린더, $status',
-      child: ExcludeSemantics(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Icon(Icons.calendar_month_rounded, size: 22, color: AppColors.onStrong),
-            const Spacer(),
-            Text(
-              '휴대폰 캘린더',
-              style: AppType.text(17, weight: FontWeight.w800, color: AppColors.onStrong),
-              maxLines: 2,
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Icon(icon, size: 16, color: alert ? AppColors.onStrong : AppColors.onStrongMuted),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    status,
-                    style: AppType.text(
-                      13,
-                      weight: FontWeight.w700,
-                      color: alert ? AppColors.onStrong : AppColors.onStrongMuted,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+    final Widget? pill;
+    if (changeCount > 0) {
+      pill = _Pill(
+        label: '일정 변경 $changeCount',
+        semantics: '캘린더 일정 변경 $changeCount개 확인하기',
+        icon: Icons.update_rounded,
+        alert: true,
+        onTap: onChanges ?? onCalendar,
+      );
+    } else if (access == CalendarAccess.granted) {
+      pill = _Pill(
+        label: '캘린더',
+        semantics: '휴대폰 캘린더 연결됨, 이번 주 일정 $weekEvents개, 다시 읽기',
+        icon: Icons.event_available_rounded,
+        onTap: onCalendar,
+      );
+    } else {
+      pill = null;
+    }
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: AppType.text(17, weight: FontWeight.w800),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-              ],
+              ),
+              Text(
+                detail,
+                style: AppType.text(12, color: AppColors.inkMuted),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+        if (pill != null) ...[const SizedBox(width: 8), pill],
+      ],
+    );
+  }
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill({
+    required this.label,
+    required this.semantics,
+    required this.icon,
+    required this.onTap,
+    this.alert = false,
+  });
+  final String label;
+  final String semantics;
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool alert;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = alert ? AppColors.onStrong : AppColors.ink;
+    return Semantics(
+      button: true,
+      label: semantics,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Material(
+        color: alert ? AppColors.alert : AppColors.tile,
+        shape: const StadiumBorder(),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 36),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 11),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 16, color: fg),
+                  const SizedBox(width: 5),
+                  Text(
+                    label,
+                    style: AppType.text(13, weight: FontWeight.w700, color: fg),
+                  ),
+                ],
+              ),
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// 일정이나 할 일 하나: 위에 시각, 아래에 이름. 할 일은 과목 색, 캘린더 일정은 회색이에요.
-class _EntryTile extends StatelessWidget {
-  const _EntryTile({
-    required this.size,
-    required this.entry,
-    required this.day,
-    required this.subject,
-    this.onTap,
-    this.onLongPress,
-  });
-  final double size;
-  final _Entry entry;
-  final DateTime day;
-  final Subject? subject;
-  final VoidCallback? onTap;
-  final VoidCallback? onLongPress;
+/// 얇은 안내 줄(캘린더 불러오기, 알림 켜기).
+class _SlimRow extends StatelessWidget {
+  const _SlimRow({required this.icon, required this.label, required this.onTap, this.alert = false});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool alert;
 
   @override
   Widget build(BuildContext context) {
-    final t = entry.task;
-    final e = entry.event;
-    final done = t?.done ?? false;
-    final main = subject?.palette.main ?? AppColors.ink;
-    final String when;
-    if (e != null) {
-      when = Fmt.span(e.start, e.end, allDay: e.allDay, day: day);
-    } else if (t!.start != null) {
-      when = Fmt.time(t.start!);
-    } else {
-      when = subject?.name ?? '할 일';
-    }
-    final title = t?.title ?? e!.title;
-    // 화면의 "~18시", "23시~"는 읽어 줄 때 "18시까지", "23시부터"로.
-    final heard = when.startsWith('~')
-        ? '${when.substring(1)}까지'
-        : when.endsWith('~')
-        ? '${when.substring(0, when.length - 1)}부터'
-        : when;
-    final spoken = e != null
-        ? '캘린더 일정 ${e.title}, $heard'
-        : '${subject?.name ?? ''} 할 일 ${t!.title}, ${t.start == null ? '시간 없음' : when}${done ? ', 완료' : ''}';
-    return SquareTile(
-      size: size,
-      color: e != null ? AppColors.tile : (done ? AppColors.background : subject?.palette.tint ?? AppColors.tile),
-      borderColor: done ? AppColors.tile : null,
-      radius: AppRadius.smallTile,
-      padding: 8,
+    final fg = alert ? AppColors.onStrong : AppColors.ink;
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
       onTap: onTap,
-      onLongPress: onLongPress,
-      semanticLabel: spoken,
-      child: ExcludeSemantics(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 시각 줄 높이를 정해 둬서, 긴 시각("10–11시")이 줄어도 아래 제목 크기는 타일마다 같아요.
-            SizedBox(
-              height: MediaQuery.textScalerOf(context).scale(13) * 1.25,
+      child: Material(
+        color: alert ? AppColors.alert : AppColors.tile,
+        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(AppRadius.smallTile)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               child: Row(
                 children: [
+                  Icon(icon, size: 20, color: fg),
+                  const SizedBox(width: 10),
                   Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        when,
-                        style: t != null && t.start == null
-                            ? AppType.text(12, weight: FontWeight.w700, color: main)
-                            : AppType.number(13, color: e != null ? AppColors.inkMuted : main),
-                      ),
+                    child: Text(
+                      label,
+                      style: AppType.text(14, weight: FontWeight.w700, color: fg),
                     ),
                   ),
-                  const SizedBox(width: 3),
-                  if (e != null)
-                    const Icon(Icons.calendar_today_outlined, size: 13, color: AppColors.inkFaint)
-                  else if (done)
-                    const Icon(Icons.check_circle_rounded, size: 15, color: AppColors.inkFaint)
-                  else if (t?.link != null)
-                    Icon(Icons.link_rounded, size: 15, color: main),
+                  Icon(Icons.chevron_right_rounded, size: 20, color: fg),
                 ],
               ),
             ),
-            const SizedBox(height: 4),
-            // 두 줄까지 보여 줘요. 큰 글씨에서 두 줄이 안 들어가면 줄 중간이 잘리지 않게 통째로 조금 줄여요.
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, box) => ScaleDownBox(
-                  width: box.maxWidth,
-                  alignment: Alignment.topLeft,
-                  child: Text(
-                    title,
-                    style: AppType.text(
-                      12,
-                      weight: FontWeight.w700,
-                      color: done ? AppColors.inkFaint : AppColors.ink,
-                    ).copyWith(height: 1.3, decoration: done ? TextDecoration.lineThrough : null),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

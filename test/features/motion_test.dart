@@ -64,52 +64,39 @@ void main() {
 
   PageController pages(WidgetTester tester) => tester.widget<PageView>(find.byType(PageView)).controller!;
 
-  testWidgets('지금 할 일 링: 겹친 채 출발해 시작·완료·미루기로 벌어지고, 완료하면 다음 할 일로 넘어가요', (tester) async {
+  testWidgets('지금 할 일 카드: 시작·완료·미루기가 처음부터 보이고, 완료하면 다음 할 일로 넘어가요', (tester) async {
     setUpView(tester);
     final c = await seed(tester);
     await open(tester, c);
     expect(find.bySemanticsLabel(RegExp('^지금 할 일, 행정법, 기출 2회독')), findsOneWidget);
-    expect(find.bySemanticsLabel('완료'), findsNothing);
-
-    await tester.tap(find.bySemanticsLabel(RegExp('^할 일 동작 펼치기')));
-    await frames(tester, 96);
-    // 초반(0.1초)에는 세 원이 링 자리에 겹쳐 있어요.
-    final early = tester.getCenter(find.bySemanticsLabel('미루기')).dx - tester.getCenter(find.bySemanticsLabel('시작')).dx;
-    expect(early, lessThan(12));
-
-    await frames(tester, 700);
-    // 끝나면 같은 간격으로 벌어져 있어요.
+    // 펼치는 단계 없이 세 버튼이 한 줄에 같은 간격으로 있어요.
     final start = tester.getCenter(find.bySemanticsLabel('시작'));
     final done = tester.getCenter(find.bySemanticsLabel('완료'));
     final later = tester.getCenter(find.bySemanticsLabel('미루기'));
-    expect(done.dx - start.dx, greaterThan(30));
+    expect(start.dy, done.dy);
     expect(later.dx - done.dx, closeTo(done.dx - start.dx, 0.5));
-    expect(find.text('미루기'), findsOneWidget);
+    // 엄지가 닿는 크기(48 이상).
+    expect(tester.getSize(find.bySemanticsLabel('완료')).height, greaterThanOrEqualTo(48));
 
     await tester.tap(find.bySemanticsLabel('완료'));
     await settle(tester);
     expect(c.data.tasks.firstWhere((t) => t.title == '기출 2회독').done, isTrue);
     expect(find.bySemanticsLabel(RegExp('^지금 할 일, 행정법, 판례 정리')), findsOneWidget);
-    // 다음 할 일 타일은 접힌 링으로 새로 시작해요.
-    expect(find.bySemanticsLabel('완료'), findsNothing);
+    expect(find.bySemanticsLabel('완료'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('지금 할 일 링: 미루기는 30분 뒤로, 시작은 타이머를 재요', (tester) async {
+  testWidgets('지금 할 일 카드: 미루기는 30분 뒤로, 시작은 타이머를 재요', (tester) async {
     setUpView(tester);
     final c = await seed(tester);
     await open(tester, c);
 
-    await tester.tap(find.bySemanticsLabel(RegExp('^할 일 동작 펼치기')));
-    await frames(tester, 800);
     // 원 아래 이름을 눌러도 돼요(누르는 영역이 원과 이름을 합친 곳 전체).
     await tester.tap(find.text('미루기'));
     await settle(tester);
     expect(c.data.tasks.firstWhere((t) => t.title == '기출 2회독').start, DateTime(2026, 11, 28, 16, 30));
     expect(find.bySemanticsLabel(RegExp('^지금 할 일, 행정법, 기출 2회독, 16:30 시작')), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel(RegExp('^할 일 동작 펼치기')));
-    await frames(tester, 800);
     await tester.tap(find.bySemanticsLabel('시작'));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump();
@@ -117,6 +104,7 @@ void main() {
     expect(find.text('공부 중'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel(RegExp('타이머 .*누르면 멈춰요')));
     await settle(tester);
+    expect(c.studyState.running, isNull);
     expect(tester.takeException(), isNull);
   });
 
@@ -227,45 +215,56 @@ void main() {
         .where((f) => f.opacity.value < 1);
     expect(faded, isEmpty);
 
-    // 링도 한 프레임 만에 펼쳐져서 바로 누를 수 있어요.
-    await tester.tap(find.bySemanticsLabel(RegExp('^할 일 동작 펼치기')));
-    await tester.pump();
+    // 버튼은 처음부터 있어서 바로 누를 수 있어요.
     await tester.tap(find.bySemanticsLabel('완료'));
     await settle(tester);
     expect(c.data.tasks.firstWhere((t) => t.title == '기출 2회독').done, isTrue);
   });
 
   testWidgets('손대지 않고 20초가 지나면 장식 움직임이 쉬고(배터리), 만지면 다시 움직여요', (tester) async {
-    setUpView(tester);
-    final c = await seed(tester);
     Ambient.enabled = true;
     addTearDown(() {
       Ambient.enabled = false;
       Ambient.awake.value = true;
     });
-    await tester.pumpWidget(StudyPlannerApp(controller: c));
-    await frames(tester, 1200);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: AmbientScope(
+          child: Scaffold(
+            body: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Pulse(color: Color(0xFF000000)),
+                  Text('아무 곳'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await frames(tester, 300);
 
-    double digits() => tester
-        .widget<AnimatedOpacity>(
-          find.descendant(of: find.byType(FloatingDigits), matching: find.byType(AnimatedOpacity)),
-        )
-        .opacity;
-    expect(digits(), 1);
-    expect(tester.binding.hasScheduledFrame, isTrue, reason: '깨어 있으면 숫자가 계속 피어올라요');
+    double dot() => tester
+        .widget<FadeTransition>(find.descendant(of: find.byType(Pulse), matching: find.byType(FadeTransition)))
+        .opacity
+        .value;
+    expect(dot(), lessThan(1));
+    expect(tester.binding.hasScheduledFrame, isTrue, reason: '깨어 있으면 점이 숨 쉬듯 계속 움직여요');
 
     await tester.pump(Ambient.restAfter);
     await frames(tester, 800);
     expect(Ambient.awake.value, isFalse);
-    expect(digits(), 0);
+    expect(dot(), 1, reason: '쉬는 동안에는 또렷하게 켜진 채 멈춰요');
     await tester.pump(const Duration(milliseconds: 16));
     expect(tester.binding.hasScheduledFrame, isFalse, reason: '쉬는 동안에는 화면을 다시 그리지 않아요');
 
-    // 누르는 것만으로 깨어나요(아무 동작 없는 날짜 글씨).
-    await tester.tap(find.text('11월 28일 토요일'));
-    await frames(tester, 600);
+    // 누르는 것만으로 깨어나요(아무 동작 없는 글씨).
+    await tester.tap(find.text('아무 곳'));
+    await frames(tester, 300);
     expect(Ambient.awake.value, isTrue);
-    expect(digits(), 1);
+    expect(dot(), lessThan(1));
     expect(tester.binding.hasScheduledFrame, isTrue);
 
     await tester.pumpWidget(const SizedBox());

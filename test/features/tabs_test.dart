@@ -75,7 +75,7 @@ void main() {
       expect(find.text('학원 수업'), findsOneWidget);
       expect(find.text('기출 2회독'), findsOneWidget);
       expect(find.text('시간 없이'), findsOneWidget);
-      expect(find.text('일정 1개 읽음'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^휴대폰 캘린더 연결됨, 이번 주 일정 1개')), findsOneWidget);
       expect(tester.takeException(), isNull, reason: '캘린더 $size');
 
       await goTo(tester, '타이머');
@@ -151,16 +151,18 @@ void main() {
     expect(find.bySemanticsLabel('행정법 하루 2시간, 전체의 57%, 고치기'), findsOneWidget);
   });
 
-  testWidgets('캘린더 탭: 길게 누르면 완료, 다른 날을 골라 할 일을 더해요', (tester) async {
+  testWidgets('캘린더 탭: 오른쪽 동그라미를 누르면 완료, 다른 날을 골라 할 일을 더해요', (tester) async {
     setUpView(tester);
     final (c, _) = await seed(tester);
     await open(tester, c);
     await goTo(tester, '캘린더');
 
-    await tester.longPress(find.bySemanticsLabel(RegExp('^행정법 할 일 기출 2회독')));
+    await tester.tap(find.bySemanticsLabel('기출 2회독 완료'));
     await settle(tester);
     expect(c.data.tasks.firstWhere((t) => t.title == '기출 2회독').done, isTrue);
-    expect(find.bySemanticsLabel(RegExp('^11월 28일 토요일, 할 일 2개 중 1개 완료')), findsOneWidget);
+    // 날짜 줄과 하루 요약 줄이 같이 바뀌어요.
+    expect(find.bySemanticsLabel(RegExp('^11월 28일 토요일, 오늘, 할 일 2개 중 1개 완료')), findsOneWidget);
+    expect(find.textContaining('할 일 1/2'), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel(RegExp('^11월 29일 일요일')));
     await tester.pumpAndSettle();
@@ -272,7 +274,7 @@ void main() {
       expect(visibleBadges(tester), 1);
 
       await goTo(tester, '캘린더');
-      expect(find.text('알림이 꺼져 있어요'), findsOneWidget);
+      expect(find.text('알림이 꺼져 있어요. 눌러서 켜기'), findsOneWidget);
       expect(tester.takeException(), isNull, reason: '알림 안내 $size');
       await tester.tap(find.bySemanticsLabel(RegExp('^알림이 꺼져 있어요')));
       await settle(tester);
@@ -282,7 +284,7 @@ void main() {
       reminders.on = true;
       await tester.runAsync(c.refresh);
       await tester.pumpAndSettle();
-      expect(find.text('알림이 꺼져 있어요'), findsNothing);
+      expect(find.text('알림이 꺼져 있어요. 눌러서 켜기'), findsNothing);
       expect(visibleBadges(tester), 0);
       await tester.pumpWidget(const SizedBox());
     }
@@ -343,8 +345,8 @@ void main() {
       await c.refresh();
     });
     await open(tester, c);
-    expect(find.text('학원 수업 18–20시'), findsOneWidget);
-    expect(find.text('아침 스터디 9–11시'), findsNothing);
+    expect(find.bySemanticsLabel('캘린더 일정 학원 수업, 18:00부터 20:00까지'), findsOneWidget);
+    expect(find.text('아침 스터디'), findsNothing);
 
     // 캘린더 탭은 그날 시간표라 끝난 일정도 보여요.
     await goTo(tester, '캘린더');
@@ -369,8 +371,8 @@ void main() {
       await c.refresh();
     });
     await open(tester, c);
-    expect(find.text('기숙 캠프 종일'), findsOneWidget);
-    expect(find.text('야간 자습 23시~'), findsOneWidget);
+    expect(find.bySemanticsLabel('캘린더 일정 기숙 캠프, 종일'), findsOneWidget);
+    expect(find.bySemanticsLabel('캘린더 일정 야간 자습, 23시부터'), findsOneWidget);
 
     await goTo(tester, '캘린더');
     expect(find.text('종일'), findsOneWidget);

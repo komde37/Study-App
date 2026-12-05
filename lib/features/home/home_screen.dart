@@ -11,11 +11,13 @@ import '../../domain/format.dart';
 import '../../domain/models.dart';
 import '../edit/exam_sheet.dart';
 import '../edit/subject_sheet.dart';
+import '../calendar/day_timeline.dart';
 import '../edit/task_sheet.dart';
 import '../health/health_consent.dart';
 import 'home_state.dart';
 import 'widgets/big_tiles.dart';
 import 'widgets/health_controls.dart';
+import 'widgets/now_card.dart';
 import 'widgets/week_strip.dart';
 
 /// 홈. [controller]가 있으면 실제 앱이라 할 일·과목·시험·타이머를 고칠 수 있고,
@@ -100,6 +102,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     return DateTime(now.year, now.month, now.day - (now.weekday - 1));
   }
 
+  DayCount _countOn(DateTime day) {
+    var done = 0, total = 0;
+    for (final t in _tasks) {
+      if (t.onDay != day) continue;
+      total++;
+      if (t.done) done++;
+    }
+    return DayCount(done, total);
+  }
+
   DateTime get _selectedDate => DateTime(_weekStart.year, _weekStart.month, _weekStart.day + _selectedDay);
 
   void _toggleTask(String id) {
@@ -150,6 +162,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       subjects: widget.data.subjects,
       subjectId: _selectedSubject,
       events: widget.data.linkableEventsOn(day),
+      day: day,
+      now: widget.data.now,
     );
     if (r is Saved<TaskDraft>) await c.saveTask(day: day, draft: r.value);
   }
@@ -164,6 +178,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       subjects: widget.data.subjects,
       initial: task,
       events: widget.data.linkableEventsOn(day),
+      day: day,
+      now: widget.data.now,
     );
     switch (r) {
       case Saved(:final value):
@@ -223,6 +239,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         : (data.healthPromptTappable && c != null ? () => connectHealth(context, c) : null);
     final running = data.running;
     final exam = data.exam;
+    // 컨디션·집중 시간대는 얇은 타일. 큰 글씨에서는 그만큼 높여요.
+    final slimTile = MediaQuery.textScalerOf(context).scale(100).clamp(100.0, 136.0);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -263,6 +281,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       1,
                       WeekStrip(
                         weekStart: _weekStart,
+                        today: today,
+                        counts: [
+                          for (var i = 0; i < 7; i++)
+                            _countOn(DateTime(_weekStart.year, _weekStart.month, _weekStart.day + i)),
+                        ],
                         progress: data.weekProgress,
                         selectedIndex: _selectedDay,
                         accent: accent,
@@ -270,12 +293,76 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       ),
                     ),
                     const SizedBox(height: AppSpace.section),
+                    // 지금 할 일: 화면 폭 전체의 얇은 카드. 시작·완료·미루기가 늘 보여요.
+                    _in(
+                      2,
+                      running != null && c != null
+                          ? RunningCard(
+                              session: running,
+                              subject: data.subjectOrNull(running.subjectId),
+                              taskTitle: _tasks.where((t) => t.id == running.taskId).firstOrNull?.title,
+                              clock: c.clock,
+                              onStop: c.stopTimer,
+                            )
+                          : NowCard(
+                              task: nowTask,
+                              subject: nowTask == null ? null : data.subjectOrNull(nowTask.subjectId),
+                              isFocusTime: data.nowIsFocusTime,
+                              onStart: nowTask == null
+                                  ? null
+                                  : (c == null
+                                        ? widget.onOpenTimer
+                                        : () => c.startTimer(subjectId: nowTask.subjectId, taskId: nowTask.id)),
+                              onDone: nowTask == null || c == null ? null : () => c.setTaskDone(nowTask.id, true),
+                              onPostpone: nowTask == null || c == null ? null : () => c.postponeTask(nowTask.id),
+                              emptyText: data.subjects.isEmpty && c != null
+                                  ? '과목을 추가해요'
+                                  : (todayTasks.isEmpty && c != null ? '오늘 할 일을 추가해요' : '오늘 할 일을 다 했어요'),
+                              onEmptyTap: c == null ? null : (data.subjects.isEmpty ? _addSubject : _addTask),
+                            ),
+                    ),
+                    // 고른 날 일정: 시간순 세로 목록(남은 것만). 제목을 누르면 과목별로 봐요.
+                    _in(
+                      3,
+                      _AgendaHeader(
+                        title: selected == null ? '$dayName 일정' : '${selected.name} 할 일',
+                        doneCount: doneCount,
+                        totalCount: visibleTasks.length,
+                        onTitleTap: data.subjects.isEmpty ? null : _pickSubject,
+                      ),
+                    ),
+                    _in(
+                      4,
+                      DayTimeline(
+                        day: selectedDate,
+                        tasks: [
+                          for (final e in agenda)
+                            if (e.task != null) e.task!,
+                        ],
+                        events: [
+                          for (final e in agenda)
+                            if (e.event != null) e.event!,
+                        ],
+                        subjectOf: data.subjectOrNull,
+                        now: selectedDate == today ? data.now : null,
+                        onToggle: (t) => _toggleTask(t.id),
+                        onEdit: c == null ? null : (t) => _editTask(t.id),
+                        onAdd: c == null ? null : _addTask,
+                        emptyText: c != null && visibleTasks.isEmpty ? '할 일을 추가해요' : '남은 일정이 없어요',
+                      ),
+                    ),
+                    if (c != null && selected == null && data.calendarPrompt != null) ...[
+                      const SizedBox(height: 8),
+                      _PromptRow(label: data.calendarPrompt!, onTap: c.connectCalendar),
+                    ],
+                    const SizedBox(height: AppSpace.gap),
                     TileRow(
                       children: [
                         _in(
-                          2,
+                          5,
                           ConditionTile(
                             size: grid.big,
+                            height: slimTile,
                             condition: data.condition,
                             accent: accent,
                             prompt: healthPrompt,
@@ -283,61 +370,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           ),
                         ),
                         _in(
-                          3,
-                          running != null && c != null
-                              ? RunningTile(
-                                  size: grid.big,
-                                  session: running,
-                                  subject: data.subjectOrNull(running.subjectId),
-                                  taskTitle: _tasks.where((t) => t.id == running.taskId).firstOrNull?.title,
-                                  clock: c.clock,
-                                  onStop: c.stopTimer,
-                                )
-                              : NowTile(
-                                  size: grid.big,
-                                  task: nowTask,
-                                  subject: nowTask == null ? null : data.subjectOrNull(nowTask.subjectId),
-                                  isFocusTime: data.nowIsFocusTime,
-                                  onTap: nowTask == null || c == null
-                                      ? widget.onOpenTimer
-                                      : () => c.startTimer(subjectId: nowTask.subjectId, taskId: nowTask.id),
-                                  // 링을 펼친 세 버튼 중 완료·미루기(시작은 위의 onTap과 같아요).
-                                  onDone: nowTask == null || c == null ? null : () => c.setTaskDone(nowTask.id, true),
-                                  onPostpone: nowTask == null || c == null ? null : () => c.postponeTask(nowTask.id),
-                                  emptyText: data.subjects.isEmpty && c != null
-                                      ? '과목을\n추가해요'
-                                      : (todayTasks.isEmpty && c != null ? '오늘 할 일을\n추가해요' : '오늘 할 일을\n다 했어요'),
-                                  onEmptyTap: c == null ? null : (data.subjects.isEmpty ? _addSubject : _addTask),
-                                ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpace.gap),
-                    TileRow(
-                      children: [
-                        _in(
-                          4,
-                          AgendaTile(
-                            size: grid.big,
-                            title: selected == null ? '$dayName 일정' : '${selected.name} 할 일',
-                            doneCount: doneCount,
-                            totalCount: visibleTasks.length,
-                            entries: agenda,
-                            subjectOf: data.subjectOrNull,
-                            onToggle: _toggleTask,
-                            onAdd: c == null ? null : _addTask,
-                            onEdit: c == null ? null : _editTask,
-                            emptyText: c != null && visibleTasks.isEmpty ? '+를 눌러\n할 일을 추가해요' : '남은 일정이 없어요',
-                            calendarPrompt: c == null || selected != null ? null : data.calendarPrompt,
-                            onCalendarTap: c?.connectCalendar,
-                            onTitleTap: data.subjects.isEmpty ? null : _pickSubject,
-                            day: selectedDate,
-                          ),
-                        ),
-                        _in(
                           5,
                           FocusTile(
                             size: grid.big,
+                            height: slimTile,
                             focus: data.focus,
                             minutesByHour: data.focusMinutesByHour,
                             nowHour: data.now.hour,
@@ -450,6 +486,107 @@ class _Header extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 일정 목록 위 한 줄: 제목(누르면 과목별로 보기 ▾)과 완료 수.
+class _AgendaHeader extends StatelessWidget {
+  const _AgendaHeader({required this.title, required this.doneCount, required this.totalCount, this.onTitleTap});
+  final String title;
+  final int doneCount;
+  final int totalCount;
+  final VoidCallback? onTitleTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final titleText = Text(
+      title,
+      style: AppType.text(15, weight: FontWeight.w800),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.section, bottom: 6),
+      child: Row(
+        children: [
+          Flexible(
+            child: onTitleTap == null
+                ? Semantics(header: true, child: titleText)
+                : Semantics(
+                    button: true,
+                    header: true,
+                    label: '$title, 과목별로 보기',
+                    excludeSemantics: true,
+                    onTap: onTitleTap,
+                    child: InkWell(
+                      onTap: onTitleTap,
+                      borderRadius: BorderRadius.circular(8),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 36),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(child: titleText),
+                            const Icon(Icons.expand_more_rounded, size: 20, color: AppColors.inkMuted),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
+          const SizedBox(width: 8),
+          Semantics(
+            label: '$totalCount개 중 $doneCount개 완료',
+            excludeSemantics: true,
+            child: Swap(
+              value: '$doneCount/$totalCount',
+              child: Text('$doneCount/$totalCount', style: AppType.number(14, color: AppColors.inkMuted)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "캘린더 일정 불러오기" 같은 얇은 안내 줄.
+class _PromptRow extends StatelessWidget {
+  const _PromptRow({required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Material(
+        color: AppColors.tile,
+        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(AppRadius.smallTile)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  const Icon(Icons.calendar_month_rounded, size: 20, color: AppColors.ink),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(label, style: AppType.text(14, weight: FontWeight.w700)),
+                  ),
+                  const Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.ink),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

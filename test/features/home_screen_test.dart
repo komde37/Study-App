@@ -28,10 +28,11 @@ void main() {
   testWidgets('시안과 같은 값이 보여요', (tester) async {
     await pumpAt(tester, const Size(390, 844));
     expect(find.text('컨디션'), findsOneWidget);
-    expect(find.text('지금'), findsOneWidget);
+    // 지금 할 일 카드(과목 이름은 위에 따로 있어서 제목에서 빼요)와 시간순 오늘 일정.
+    expect(find.bySemanticsLabel(RegExp('^지금 할 일, 행정법, 행정법 기출 2회독, 14:00 시작')), findsOneWidget);
     expect(find.text('기출 2회독'), findsOneWidget);
     expect(find.text('오늘 일정'), findsOneWidget);
-    expect(find.text('14–16시'), findsOneWidget);
+    expect(find.bySemanticsLabel('캘린더 일정 편의점 알바, 18:00부터 22:00까지'), findsOneWidget);
     // 수면 막대는 채움 위·아래로 글씨를 두 벌 그려서, 화면 읽기 문구로 하나인지 봐요.
     expect(find.bySemanticsLabel(RegExp('^수면 7:10')), findsOneWidget);
     // 확정 시안의 건강 모듈: 세로 막대 둘, 원 둘, 알약 하나.
@@ -45,7 +46,7 @@ void main() {
 
   testWidgets('일정 제목을 누르면 과목을 골라 그 과목 할 일만 봐요', (tester) async {
     await pumpAt(tester, const Size(390, 844));
-    expect(find.text('편의점 알바 18–22시'), findsOneWidget);
+    expect(find.text('편의점 알바'), findsOneWidget);
 
     await tester.tap(find.text('오늘 일정'));
     await tester.pumpAndSettle();
@@ -57,7 +58,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('영어 할 일'), findsOneWidget);
     expect(find.text('영어 단어 Day 23'), findsOneWidget);
-    expect(find.text('편의점 알바 18–22시'), findsNothing);
+    expect(find.text('편의점 알바'), findsNothing);
 
     // 전체 일정을 고르면 돌아가요.
     await tester.tap(find.text('영어 할 일'));
@@ -65,7 +66,7 @@ void main() {
     await tester.tap(find.text('전체 일정'));
     await tester.pumpAndSettle();
     expect(find.text('오늘 일정'), findsOneWidget);
-    expect(find.text('편의점 알바 18–22시'), findsOneWidget);
+    expect(find.text('편의점 알바'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -110,7 +111,8 @@ void main() {
   testWidgets('할 일을 체크하면 완료 수가 올라가요', (tester) async {
     await pumpAt(tester, const Size(390, 844));
     expect(find.text('3/7'), findsOneWidget);
-    await tester.tap(find.text('판례 요약 30개'));
+    // 줄 오른쪽 동그라미가 체크예요(줄을 누르면 고치기).
+    await tester.tap(find.bySemanticsLabel('판례 요약 30개 완료'));
     await tester.pumpAndSettle();
     expect(find.text('4/7'), findsOneWidget);
   });

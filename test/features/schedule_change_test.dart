@@ -4,6 +4,7 @@ import 'package:study_planner/app/app.dart';
 import 'package:study_planner/data/calendar/calendar_source.dart';
 import 'package:study_planner/data/db/database.dart';
 import 'package:study_planner/data/study/study_repository.dart';
+import 'package:study_planner/design/widgets/time_wheel.dart';
 import 'package:study_planner/domain/models.dart';
 
 import '../support/fake_health_source.dart';
@@ -124,11 +125,12 @@ void main() {
     await tester.pumpWidget(StudyPlannerApp(controller: c));
     await tester.pumpAndSettle();
 
-    expect(find.text('학원 수업 14–16시'), findsNothing);
+    final lesson = find.bySemanticsLabel(RegExp('^캘린더 일정 학원 수업, 14:00부터 16:00까지'));
+    expect(lesson, findsNothing);
     await tester.tap(find.bySemanticsLabel('캘린더 일정 불러오기'));
     await settle(tester);
     expect(calendar.requests, 1);
-    expect(find.text('학원 수업 14–16시'), findsOneWidget);
+    expect(lesson, findsOneWidget);
     expect(find.bySemanticsLabel('캘린더 일정 불러오기'), findsNothing);
   });
 
@@ -153,7 +155,9 @@ void main() {
     await tester.tap(find.text('14:00 학원 수업'));
     await tester.pump();
     expect(find.text('일정이 옮겨지면 이 할 일도 옮길지 물어봐요'), findsOneWidget);
-    expect(find.text('14:00'), findsOneWidget);
+    // 시·분 바퀴가 일정 시작(14:00)으로 열려요.
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byType(TimeWheel), matching: find.text('14')), findsWidgets);
     await tester.ensureVisible(find.text('저장'));
     await tester.tap(find.text('저장'));
     await settle(tester);

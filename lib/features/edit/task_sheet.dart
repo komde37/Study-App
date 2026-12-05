@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../design/motion.dart';
 import '../../design/tokens.dart';
 import '../../design/typography.dart';
 import '../../design/widgets/sheet.dart';
+import '../../design/widgets/time_wheel.dart';
 import '../../domain/format.dart';
 import '../../domain/models.dart';
 
@@ -20,25 +22,63 @@ class TaskDraft {
 }
 
 /// 할 일 추가·고치기. [initial]이 있으면 고치기이고 지우기 버튼이 보여요.
+///
+/// [day]가 오늘([now]의 날)이면 시간 칩이 "지금 · +30분 · +1시간"이고, 다른 날이면 "9시 · 14시 · 19시"예요.
 Future<SheetResult<TaskDraft>?> showTaskSheet(
   BuildContext context, {
   required List<Subject> subjects,
   StudyTask? initial,
   String? subjectId,
   List<CalendarEvent> events = const [],
+  DateTime? day,
+  DateTime? now,
 }) {
   return showAppSheet<SheetResult<TaskDraft>>(
     context,
     title: initial == null ? '할 일 추가' : '할 일 고치기',
-    builder: (_) => _TaskForm(subjects: subjects, initial: initial, subjectId: subjectId, events: events),
+    builder: (_) => _TaskForm(
+      subjects: subjects,
+      initial: initial,
+      subjectId: subjectId,
+      events: events,
+      quickTimes: quickTimes(day: day, now: now ?? DateTime.now()),
+    ),
   );
 }
 
+/// 시간 칩: (이름, 시각). 오늘이면 지금부터 5분 단위로 올린 시각, 다른 날이면 아침·오후·저녁.
+List<(String, TimeOfDay)> quickTimes({DateTime? day, required DateTime now}) {
+  final today = DateTime(now.year, now.month, now.day);
+  if (day == null || day == today) {
+    // 5분 단위로 올려요(9:33 → 9:35). 자정을 넘으면 그 칩은 빼요.
+    final start = now.add(Duration(minutes: (5 - now.minute % 5) % 5));
+    final chips = [
+      for (final (name, add) in [('지금', 0), ('+30분', 30), ('+1시간', 60)])
+        if (start.add(Duration(minutes: add)).day == now.day)
+          (name, TimeOfDay.fromDateTime(start.add(Duration(minutes: add)))),
+    ];
+    // 23:56처럼 5분 올리면 자정을 넘는 때도 "지금"은 남겨요.
+    return chips.isEmpty ? [('지금', TimeOfDay.fromDateTime(now))] : chips;
+  }
+  return const [
+    ('9시', TimeOfDay(hour: 9, minute: 0)),
+    ('14시', TimeOfDay(hour: 14, minute: 0)),
+    ('19시', TimeOfDay(hour: 19, minute: 0)),
+  ];
+}
+
 class _TaskForm extends StatefulWidget {
-  const _TaskForm({required this.subjects, this.initial, this.subjectId, this.events = const []});
+  const _TaskForm({
+    required this.subjects,
+    this.initial,
+    this.subjectId,
+    this.events = const [],
+    this.quickTimes = const [],
+  });
   final List<Subject> subjects;
   final StudyTask? initial;
   final String? subjectId;
+  final List<(String, TimeOfDay)> quickTimes;
 
   /// 그날 붙일 수 있는 캘린더 일정.
   final List<CalendarEvent> events;
@@ -84,9 +124,10 @@ class _TaskFormState extends State<_TaskForm> {
     _time ??= TimeOfDay.fromDateTime(e.start);
   });
 
-  Future<void> _pickTime() async {
-    final picked = await showTimePicker(context: context, initialTime: _time ?? TimeOfDay.now());
-    if (picked != null) setState(() => _time = picked);
+  /// 칩으로 시각을 고르면 키보드를 내려서 아래 시간 바퀴가 보이게 해요.
+  void _setTime(TimeOfDay t) {
+    FocusScope.of(context).unfocus();
+    setState(() => _time = t);
   }
 
   /// 그날 일정. 붙어 있던 일정이 목록에 없으면(옮겨졌거나 지난 일정) 그것도 보여 줘요.
@@ -139,20 +180,26 @@ class _TaskFormState extends State<_TaskForm> {
           runSpacing: 8,
           children: [
             PillChoice(
-              label: '시간 없이',
+              label: '없음',
               selected: time == null,
               onTap: () => setState(() {
                 _time = null;
                 _link = null;
               }),
             ),
-            PillChoice(
-              label: time == null ? '시간 정하기' : Fmt.time(DateTime(2000, 1, 1, time.hour, time.minute)),
-              icon: Icons.schedule_rounded,
-              selected: time != null,
-              onTap: _pickTime,
-            ),
+            for (final (name, t) in widget.quickTimes)
+              PillChoice(label: name, selected: time == t, onTap: () => _setTime(t)),
           ],
+        ),
+        // 칩을 누르면 바로 아래에 시·분 바퀴가 열려요. 칩에 없는 시각은 바퀴를 한 번씩 굴려 맞춰요.
+        SmoothSize(
+          alignment: Alignment.topCenter,
+          child: time == null
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: TimeWheel(value: time, onChanged: (t) => setState(() => _time = t)),
+                ),
         ),
         if (_eventChoices.isNotEmpty) ...[
           const FieldLabel('캘린더 일정에 붙이기'),

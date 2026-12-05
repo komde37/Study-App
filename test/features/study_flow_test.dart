@@ -34,7 +34,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(c.needsSetup, isFalse);
-    expect(find.text('오늘 할 일을\n추가해요'), findsOneWidget);
+    expect(find.bySemanticsLabel('지금 할 일 없음, 오늘 할 일을 추가해요'), findsOneWidget);
     expect(find.text('시험 날짜'), findsOneWidget);
     // 과목별 진행 링은 홈이 아니라 타이머 탭에 있어요(확정 시안).
     await tester.tap(find.byTooltip('타이머'));
@@ -61,7 +61,7 @@ void main() {
     // 오늘 일정의 +로 할 일 추가.
     await tester.tap(find.bySemanticsLabel('할 일 추가'));
     await tester.pumpAndSettle();
-    expect(find.text('할 일 추가'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
     await tester.enterText(find.byType(TextField), '기출 2회독');
     await tester.pump();
     await tester.tap(find.text('저장'));
@@ -109,7 +109,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('0/1'), findsOneWidget);
 
-    await tester.tap(find.text('단어 Day 23').last);
+    await tester.tap(find.bySemanticsLabel('단어 Day 23 완료'));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
     expect(find.text('1/1'), findsOneWidget);

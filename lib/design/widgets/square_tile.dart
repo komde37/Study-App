@@ -16,9 +16,14 @@ class SquareTile extends StatelessWidget {
     this.borderColor,
     this.semanticLabel,
     this.selected,
+    this.height,
   });
 
+  /// 폭. [height]가 없으면 정사각형이에요.
   final double size;
+
+  /// 얇은 타일 높이(홈의 컨디션·집중 시간대).
+  final double? height;
   final Color color;
   final double radius;
   final double padding;
@@ -38,8 +43,9 @@ class SquareTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(radius),
       side: borderColor == null ? BorderSide.none : BorderSide(color: borderColor!, width: 2),
     );
-    final body = SizedBox.square(
-      dimension: size,
+    final body = SizedBox(
+      width: size,
+      height: height ?? size,
       child: Padding(padding: EdgeInsets.all(padding), child: child),
     );
     final interactive = onTap != null || onLongPress != null;
