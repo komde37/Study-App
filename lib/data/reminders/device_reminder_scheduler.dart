@@ -3,12 +3,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../domain/reminders.dart';
+import 'reminder_actions.dart';
 import 'reminder_scheduler.dart';
 
 /// flutter_local_notifications로 알림을 예약해요.
 ///
 /// 시각은 UTC 순간으로 넘겨서 기기 시간대 데이터베이스가 없어도 정확한 순간에 울려요.
 /// 안드로이드는 "정확한 알람" 권한 없이 쓰는 방식이라 몇 분 늦을 수 있어요.
+///
+/// 할 일 알림에는 시작 · 연기 · 완료 버튼이 있어요. 시작은 앱을 열고, 연기 · 완료는 앱을 열지 않고
+/// [reminderActionInBackground]가 처리해요.
 class DeviceReminderScheduler implements ReminderScheduler {
   DeviceReminderScheduler({FlutterLocalNotificationsPlugin? plugin})
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
@@ -16,14 +20,26 @@ class DeviceReminderScheduler implements ReminderScheduler {
   final FlutterLocalNotificationsPlugin _plugin;
   bool _ready = false;
 
-  static const _taskChannel = AndroidNotificationDetails(
+  /// 앱이 켜져 있을 때 누른 알림 버튼(시작 등). main에서 컨트롤러로 이어요.
+  void Function(ReminderAction action, String taskId)? onAction;
+
+  /// iOS 알림 종류(버튼 묶음) 이름.
+  static const _taskCategory = 'task_start';
+
+  static final _taskChannel = AndroidNotificationDetails(
     'task_start',
     '할 일 시작',
     channelDescription: '할 일을 시작할 시각에 알려요',
     importance: Importance.high,
     priority: Priority.high,
     category: AndroidNotificationCategory.reminder,
-    color: Color(0xFF111111),
+    color: const Color(0xFF111111),
+    actions: [
+      // 시작만 앱을 열어요(타이머를 보여 줘요).
+      AndroidNotificationAction(ReminderAction.start.id, ReminderAction.start.label, showsUserInterface: true),
+      AndroidNotificationAction(ReminderAction.postpone.id, ReminderAction.postpone.label),
+      AndroidNotificationAction(ReminderAction.done.id, ReminderAction.done.label),
+    ],
   );
 
   static const _changeChannel = AndroidNotificationDetails(
@@ -38,17 +54,52 @@ class DeviceReminderScheduler implements ReminderScheduler {
   Future<void> init() async {
     if (_ready) return;
     await _plugin.initialize(
-      settings: const InitializationSettings(
-        android: AndroidInitializationSettings('ic_stat_planner'),
+      settings: InitializationSettings(
+        android: const AndroidInitializationSettings('ic_stat_planner'),
         // 권한은 할 일에 시각을 처음 정할 때 따로 물어봐요.
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,
           requestBadgePermission: false,
           requestSoundPermission: false,
+          notificationCategories: [
+            DarwinNotificationCategory(
+              _taskCategory,
+              actions: [
+                DarwinNotificationAction.plain(
+                  ReminderAction.start.id,
+                  ReminderAction.start.label,
+                  options: {DarwinNotificationActionOption.foreground},
+                ),
+                DarwinNotificationAction.plain(ReminderAction.postpone.id, ReminderAction.postpone.label),
+                DarwinNotificationAction.plain(ReminderAction.done.id, ReminderAction.done.label),
+              ],
+            ),
+          ],
         ),
       ),
+      onDidReceiveNotificationResponse: _onResponse,
+      onDidReceiveBackgroundNotificationResponse: reminderActionInBackground,
     );
     _ready = true;
+  }
+
+  void _onResponse(NotificationResponse response) {
+    final action = ReminderAction.fromId(response.actionId);
+    final taskId = response.payload;
+    if (action == null || taskId == null || taskId.isEmpty) return;
+    onAction?.call(action, taskId);
+  }
+
+  /// 알림 버튼(시작)으로 앱을 열었으면 그 버튼과 할 일. 아니면 null.
+  Future<({ReminderAction action, String taskId})?> launchAction() async {
+    await init();
+    final details = await _plugin.getNotificationAppLaunchDetails();
+    final response = details?.notificationResponse;
+    if (details?.didNotificationLaunchApp != true || response == null) return null;
+    final action = ReminderAction.fromId(response.actionId);
+    final taskId = response.payload;
+    if (action == null || taskId == null || taskId.isEmpty) return null;
+    return (action: action, taskId: taskId);
   }
 
   @override
@@ -81,10 +132,14 @@ class DeviceReminderScheduler implements ReminderScheduler {
       await _plugin.zonedSchedule(
         id: r.id,
         scheduledDate: tz.TZDateTime.from(r.at.toUtc(), tz.UTC),
-        notificationDetails: const NotificationDetails(android: _taskChannel, iOS: DarwinNotificationDetails()),
+        notificationDetails: NotificationDetails(
+          android: _taskChannel,
+          iOS: const DarwinNotificationDetails(categoryIdentifier: _taskCategory),
+        ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         title: r.title,
         body: r.body,
+        payload: r.taskId,
       );
     }
   }

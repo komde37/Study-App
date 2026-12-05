@@ -1,24 +1,46 @@
 import 'format.dart';
 import 'models.dart';
 
+/// 할 일 알림의 버튼. [id]는 안드로이드 알림 동작과 iOS 알림 동작에 같이 써요.
+enum ReminderAction {
+  start('start', '시작'),
+  postpone('postpone', '연기'),
+  done('done', '완료');
+
+  const ReminderAction(this.id, this.label);
+  final String id;
+  final String label;
+
+  /// 알림에서 받은 동작 ID. 버튼이 아닌 알림 자체를 눌렀거나 모르는 ID면 null.
+  static ReminderAction? fromId(String? id) => values.where((a) => a.id == id).firstOrNull;
+}
+
 /// 휴대폰에 예약해 둘 알림 하나.
 class PlannedReminder {
-  const PlannedReminder({required this.id, required this.at, required this.title, required this.body});
+  const PlannedReminder({required this.id, required this.at, required this.title, required this.body, this.taskId});
 
   final int id;
   final DateTime at;
   final String title;
   final String body;
 
+  /// 알림의 할 일. 버튼(시작 · 연기 · 완료)을 누르면 이 할 일을 찾아요.
+  final String? taskId;
+
   @override
   bool operator ==(Object other) =>
-      other is PlannedReminder && other.id == id && other.at == at && other.title == title && other.body == body;
+      other is PlannedReminder &&
+      other.id == id &&
+      other.at == at &&
+      other.title == title &&
+      other.body == body &&
+      other.taskId == taskId;
 
   @override
-  int get hashCode => Object.hash(id, at, title, body);
+  int get hashCode => Object.hash(id, at, title, body, taskId);
 
   @override
-  String toString() => 'PlannedReminder($id, $at, $title, $body)';
+  String toString() => 'PlannedReminder($id, $at, $title, $body, $taskId)';
 }
 
 /// "일정이 바뀌었어요" 알림의 번호. 할 일 알림은 이 번호를 쓰지 않아요.
@@ -48,6 +70,7 @@ List<PlannedReminder> planReminders({
         at: t.start!,
         title: t.title,
         body: [?subjectOf(t.subjectId)?.name, '${Fmt.time(t.start!)}에 시작해요'].join(' · '),
+        taskId: t.id,
       ),
   ];
 }

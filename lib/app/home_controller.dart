@@ -7,6 +7,7 @@ import '../data/calendar/calendar_source.dart';
 import '../data/calendar/schedule_scan.dart';
 import '../data/health/health_source.dart';
 import '../data/health/health_sync.dart';
+import '../data/reminders/reminder_actions.dart';
 import '../data/reminders/reminder_scheduler.dart';
 import '../data/study/study_repository.dart';
 import '../design/tokens.dart';
@@ -432,6 +433,26 @@ class HomeController extends ChangeNotifier {
     final moves = replan.postponeAll(late, now: clock(), events: data.events, tasks: data.tasks);
     if (moves.isNotEmpty) await _change(() => study.updateTasks([for (final m in moves) m.moved]));
     return moves;
+  }
+
+  /// 알림 버튼(시작 · 연기 · 완료)을 앱이 켜져 있을 때 눌렀거나, 시작 버튼으로 앱을 열었을 때.
+  /// 앱이 꺼져 있을 때와 같은 규칙([applyReminderAction])으로 처리하고 화면을 새로 읽어요.
+  Future<void> handleReminderAction(ReminderAction action, String taskId) async {
+    try {
+      await applyReminderAction(
+        action: action,
+        taskId: taskId,
+        study: study,
+        calendar: calendar,
+        reminders: reminders,
+        now: clock(),
+      );
+    } catch (e, st) {
+      debugPrint('알림 버튼을 처리하지 못했어요: $e\n$st');
+    }
+    // 알림을 방금 다시 잡았으니 다음 계획과 비교할 기준도 새로 잡아요.
+    _planned = null;
+    await refresh();
   }
 
   /// 옮긴 것을 되돌려요(옮기기 전 모습으로).

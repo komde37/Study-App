@@ -60,6 +60,8 @@
         </activity-alias>
         <!-- 예약한 할 일 알림을 띄우고, 재부팅·앱 업데이트 뒤 다시 잡아요(flutter_local_notifications). -->
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <!-- 할 일 알림의 시작 · 연기 · 완료 버튼을 받아요(flutter_local_notifications 알림 동작). -->
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>

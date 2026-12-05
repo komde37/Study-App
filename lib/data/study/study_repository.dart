@@ -190,6 +190,16 @@ class StudyRepository {
     return Note(id: r.id, day: parseDayKey(r.day), kind: kind, body: r.body, start: r.start, end: r.end);
   }
 
+  /// [from]~[to]일(둘 다 포함)의 빠른 기록(앱 일정 · 메모 · 생각 · 회고). 이번 주 밖도 읽어요.
+  Future<List<Note>> notesBetween(DateTime from, DateTime to) async {
+    final rows =
+        await (_db.select(_db.notes)
+              ..where((t) => t.day.isBetweenValues(dayKey(from), dayKey(to)))
+              ..orderBy([(t) => OrderingTerm(expression: t.createdAt)]))
+            .get();
+    return [for (final r in rows) ?_note(r)];
+  }
+
   /// [from]~[to]일(둘 다 포함)의 할 일. 숨긴 과목의 할 일은 빼요. 이번 주 밖도 읽어요.
   Future<List<StudyTask>> tasksBetween(DateTime from, DateTime to) async {
     final visible = _db.selectOnly(_db.subjects)

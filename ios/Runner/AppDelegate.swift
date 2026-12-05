@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import flutter_local_notifications
 import UserNotifications
 import workmanager_apple
 
@@ -19,6 +20,10 @@ import workmanager_apple
     // 백그라운드 확인은 화면 없는 Flutter 엔진에서 돌아요.
     // 그 엔진도 캘린더·데이터베이스·알림 플러그인을 쓸 수 있게 등록해요.
     WorkmanagerPlugin.setPluginRegistrantCallback { registry in
+      GeneratedPluginRegistrant.register(with: registry)
+    }
+    // 알림의 연기 · 완료 버튼도 앱을 열지 않고 화면 없는 엔진에서 처리해요(데이터베이스·캘린더·알림 플러그인 사용).
+    FlutterLocalNotificationsPlugin.setPluginRegistrantCallback { registry in
       GeneratedPluginRegistrant.register(with: registry)
     }
     // BGTaskScheduler는 앱이 켜지는 이 순간(didFinishLaunching이 끝나기 전)에 작업을 등록해야 해요.
