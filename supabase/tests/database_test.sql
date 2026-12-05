@@ -1,0 +1,136 @@
+-- 마이그레이션을 올린 DB에서 동기화 규칙, 행 단위 보안, AI 하루 횟수를 확인해요.
+-- 실패하면 'FAIL: …'로 멈춰요. 실행: supabase/tests/run_database_test.sh
+\set ON_ERROR_STOP 1
+
+create function pg_temp.check(ok boolean, what text) returns void
+language plpgsql
+as $$
+begin
+  if ok is distinct from true then
+    raise exception 'FAIL: %', what;
+  end if;
+end;
+$$;
+
+-- 사용자1로 로그인한 앱
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+
+insert into public.subjects (user_id, id, name, palette_index, daily_goal_minutes, sort_order, archived, updated_at)
+values ('11111111-1111-1111-1111-111111111111', 's1', '수학', 0, 60, 0, false, 1000)
+on conflict (user_id, id) do update set name = excluded.name, updated_at = excluded.updated_at;
+select pg_temp.check((select synced_us > 0 and seq > 0 from public.subjects where id = 's1'), '서버가 받은 시각과 순번을 매겨요');
+
+insert into public.subjects (user_id, id, name, palette_index, daily_goal_minutes, sort_order, archived, updated_at)
+values ('11111111-1111-1111-1111-111111111111', 's1', '옛이름', 0, 60, 0, false, 500)
+on conflict (user_id, id) do update set name = excluded.name, updated_at = excluded.updated_at;
+select pg_temp.check((select name = '수학' from public.subjects where id = 's1'), '더 오래된 고침은 받지 않아요');
+
+insert into public.subjects (user_id, id, name, palette_index, daily_goal_minutes, sort_order, archived, updated_at)
+values ('11111111-1111-1111-1111-111111111111', 's1', '새이름', 0, 60, 0, false, 2000)
+on conflict (user_id, id) do update set name = excluded.name, updated_at = excluded.updated_at;
+select pg_temp.check((select name = '새이름' and updated_at = 2000 from public.subjects where id = 's1'), '더 새 고침은 받아요');
+
+do $$
+begin
+  begin
+    insert into public.subjects (user_id, id, name, palette_index, daily_goal_minutes, sort_order, archived, updated_at)
+    values ('22222222-2222-2222-2222-222222222222', 'x', '남의 줄', 0, 60, 0, false, 1);
+    raise exception 'FAIL: 남의 user_id로 넣을 수 있어요';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    delete from public.subjects where id = 's1';
+    raise exception 'FAIL: 줄을 지울 수 있어요';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.settings (user_id, key, value, updated_at)
+    values ('11111111-1111-1111-1111-111111111111', 'health.consent', '2026-12-05', 1);
+    raise exception 'FAIL: 폰에만 두는 설정이 올라가요';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.tasks (user_id, id, deleted, updated_at)
+    values ('11111111-1111-1111-1111-111111111111', 't0', false, 1);
+    raise exception 'FAIL: 내용 없는 할 일이 들어가요';
+  exception when check_violation then null;
+  end;
+  begin
+    perform public.take_ai_quota('11111111-1111-1111-1111-111111111111', 3);
+    raise exception 'FAIL: 앱이 횟수 함수를 부를 수 있어요';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.refund_ai_quota('11111111-1111-1111-1111-111111111111', current_date);
+    raise exception 'FAIL: 앱이 횟수를 돌려받을 수 있어요';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.ai_usage values ('11111111-1111-1111-1111-111111111111', current_date, 0);
+    raise exception 'FAIL: 앱이 ai_usage에 쓸 수 있어요';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$$;
+
+insert into public.settings (user_id, key, value, updated_at)
+values ('11111111-1111-1111-1111-111111111111', 'goal.adjust.2026-12-05', '30', 1),
+       ('11111111-1111-1111-1111-111111111111', 'exam.date', '2027-11-18', 1);
+select pg_temp.check((select count(*) = 2 from public.settings), '목표 탭 설정은 올라가요');
+
+insert into public.tasks (user_id, id, subject_id, title, day, done, created_ms, updated_at)
+values ('11111111-1111-1111-1111-111111111111', 't1', 's1', '기출 3회', '2026-12-05', false, 1, 1);
+insert into public.tasks (user_id, id, subject_id, title, day, start_ms, done, created_ms, deleted, updated_at)
+values ('11111111-1111-1111-1111-111111111111', 't1', null, null, null, null, null, null, true, 5)
+on conflict (user_id, id) do update set subject_id = excluded.subject_id, title = excluded.title, day = excluded.day,
+  start_ms = excluded.start_ms, done = excluded.done, created_ms = excluded.created_ms, deleted = excluded.deleted,
+  updated_at = excluded.updated_at;
+select pg_temp.check((select deleted and title is null from public.tasks where id = 't1'), '지움 표시는 내용을 비워요');
+
+-- 사용자2는 사용자1의 줄을 보지도 고치지도 못해요.
+set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+select pg_temp.check((select count(*) = 0 from public.subjects), '남의 줄이 보여요');
+update public.subjects set name = '덮어쓰기', updated_at = 99999 where id = 's1';
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select pg_temp.check((select name = '새이름' from public.subjects where id = 's1'), '남이 내 줄을 고쳤어요');
+reset role;
+
+set role anon;
+do $$
+begin
+  begin
+    perform count(*) from public.subjects;
+    raise exception 'FAIL: 로그인하지 않은 요청이 표를 읽어요';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$$;
+reset role;
+
+-- now-reason 함수(service_role)의 하루 횟수
+set role service_role;
+select pg_temp.check((select remaining = 2 from public.take_ai_quota('11111111-1111-1111-1111-111111111111', 3)), '1회째');
+select pg_temp.check((select remaining = 1 from public.take_ai_quota('11111111-1111-1111-1111-111111111111', 3)), '2회째');
+select pg_temp.check((select remaining = 0 from public.take_ai_quota('11111111-1111-1111-1111-111111111111', 3)), '3회째');
+select pg_temp.check((select remaining = -1 from public.take_ai_quota('11111111-1111-1111-1111-111111111111', 3)), '4회째는 막혀요');
+select pg_temp.check(public.ai_quota_used('11111111-1111-1111-1111-111111111111') = 3, '막힌 시도는 세지 않아요');
+select public.refund_ai_quota('11111111-1111-1111-1111-111111111111', public.korea_today());
+select pg_temp.check((select remaining = 0 from public.take_ai_quota('11111111-1111-1111-1111-111111111111', 3)), '돌려주면 한 번 더');
+select pg_temp.check((select remaining = -1 from public.take_ai_quota('22222222-2222-2222-2222-222222222222', 0)), '한도 0이면 못 써요');
+select pg_temp.check(public.ai_quota_used('22222222-2222-2222-2222-222222222222') = 0, '사용자마다 따로 세요');
+reset role;
+
+set role authenticated;
+set request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+select pg_temp.check((select used = 3 from public.ai_usage), '자기 횟수는 읽어요');
+reset role;
+
+-- 계정을 지우면 서버의 기록도 모두 지워져요.
+delete from auth.users where id = '11111111-1111-1111-1111-111111111111';
+select pg_temp.check(
+  (select count(*) from public.subjects) + (select count(*) from public.tasks) + (select count(*) from public.settings)
+    + (select count(*) from public.ai_usage) = 0,
+  '계정 삭제 뒤에 기록이 남아요');
+
+\echo 'database_test: 모두 통과'

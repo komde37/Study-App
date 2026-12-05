@@ -6,6 +6,7 @@ import '../../design/tokens.dart';
 import '../../domain/models.dart';
 import '../../domain/study_stats.dart';
 import '../db/database.dart';
+import '../sync/sync_keys.dart';
 
 /// 공부 쪽 데이터 한 묶음: 시험, 과목, 이번 주 할 일, 최근 4주 공부 기록.
 class StudyState {
@@ -64,11 +65,18 @@ class StudyState {
 const plannedDays = 14;
 
 /// 과목, 할 일, 타이머 기록, 시험 날짜를 휴대폰 안 데이터베이스에 저장해요.
+///
+/// 고칠 때마다 줄에 고친 시각(updatedAt)과 "서버에 올릴 것" 표시(dirty)를 남기고, 지운 할 일과 타이머 기록은
+/// 지움 표시 표(tombstones)에 남겨요. 로그인하지 않았으면 동기화가 이 표시를 쓰지 않아요.
 class StudyRepository {
-  StudyRepository(this._db, {Random? random}) : _random = random ?? Random();
+  StudyRepository(this._db, {Random? random, DateTime Function()? clock})
+    : _random = random ?? Random(),
+      _clock = clock ?? DateTime.now;
 
   final AppDatabase _db;
   final Random _random;
+  final DateTime Function() _clock;
+  int _lastStamp = 0;
 
   static const _examName = 'exam.name';
   static const _examDate = 'exam.date';
@@ -82,6 +90,20 @@ class StudyRepository {
 
   String _newId() =>
       '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${_random.nextInt(1 << 30).toRadixString(36)}';
+
+  /// 고친 시각(밀리초). 다른 폰에서 받은 가장 늦은 시각보다 늘 커서, 받은 뒤에 이 폰에서 고친 것이 이겨요.
+  /// 폰 시계가 다른 폰보다 늦어도 마찬가지예요.
+  Future<int> _stamp() async {
+    final floor = int.tryParse(await setting(SyncKeys.clock) ?? '') ?? 0;
+    var t = _clock().millisecondsSinceEpoch;
+    if (t <= floor) t = floor + 1;
+    if (t <= _lastStamp) t = _lastStamp + 1;
+    return _lastStamp = t;
+  }
+
+  Future<void> _tombstone(String kind, String id, int stamp) => _db
+      .into(_db.tombstones)
+      .insertOnConflictUpdate(TombstonesCompanion.insert(kind: kind, id: id, updatedAt: stamp));
 
   Future<StudyState> load(DateTime now) async {
     final settings = {for (final r in await _db.select(_db.settings).get()) r.key: r.value};
@@ -168,15 +190,24 @@ class StudyRepository {
   Future<String?> setting(String key) async =>
       (await (_db.select(_db.settings)..where((t) => t.key.equals(key))).getSingleOrNull())?.value;
 
-  Future<void> setSetting(String key, String value) =>
-      _db.into(_db.settings).insertOnConflictUpdate(SettingsCompanion.insert(key: key, value: value));
+  Future<void> setSetting(String key, String value) async {
+    final stamp = await _stamp();
+    await _db
+        .into(_db.settings)
+        .insertOnConflictUpdate(
+          SettingsCompanion.insert(key: key, value: value, updatedAt: Value(stamp), dirty: const Value(true)),
+        );
+  }
 
-  Future<void> setExam(String name, DateTime date) => _db.batch((b) {
-    b.insertAllOnConflictUpdate(_db.settings, [
-      SettingsCompanion.insert(key: _examName, value: name.trim()),
-      SettingsCompanion.insert(key: _examDate, value: dayKey(date)),
-    ]);
-  });
+  Future<void> setExam(String name, DateTime date) async {
+    final stamp = await _stamp();
+    await _db.batch((b) {
+      b.insertAllOnConflictUpdate(_db.settings, [
+        SettingsCompanion.insert(key: _examName, value: name.trim(), updatedAt: Value(stamp), dirty: const Value(true)),
+        SettingsCompanion.insert(key: _examDate, value: dayKey(date), updatedAt: Value(stamp), dirty: const Value(true)),
+      ]);
+    });
+  }
 
   /// 컨디션 제안에 답한 것: 그날 하루 목표에 [minutes]분을 더해요(거절은 0).
   Future<void> setGoalAdjust(DateTime day, int minutes) => setSetting('$_adjustPrefix${dayKey(day)}', '$minutes');
@@ -188,13 +219,13 @@ class StudyRepository {
       ? (_db.delete(_db.settings)..where((t) => t.key.equals(_healthConsent))).go()
       : setSetting(_healthConsent, dayKey(on));
 
-  Future<void> setAccent(AccentColor accent) =>
-      _db.into(_db.settings).insertOnConflictUpdate(SettingsCompanion.insert(key: _accent, value: accent.name));
+  Future<void> setAccent(AccentColor accent) => setSetting(_accent, accent.name);
 
   // 과목
 
   Future<Subject> addSubject({required String name, int? paletteIndex, int dailyGoalMinutes = 60}) async {
     final count = await _db.subjects.count().getSingle();
+    final stamp = await _stamp();
     final s = Subject(
       id: _newId(),
       name: name.trim(),
@@ -210,25 +241,36 @@ class StudyRepository {
             paletteIndex: s.paletteIndex,
             dailyGoalMinutes: s.dailyGoalMinutes,
             sortOrder: count,
+            updatedAt: Value(stamp),
           ),
         );
     return s;
   }
 
-  Future<void> updateSubject(Subject s) => (_db.update(_db.subjects)..where((t) => t.id.equals(s.id))).write(
-    SubjectsCompanion(
-      name: Value(s.name.trim()),
-      paletteIndex: Value(s.paletteIndex),
-      dailyGoalMinutes: Value(s.dailyGoalMinutes),
-    ),
-  );
+  Future<void> updateSubject(Subject s) async {
+    final stamp = await _stamp();
+    await (_db.update(_db.subjects)..where((t) => t.id.equals(s.id))).write(
+      SubjectsCompanion(
+        name: Value(s.name.trim()),
+        paletteIndex: Value(s.paletteIndex),
+        dailyGoalMinutes: Value(s.dailyGoalMinutes),
+        updatedAt: Value(stamp),
+        dirty: const Value(true),
+      ),
+    );
+  }
 
   /// 공부 기록이 남아 있어서 지우지 않고 숨겨요. 그 과목의 안 한 할 일은 지워요.
   Future<void> archiveSubject(String id) => _db.transaction(() async {
-    await (_db.update(
-      _db.subjects,
-    )..where((t) => t.id.equals(id))).write(const SubjectsCompanion(archived: Value(true)));
+    final stamp = await _stamp();
+    await (_db.update(_db.subjects)..where((t) => t.id.equals(id))).write(
+      SubjectsCompanion(archived: const Value(true), updatedAt: Value(stamp), dirty: const Value(true)),
+    );
+    final undone = await (_db.select(_db.tasks)..where((t) => t.subjectId.equals(id) & t.done.equals(false))).get();
     await (_db.delete(_db.tasks)..where((t) => t.subjectId.equals(id) & t.done.equals(false))).go();
+    for (final t in undone) {
+      await _tombstone('tasks', t.id, stamp);
+    }
   });
 
   // 할 일
@@ -241,6 +283,7 @@ class StudyRepository {
     EventLink? link,
   }) async {
     final id = _newId();
+    final stamp = await _stamp();
     await _db
         .into(_db.tasks)
         .insert(
@@ -254,42 +297,73 @@ class StudyRepository {
             linkedEventStart: Value(link?.eventStart),
             linkedEventTitle: Value(link?.eventTitle),
             createdAt: DateTime.now(),
+            updatedAt: Value(stamp),
           ),
         );
     return id;
   }
 
-  Future<void> updateTask(StudyTask t) => (_db.update(_db.tasks)..where((r) => r.id.equals(t.id))).write(
-    TasksCompanion(
-      subjectId: Value(t.subjectId),
-      title: Value(t.title.trim()),
-      day: t.onDay == null ? const Value.absent() : Value(dayKey(t.onDay!)),
-      start: Value(t.start),
-      done: Value(t.done),
-      linkedEventId: Value(t.link?.eventId),
-      linkedEventStart: Value(t.link?.eventStart),
-      linkedEventTitle: Value(t.link?.eventTitle),
-    ),
-  );
+  Future<void> updateTask(StudyTask t) async {
+    final stamp = await _stamp();
+    await (_db.update(_db.tasks)..where((r) => r.id.equals(t.id))).write(
+      TasksCompanion(
+        subjectId: Value(t.subjectId),
+        title: Value(t.title.trim()),
+        day: t.onDay == null ? const Value.absent() : Value(dayKey(t.onDay!)),
+        start: Value(t.start),
+        done: Value(t.done),
+        linkedEventId: Value(t.link?.eventId),
+        linkedEventStart: Value(t.link?.eventStart),
+        linkedEventTitle: Value(t.link?.eventTitle),
+        updatedAt: Value(stamp),
+        dirty: const Value(true),
+      ),
+    );
+  }
 
-  Future<void> setTaskDone(String id, bool done) =>
-      (_db.update(_db.tasks)..where((t) => t.id.equals(id))).write(TasksCompanion(done: Value(done)));
+  Future<void> setTaskDone(String id, bool done) async {
+    final stamp = await _stamp();
+    await (_db.update(_db.tasks)..where((t) => t.id.equals(id))).write(
+      TasksCompanion(done: Value(done), updatedAt: Value(stamp), dirty: const Value(true)),
+    );
+  }
 
-  Future<void> deleteTask(String id) => (_db.delete(_db.tasks)..where((t) => t.id.equals(id))).go();
+  Future<void> deleteTask(String id) => _db.transaction(() async {
+    final stamp = await _stamp();
+    final deleted = await (_db.delete(_db.tasks)..where((t) => t.id.equals(id))).go();
+    if (deleted > 0) await _tombstone('tasks', id, stamp);
+  });
 
   // 타이머
 
   /// 재고 있던 것이 있으면 멈추고 새로 시작해요.
+  /// 재고 있는 기록은 이 폰에만 있고, 멈춘 뒤에 서버로 올려요.
   Future<void> startTimer({required String subjectId, String? taskId, required DateTime now}) =>
       _db.transaction(() async {
         await stopTimer(now);
+        final stamp = await _stamp();
         await _db
             .into(_db.studySessions)
-            .insert(StudySessionsCompanion.insert(subjectId: subjectId, taskId: Value(taskId), start: now));
+            .insert(
+              StudySessionsCompanion.insert(
+                subjectId: subjectId,
+                taskId: Value(taskId),
+                start: now,
+                uid: Value(_newId()),
+                updatedAt: Value(stamp),
+              ),
+            );
       });
 
   /// 잘못 잰 기록을 지워요.
-  Future<void> deleteSession(int id) => (_db.delete(_db.studySessions)..where((t) => t.id.equals(id))).go();
+  Future<void> deleteSession(int id) => _db.transaction(() async {
+    final row = await (_db.select(_db.studySessions)..where((t) => t.id.equals(id))).getSingleOrNull();
+    if (row == null) return;
+    final stamp = await _stamp();
+    await (_db.delete(_db.studySessions)..where((t) => t.id.equals(id))).go();
+    // 재고 있던 기록은 서버에 올라간 적이 없어요.
+    if (row.end != null && row.uid.isNotEmpty) await _tombstone('study_sessions', row.uid, stamp);
+  });
 
   Future<void> stopTimer(DateTime now) => _db.transaction(() async {
     final running = await (_db.select(_db.studySessions)..where((t) => t.end.isNull())).get();
@@ -297,9 +371,10 @@ class StudyRepository {
       if (now.difference(r.start).inSeconds < minSessionSeconds) {
         await (_db.delete(_db.studySessions)..where((t) => t.id.equals(r.id))).go();
       } else {
-        await (_db.update(
-          _db.studySessions,
-        )..where((t) => t.id.equals(r.id))).write(StudySessionsCompanion(end: Value(now)));
+        final stamp = await _stamp();
+        await (_db.update(_db.studySessions)..where((t) => t.id.equals(r.id))).write(
+          StudySessionsCompanion(end: Value(now), updatedAt: Value(stamp), dirty: const Value(true)),
+        );
       }
     }
   });

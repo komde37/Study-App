@@ -9,7 +9,7 @@ part 'database.g.dart';
 ///
 /// 표를 바꾸면 [schemaVersion]을 올리고 [migration]에 옮기는 방법을 적어요.
 /// 바꾼 뒤에는 `dart run build_runner build`로 database.g.dart를 다시 만들어요.
-@DriftDatabase(tables: [HealthDays, Settings, Subjects, Tasks, StudySessions])
+@DriftDatabase(tables: [HealthDays, Settings, Subjects, Tasks, StudySessions, Tombstones])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _open());
 
@@ -18,12 +18,19 @@ class AppDatabase extends _$AppDatabase {
       driftDatabase(name: 'study_planner', native: const DriftNativeOptions(shareAcrossIsolates: true));
 
   /// 1: 건강 기록(3단계). 2: 설정, 과목, 할 일, 공부 기록(4단계). 3: 할 일의 캘린더 연결(5단계).
+  /// 4: 계정 동기화(2차) — 고친 시각, 올릴 것 표시, 타이머 기록 전역 ID, 지움 표시 표.
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
+
+  /// 타이머 기록 전역 ID는 두 폰에서 겹치면 안 돼요.
+  static const _sessionUidIndex = 'CREATE UNIQUE INDEX IF NOT EXISTS study_sessions_uid ON study_sessions (uid)';
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    onCreate: (m) => m.createAll(),
+    onCreate: (m) async {
+      await m.createAll();
+      await customStatement(_sessionUidIndex);
+    },
     onUpgrade: (m, from, to) async {
       if (from < 2) {
         await m.createTable(settings);
@@ -34,6 +41,24 @@ class AppDatabase extends _$AppDatabase {
       if (from == 2) {
         await m.addColumn(tasks, tasks.linkedEventStart);
         await m.addColumn(tasks, tasks.linkedEventTitle);
+      }
+      if (from >= 2 && from < 4) {
+        // 1판에서 올 때는 위에서 4판 모양으로 표를 새로 만들어서 열이 이미 있어요.
+        await m.addColumn(settings, settings.updatedAt);
+        await m.addColumn(settings, settings.dirty);
+        await m.addColumn(subjects, subjects.updatedAt);
+        await m.addColumn(subjects, subjects.dirty);
+        await m.addColumn(tasks, tasks.updatedAt);
+        await m.addColumn(tasks, tasks.dirty);
+        await m.addColumn(studySessions, studySessions.uid);
+        await m.addColumn(studySessions, studySessions.updatedAt);
+        await m.addColumn(studySessions, studySessions.dirty);
+        // 이미 있던 타이머 기록에도 겹치지 않는 전역 ID를 줘요.
+        await customStatement("UPDATE study_sessions SET uid = lower(hex(randomblob(10))) WHERE uid = ''");
+      }
+      if (from < 4) {
+        await m.createTable(tombstones);
+        await customStatement(_sessionUidIndex);
       }
     },
     beforeOpen: (details) async {
@@ -64,6 +89,8 @@ class HealthDays extends Table {
 class Settings extends Table {
   TextColumn get key => text()();
   TextColumn get value => text()();
+  IntColumn get updatedAt => integer().withDefault(const Constant(0))();
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
 
   @override
   Set<Column> get primaryKey => {key};
@@ -80,6 +107,8 @@ class Subjects extends Table {
   IntColumn get dailyGoalMinutes => integer()();
   IntColumn get sortOrder => integer()();
   BoolColumn get archived => boolean().withDefault(const Constant(false))();
+  IntColumn get updatedAt => integer().withDefault(const Constant(0))();
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -102,6 +131,8 @@ class Tasks extends Table {
   DateTimeColumn get linkedEventStart => dateTime().nullable()();
   TextColumn get linkedEventTitle => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
+  IntColumn get updatedAt => integer().withDefault(const Constant(0))();
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -115,6 +146,25 @@ class StudySessions extends Table {
   TextColumn get taskId => text().nullable()();
   DateTimeColumn get start => dateTime()();
   DateTimeColumn get end => dateTime().nullable()();
+
+  /// 폰마다 [id]가 겹칠 수 있어서, 서버와 다른 폰에는 이 ID로 알려요.
+  TextColumn get uid => text().withDefault(const Constant(''))();
+  IntColumn get updatedAt => integer().withDefault(const Constant(0))();
+  BoolColumn get dirty => boolean().withDefault(const Constant(true))();
+}
+
+/// 지운 할 일과 타이머 기록. 서버에 "지움 표시"로 올린 뒤 지워요.
+@DataClassName('TombstoneRow')
+class Tombstones extends Table {
+  /// 서버 표 이름: 'tasks' 또는 'study_sessions'.
+  TextColumn get kind => text()();
+
+  /// 할 일 ID, 타이머 기록은 전역 ID([StudySessions.uid]).
+  TextColumn get id => text()();
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {kind, id};
 }
 
 /// 0~23시 값 24개를 JSON 글자로 저장해요.

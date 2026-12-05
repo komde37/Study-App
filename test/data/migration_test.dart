@@ -29,13 +29,79 @@ void main() {
     await db.close();
   }
 
-  test('2판(할 일에 일정 ID만 있던 때) → 3판: 할 일이 남고, 일정 연결을 저장할 수 있어요', () async {
+  /// 4판(계정 동기화)에서 생긴 것을 지워 3판 모양으로 돌려요.
+  void undoV4(dynamic raw) {
+    raw
+      ..execute('DROP INDEX study_sessions_uid')
+      ..execute('DROP TABLE tombstones');
+    for (final table in ['settings', 'subjects', 'tasks', 'study_sessions']) {
+      raw
+        ..execute('ALTER TABLE $table DROP COLUMN updated_at')
+        ..execute('ALTER TABLE $table DROP COLUMN dirty');
+    }
+    raw.execute('ALTER TABLE study_sessions DROP COLUMN uid');
+  }
+
+  /// drift가 시각을 저장하는 방식(초)으로 11월 28일 [hour]시.
+  int secs(int hour) => DateTime(2026, 11, 28, hour).millisecondsSinceEpoch ~/ 1000;
+
+  Future<int> userVersion(AppDatabase db) =>
+      db.customSelect('PRAGMA user_version').map((r) => r.read<int>('user_version')).getSingle();
+
+  test('3판(동기화 전) → 4판: 기록이 남고, 타이머 기록마다 겹치지 않는 전역 ID가 생겨요', () async {
     await createCurrent();
     final db = AppDatabase(
       NativeDatabase(
         file,
         setup: (raw) {
-          if (raw.userVersion != 3) return;
+          if (raw.userVersion != 4) return;
+          undoV4(raw);
+          raw
+            ..execute(
+              "INSERT INTO settings (\"key\", value) VALUES ('exam.name', '9급 공무원'), ('exam.date', '2027-04-05')",
+            )
+            ..execute(
+              "INSERT INTO subjects (id, name, palette_index, daily_goal_minutes, sort_order, archived) "
+              "VALUES ('law', '행정법', 0, 120, 0, 0)",
+            )
+            ..execute(
+              "INSERT INTO tasks (id, subject_id, title, day, start, done, linked_event_id, linked_event_start, "
+              "linked_event_title, created_at) VALUES ('t1', 'law', '기출 2회독', '2026-11-28', NULL, 0, NULL, NULL, NULL, 0)",
+            )
+            ..execute(
+              'INSERT INTO study_sessions (subject_id, task_id, start, "end") VALUES '
+              "('law', NULL, ${secs(9)}, ${secs(10)}), ('law', NULL, ${secs(11)}, ${secs(12)})",
+            )
+            ..userVersion = 3;
+        },
+      ),
+    );
+    addTearDown(db.close);
+
+    final state = await StudyRepository(db).load(DateTime(2026, 11, 28, 14));
+    expect(state.exam!.name, '9급 공무원');
+    expect(state.tasks.single.title, '기출 2회독');
+    expect(state.sessions, hasLength(2));
+
+    final sessions = await db.select(db.studySessions).get();
+    final uids = {for (final s in sessions) s.uid};
+    expect(uids, hasLength(2), reason: '두 기록의 전역 ID가 달라야 해요');
+    expect(uids.every((u) => u.length == 20), isTrue);
+    // 예전 기록은 아직 서버에 없으니 올릴 것으로 표시돼 있어요.
+    expect(sessions.every((s) => s.dirty && s.updatedAt == 0), isTrue);
+    expect((await db.select(db.tasks).getSingle()).dirty, isTrue);
+    expect(await db.select(db.tombstones).get(), isEmpty);
+    expect(await userVersion(db), 4);
+  });
+
+  test('2판(할 일에 일정 ID만 있던 때) → 4판: 할 일이 남고, 일정 연결을 저장할 수 있어요', () async {
+    await createCurrent();
+    final db = AppDatabase(
+      NativeDatabase(
+        file,
+        setup: (raw) {
+          if (raw.userVersion != 4) return;
+          undoV4(raw);
           raw
             ..execute('ALTER TABLE tasks DROP COLUMN linked_event_start')
             ..execute('ALTER TABLE tasks DROP COLUMN linked_event_title')
@@ -75,17 +141,18 @@ void main() {
     final linked = after.tasks.firstWhere((t) => t.title == '판례 요약').link!;
     expect(linked.eventStart, DateTime(2026, 11, 28, 18));
     expect(linked.eventTitle, '학원 수업');
-    expect(await db.customSelect('PRAGMA user_version').map((r) => r.read<int>('user_version')).getSingle(), 3);
+    expect(await userVersion(db), 4);
   });
 
-  test('1판(건강 기록만 있던 때) → 3판: 공부 표가 새로 생기고 건강 기록은 그대로예요', () async {
+  test('1판(건강 기록만 있던 때) → 4판: 공부 표가 새로 생기고 건강 기록은 그대로예요', () async {
     await createCurrent();
     final db = AppDatabase(
       NativeDatabase(
         file,
         setup: (raw) {
-          if (raw.userVersion != 3) return;
+          if (raw.userVersion != 4) return;
           raw
+            ..execute('DROP TABLE tombstones')
             ..execute('DROP TABLE study_sessions')
             ..execute('DROP TABLE tasks')
             ..execute('DROP TABLE subjects')
