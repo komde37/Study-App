@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
 import '../data/calendar/calendar_source.dart';
+import 'account_controller.dart';
 import '../data/calendar/schedule_scan.dart';
 import '../data/health/health_source.dart';
 import '../data/health/health_sync.dart';
@@ -28,8 +29,14 @@ class HomeController extends ChangeNotifier {
     required this.study,
     required this.calendar,
     required this.reminders,
+    this.account,
     DateTime Function()? clock,
   }) : clock = clock ?? DateTime.now {
+    // 다른 폰의 기록을 받아 오면 화면과 알림을 다시 맞춰요.
+    account?.onPulled = () async {
+      await _reloadStudy();
+      await _replanReminders();
+    };
     _rebuild();
   }
 
@@ -37,6 +44,9 @@ class HomeController extends ChangeNotifier {
   final StudyRepository study;
   final CalendarSource calendar;
   final ReminderScheduler reminders;
+
+  /// 계정 · 동기화 · AI. 서버 주소가 없는 빌드(그리고 대부분의 테스트)에서는 null이에요.
+  final AccountController? account;
   final DateTime Function() clock;
 
   /// 할 일에 시각을 처음 정할 때 알림 권한을 한 번만 물어봐요.
@@ -88,6 +98,12 @@ class HomeController extends ChangeNotifier {
     if (running != null) {
       _again = true;
       return running;
+    }
+    // 앱을 다시 열 때마다 다른 폰에서 고친 것도 받아 와요.
+    final a = account;
+    if (a != null) {
+      unawaited(a.requestSync());
+      unawaited(a.loadQuota());
     }
     return _running = _refreshUntilSettled().whenComplete(() => _running = null);
   }
@@ -346,6 +362,9 @@ class HomeController extends ChangeNotifier {
     await action();
     await _reloadStudy();
     await _replanReminders();
+    // 로그인했으면 고친 것을 서버에도 올려요(기다리지 않아요).
+    final a = account;
+    if (a != null) unawaited(a.requestSync());
   }
 
   Future<void> setTaskDone(String id, bool done) => _change(() => study.setTaskDone(id, done));

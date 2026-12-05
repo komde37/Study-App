@@ -82,6 +82,8 @@ class AppTextField extends StatelessWidget {
     this.onSubmitted,
     this.focusNode,
     this.textInputAction,
+    this.keyboardType,
+    this.autofillHints,
   });
 
   final TextEditingController controller;
@@ -92,6 +94,10 @@ class AppTextField extends StatelessWidget {
   final ValueChanged<String>? onSubmitted;
   final FocusNode? focusNode;
   final TextInputAction? textInputAction;
+  final TextInputType? keyboardType;
+
+  /// 이메일, 메일로 받은 코드처럼 키보드가 채워 줄 수 있는 값.
+  final Iterable<String>? autofillHints;
 
   @override
   Widget build(BuildContext context) {
@@ -99,6 +105,8 @@ class AppTextField extends StatelessWidget {
       controller: controller,
       focusNode: focusNode,
       textInputAction: textInputAction,
+      keyboardType: keyboardType,
+      autofillHints: autofillHints,
       autofocus: autofocus,
       maxLength: maxLength,
       onChanged: onChanged,

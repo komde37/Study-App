@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/account_controller.dart';
 import '../../app/home_controller.dart';
 import '../../design/motion.dart';
 import '../../design/tokens.dart';
@@ -10,6 +11,9 @@ import '../../design/widgets/square_tile.dart';
 import '../../domain/format.dart';
 import '../../domain/goal_nudge.dart';
 import '../../domain/models.dart';
+import '../account/account_sheet.dart';
+import '../account/ai_actions.dart';
+import '../calendar/day_actions.dart' show SlimAction;
 import '../edit/exam_sheet.dart';
 import '../edit/subject_sheet.dart';
 
@@ -133,6 +137,11 @@ class GoalScreen extends StatelessWidget {
                           ),
                       ],
                     ),
+                    // 서버가 있는 빌드에서만: 로그인 · 동기화, AI 이유 문구 동의.
+                    if (c.account case final account?) ...[
+                      const SectionLabel('계정과 AI'),
+                      _AccountSection(account: account),
+                    ],
                   ],
                 ),
               );
@@ -140,6 +149,55 @@ class GoalScreen extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 계정(로그인 · 동기화)과 AI 이유 문구 켜고 끄기. 얇은 줄 두 개예요.
+class _AccountSection extends StatelessWidget {
+  const _AccountSection({required this.account});
+  final AccountController account;
+
+  Future<void> _toggleAi(BuildContext context) async {
+    if (account.aiConsent) return account.setAiConsent(false);
+    // 켤 때는 보내는 값을 먼저 보여 줘요.
+    if (await showAiConsentSheet(context)) await account.setAiConsent(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: account,
+      builder: (context, _) {
+        final a = account;
+        final email = a.account?.email;
+        final sync = a.syncing
+            ? '맞추는 중'
+            : a.syncFailed
+            ? '맞추지 못함'
+            : a.lastSync == null
+            ? '아직 맞추지 않음'
+            : '${Fmt.time(a.lastSync!)}에 맞춤';
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SlimAction(
+              icon: a.signedIn ? Icons.sync_rounded : Icons.login_rounded,
+              label: a.signedIn ? '${email ?? '로그인함'} · $sync' : '로그인 · 다른 폰과 기록 맞추기',
+              onTap: () => showAccountSheet(context, a),
+            ),
+            const SizedBox(height: 8),
+            Semantics(
+              toggled: a.aiConsent,
+              child: SlimAction(
+                icon: Icons.auto_awesome_rounded,
+                label: a.aiConsent ? 'AI 이유 문구 · 켜짐' : 'AI 이유 문구 · 꺼짐',
+                onTap: () => _toggleAi(context),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

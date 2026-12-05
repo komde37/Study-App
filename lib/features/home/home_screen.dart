@@ -9,6 +9,7 @@ import '../../design/widgets/screen_parts.dart';
 import '../../design/widgets/sheet.dart';
 import '../../domain/format.dart';
 import '../../domain/models.dart';
+import '../account/ai_actions.dart';
 import '../edit/exam_sheet.dart';
 import '../edit/subject_sheet.dart';
 import '../calendar/day_actions.dart';
@@ -19,6 +20,7 @@ import 'home_state.dart';
 import 'widgets/big_tiles.dart';
 import 'widgets/health_controls.dart';
 import 'widgets/now_card.dart';
+import 'widgets/reason_line.dart';
 import 'widgets/week_strip.dart';
 
 /// 홈. [controller]가 있으면 실제 앱이라 할 일·과목·시험·타이머를 고칠 수 있고,
@@ -327,6 +329,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               onEmptyTap: c == null ? null : (data.subjects.isEmpty ? _addSubject : _addTask),
                             ),
                     ),
+                    // 왜 지금 이 할 일인지 한 줄. 서버가 있는 빌드면 "AI로 쓰기"(하루 3번)도 붙어요.
+                    if (running == null && nowTask != null)
+                      _in(
+                        2,
+                        NowReasonLine(
+                          data: data,
+                          task: nowTask,
+                          account: c?.account,
+                          onAi: c == null ? null : () => writeAiReason(context, c, nowTask),
+                        ),
+                      ),
                     // 고른 날 일정: 시간순 세로 목록(남은 것만). 제목을 누르면 과목별로 봐요.
                     _in(
                       3,
