@@ -21,8 +21,9 @@ class AppDatabase extends _$AppDatabase {
   /// 4: 계정 동기화(2차) — 고친 시각, 올릴 것 표시, 타이머 기록 전역 ID, 지움 표시 표.
   /// 5: 연기한 할 일의 처음 날, 빠른 기록 표(일정 · 메모 · 생각 · 하루 회고).
   /// 6: 할 일과 타이머 기록의 분류(옛 과목)를 고르지 않아도 돼요(범용 일정 앱, 3차).
+  /// 7: 할 일의 상태(보류 · 제외). 회고에서 남은 일을 다시 잡기 · 보류 · 제외로 정해요(불렛저널, 3차).
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   /// 타이머 기록 전역 ID는 두 폰에서 겹치면 안 돼요.
   static const _sessionUidIndex = 'CREATE UNIQUE INDEX IF NOT EXISTS study_sessions_uid ON study_sessions (uid)';
@@ -70,10 +71,14 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from >= 2 && from < 6) {
         // 열의 NOT NULL은 SQLite에서 바로 못 바꿔서, 새 모양 표를 만들어 기록을 옮겨 담아요.
-        await m.alterTable(TableMigration(tasks));
+        // 새 모양에는 7판의 상태 열도 있어서 함께 만들어요(예전 기록은 비어 있음 = 진행 중).
+        await m.alterTable(TableMigration(tasks, newColumns: [tasks.state]));
         await m.alterTable(TableMigration(studySessions));
         // 표를 새로 만들면 직접 만든 색인은 없어져서 다시 만들어요.
         await customStatement(_sessionUidIndex);
+      }
+      if (from == 6) {
+        await m.addColumn(tasks, tasks.state);
       }
     },
     beforeOpen: (details) async {
@@ -150,6 +155,9 @@ class Tasks extends Table {
 
   /// 연기해서 다른 날로 옮긴 할 일이면 처음 날 'yyyy-mm-dd'.
   TextColumn get movedFrom => text().nullable()();
+
+  /// 'hold'(보류: 날짜 없이 보류함에) · 'drop'(제외: 하지 않기로, 기록만 남겨요). 비어 있으면 진행 중이에요.
+  TextColumn get state => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   IntColumn get updatedAt => integer().withDefault(const Constant(0))();
   BoolColumn get dirty => boolean().withDefault(const Constant(true))();

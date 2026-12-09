@@ -35,6 +35,8 @@ class HomeViewData {
     this.goalNudge,
     this.remindersOff = false,
     this.notes = const [],
+    this.held = const [],
+    this.dropped = const [],
     int? focusedMinutes,
   }) : focus = bestFocusWindow(focusMinutesByHour),
        focusedMinutes = focusedMinutes ?? studiedMinutes.values.fold(0, (a, b) => a + b);
@@ -77,6 +79,8 @@ class HomeViewData {
       accent: study.accent,
       subjects: study.subjects,
       tasks: study.tasks,
+      held: study.held,
+      dropped: study.dropped,
       // 앱에서 적은 일정도 고정 약속이라 시간표와 빈 시간 계산에 같이 넣어요.
       events: [...events, for (final n in study.notes) ?n.asEvent],
       notes: study.notes,
@@ -106,7 +110,15 @@ class HomeViewData {
   final ExamInfo? exam;
   final AccentColor accent;
   final List<Subject> subjects;
+
+  /// 진행 중인 할 일(이번 주와 다음 주). 보류 · 제외한 할 일은 [held] · [dropped]에 따로 있어요.
   final List<StudyTask> tasks;
+
+  /// 보류함(날짜 없이 보류한 할 일).
+  final List<StudyTask> held;
+
+  /// 제외한 할 일(그날 회고에만 줄 그어 보여요).
+  final List<StudyTask> dropped;
 
   /// 휴대폰 캘린더 일정과 앱에서 적은 일정([CalendarEvent.fromApp]).
   final List<CalendarEvent> events;
@@ -212,6 +224,15 @@ class HomeViewData {
     final d = DateTime(day.year, day.month, day.day);
     return [
       for (final t in tasks)
+        if (t.onDay == d) t,
+    ];
+  }
+
+  /// [day]에 제외한 할 일.
+  List<StudyTask> droppedOn(DateTime day) {
+    final d = DateTime(day.year, day.month, day.day);
+    return [
+      for (final t in dropped)
         if (t.onDay == d) t,
     ];
   }

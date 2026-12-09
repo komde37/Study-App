@@ -406,6 +406,36 @@ class HomeController extends ChangeNotifier {
 
   Future<void> deleteTask(String id) => _change(() => study.deleteTask(id));
 
+  StudyTask? _anyTask(String id) => [...data.tasks, ...data.held, ...data.dropped].where((t) => t.id == id).firstOrNull;
+
+  /// 보류(<): 날짜를 정하지 않고 보류함에 넣어요. 시간표 · 알림 · 지금 할 일에서 빠져요.
+  Future<void> holdTask(String id) async {
+    final t = _anyTask(id);
+    if (t == null) return;
+    await _change(() => study.updateTask(t.copyWith(state: TaskState.held)));
+  }
+
+  /// 제외(–): 하지 않기로 해요. 지우지 않고 그날 회고에 줄 그어 남아요.
+  Future<void> dropTask(String id) async {
+    final t = _anyTask(id);
+    if (t == null) return;
+    await _change(() => study.updateTask(t.copyWith(state: TaskState.dropped)));
+  }
+
+  /// 제외를 되돌려요(그날 그 시각 그대로).
+  Future<void> undoDrop(String id) async {
+    final t = _anyTask(id);
+    if (t == null) return;
+    await _change(() => study.updateTask(t.copyWith(state: TaskState.open)));
+  }
+
+  /// 보류함에서 [day]로 꺼내요. 시간은 비우고, 다른 날이면 처음 날을 기억해요(주간 기록 "수 → 금").
+  Future<void> unholdTask(String id, DateTime day) async {
+    final t = _anyTask(id);
+    if (t == null) return;
+    await _change(() => study.updateTask(t.moveTo(day: day).copyWith(state: TaskState.open)));
+  }
+
   /// 할 일을 [by]만큼 뒤로 미뤄요(홈 "지금 할 일"의 미루기). 시각이 없는 할 일은 그대로예요.
   /// 일정에 붙은 할 일은 일정과의 차이만 늘어나고 연결은 그대로예요. 그날 23:59를 넘기지 않아요.
   Future<void> postponeTask(String id, {Duration by = const Duration(minutes: 30)}) async {

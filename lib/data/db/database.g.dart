@@ -1158,6 +1158,15 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskRow> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _stateMeta = const VerificationMeta('state');
+  @override
+  late final GeneratedColumn<String> state = GeneratedColumn<String>(
+    'state',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta('createdAt');
   @override
   late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
@@ -1200,6 +1209,7 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskRow> {
     linkedEventStart,
     linkedEventTitle,
     movedFrom,
+    state,
     createdAt,
     updatedAt,
     dirty,
@@ -1258,6 +1268,9 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskRow> {
     if (data.containsKey('moved_from')) {
       context.handle(_movedFromMeta, movedFrom.isAcceptableOrUnknown(data['moved_from']!, _movedFromMeta));
     }
+    if (data.containsKey('state')) {
+      context.handle(_stateMeta, state.isAcceptableOrUnknown(data['state']!, _stateMeta));
+    }
     if (data.containsKey('created_at')) {
       context.handle(_createdAtMeta, createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
     } else if (isInserting) {
@@ -1294,6 +1307,7 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskRow> {
         data['${effectivePrefix}linked_event_title'],
       ),
       movedFrom: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}moved_from']),
+      state: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}state']),
       createdAt: attachedDatabase.typeMapping.read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
       updatedAt: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}updated_at'])!,
       dirty: attachedDatabase.typeMapping.read(DriftSqlType.bool, data['${effectivePrefix}dirty'])!,
@@ -1325,6 +1339,9 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
 
   /// 연기해서 다른 날로 옮긴 할 일이면 처음 날 'yyyy-mm-dd'.
   final String? movedFrom;
+
+  /// 'hold'(보류: 날짜 없이 보류함에) · 'drop'(제외: 하지 않기로, 기록만 남겨요). 비어 있으면 진행 중이에요.
+  final String? state;
   final DateTime createdAt;
   final int updatedAt;
   final bool dirty;
@@ -1339,6 +1356,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     this.linkedEventStart,
     this.linkedEventTitle,
     this.movedFrom,
+    this.state,
     required this.createdAt,
     required this.updatedAt,
     required this.dirty,
@@ -1368,6 +1386,9 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     if (!nullToAbsent || movedFrom != null) {
       map['moved_from'] = Variable<String>(movedFrom);
     }
+    if (!nullToAbsent || state != null) {
+      map['state'] = Variable<String>(state);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<int>(updatedAt);
     map['dirty'] = Variable<bool>(dirty);
@@ -1386,6 +1407,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       linkedEventStart: linkedEventStart == null && nullToAbsent ? const Value.absent() : Value(linkedEventStart),
       linkedEventTitle: linkedEventTitle == null && nullToAbsent ? const Value.absent() : Value(linkedEventTitle),
       movedFrom: movedFrom == null && nullToAbsent ? const Value.absent() : Value(movedFrom),
+      state: state == null && nullToAbsent ? const Value.absent() : Value(state),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       dirty: Value(dirty),
@@ -1405,6 +1427,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       linkedEventStart: serializer.fromJson<DateTime?>(json['linkedEventStart']),
       linkedEventTitle: serializer.fromJson<String?>(json['linkedEventTitle']),
       movedFrom: serializer.fromJson<String?>(json['movedFrom']),
+      state: serializer.fromJson<String?>(json['state']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
       dirty: serializer.fromJson<bool>(json['dirty']),
@@ -1424,6 +1447,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       'linkedEventStart': serializer.toJson<DateTime?>(linkedEventStart),
       'linkedEventTitle': serializer.toJson<String?>(linkedEventTitle),
       'movedFrom': serializer.toJson<String?>(movedFrom),
+      'state': serializer.toJson<String?>(state),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<int>(updatedAt),
       'dirty': serializer.toJson<bool>(dirty),
@@ -1441,6 +1465,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     Value<DateTime?> linkedEventStart = const Value.absent(),
     Value<String?> linkedEventTitle = const Value.absent(),
     Value<String?> movedFrom = const Value.absent(),
+    Value<String?> state = const Value.absent(),
     DateTime? createdAt,
     int? updatedAt,
     bool? dirty,
@@ -1455,6 +1480,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     linkedEventStart: linkedEventStart.present ? linkedEventStart.value : this.linkedEventStart,
     linkedEventTitle: linkedEventTitle.present ? linkedEventTitle.value : this.linkedEventTitle,
     movedFrom: movedFrom.present ? movedFrom.value : this.movedFrom,
+    state: state.present ? state.value : this.state,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     dirty: dirty ?? this.dirty,
@@ -1471,6 +1497,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       linkedEventStart: data.linkedEventStart.present ? data.linkedEventStart.value : this.linkedEventStart,
       linkedEventTitle: data.linkedEventTitle.present ? data.linkedEventTitle.value : this.linkedEventTitle,
       movedFrom: data.movedFrom.present ? data.movedFrom.value : this.movedFrom,
+      state: data.state.present ? data.state.value : this.state,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       dirty: data.dirty.present ? data.dirty.value : this.dirty,
@@ -1490,6 +1517,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
           ..write('linkedEventStart: $linkedEventStart, ')
           ..write('linkedEventTitle: $linkedEventTitle, ')
           ..write('movedFrom: $movedFrom, ')
+          ..write('state: $state, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('dirty: $dirty')
@@ -1509,6 +1537,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     linkedEventStart,
     linkedEventTitle,
     movedFrom,
+    state,
     createdAt,
     updatedAt,
     dirty,
@@ -1527,6 +1556,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
           other.linkedEventStart == this.linkedEventStart &&
           other.linkedEventTitle == this.linkedEventTitle &&
           other.movedFrom == this.movedFrom &&
+          other.state == this.state &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.dirty == this.dirty);
@@ -1543,6 +1573,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
   final Value<DateTime?> linkedEventStart;
   final Value<String?> linkedEventTitle;
   final Value<String?> movedFrom;
+  final Value<String?> state;
   final Value<DateTime> createdAt;
   final Value<int> updatedAt;
   final Value<bool> dirty;
@@ -1558,6 +1589,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     this.linkedEventStart = const Value.absent(),
     this.linkedEventTitle = const Value.absent(),
     this.movedFrom = const Value.absent(),
+    this.state = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.dirty = const Value.absent(),
@@ -1574,6 +1606,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     this.linkedEventStart = const Value.absent(),
     this.linkedEventTitle = const Value.absent(),
     this.movedFrom = const Value.absent(),
+    this.state = const Value.absent(),
     required DateTime createdAt,
     this.updatedAt = const Value.absent(),
     this.dirty = const Value.absent(),
@@ -1593,6 +1626,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     Expression<DateTime>? linkedEventStart,
     Expression<String>? linkedEventTitle,
     Expression<String>? movedFrom,
+    Expression<String>? state,
     Expression<DateTime>? createdAt,
     Expression<int>? updatedAt,
     Expression<bool>? dirty,
@@ -1609,6 +1643,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
       if (linkedEventStart != null) 'linked_event_start': linkedEventStart,
       if (linkedEventTitle != null) 'linked_event_title': linkedEventTitle,
       if (movedFrom != null) 'moved_from': movedFrom,
+      if (state != null) 'state': state,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (dirty != null) 'dirty': dirty,
@@ -1627,6 +1662,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     Value<DateTime?>? linkedEventStart,
     Value<String?>? linkedEventTitle,
     Value<String?>? movedFrom,
+    Value<String?>? state,
     Value<DateTime>? createdAt,
     Value<int>? updatedAt,
     Value<bool>? dirty,
@@ -1643,6 +1679,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
       linkedEventStart: linkedEventStart ?? this.linkedEventStart,
       linkedEventTitle: linkedEventTitle ?? this.linkedEventTitle,
       movedFrom: movedFrom ?? this.movedFrom,
+      state: state ?? this.state,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       dirty: dirty ?? this.dirty,
@@ -1683,6 +1720,9 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     if (movedFrom.present) {
       map['moved_from'] = Variable<String>(movedFrom.value);
     }
+    if (state.present) {
+      map['state'] = Variable<String>(state.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -1711,6 +1751,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
           ..write('linkedEventStart: $linkedEventStart, ')
           ..write('linkedEventTitle: $linkedEventTitle, ')
           ..write('movedFrom: $movedFrom, ')
+          ..write('state: $state, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('dirty: $dirty, ')
@@ -3503,6 +3544,7 @@ typedef $$TasksTableCreateCompanionBuilder = TasksCompanion Function({
   Value<DateTime?> linkedEventStart,
   Value<String?> linkedEventTitle,
   Value<String?> movedFrom,
+  Value<String?> state,
   required DateTime createdAt,
   Value<int> updatedAt,
   Value<bool> dirty,
@@ -3519,6 +3561,7 @@ typedef $$TasksTableUpdateCompanionBuilder = TasksCompanion Function({
   Value<DateTime?> linkedEventStart,
   Value<String?> linkedEventTitle,
   Value<String?> movedFrom,
+  Value<String?> state,
   Value<DateTime> createdAt,
   Value<int> updatedAt,
   Value<bool> dirty,
@@ -3571,6 +3614,9 @@ class $$TasksTableFilterComposer extends Composer<_$AppDatabase, $TasksTable> {
 
   ColumnFilters<String> get movedFrom =>
       $composableBuilder(column: $table.movedFrom, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get state =>
+      $composableBuilder(column: $table.state, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => ColumnFilters(column));
@@ -3633,6 +3679,9 @@ class $$TasksTableOrderingComposer extends Composer<_$AppDatabase, $TasksTable> 
   ColumnOrderings<String> get movedFrom =>
       $composableBuilder(column: $table.movedFrom, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get state =>
+      $composableBuilder(column: $table.state, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 
@@ -3689,6 +3738,8 @@ class $$TasksTableAnnotationComposer extends Composer<_$AppDatabase, $TasksTable
       $composableBuilder(column: $table.linkedEventTitle, builder: (column) => column);
 
   GeneratedColumn<String> get movedFrom => $composableBuilder(column: $table.movedFrom, builder: (column) => column);
+
+  GeneratedColumn<String> get state => $composableBuilder(column: $table.state, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt => $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -3750,6 +3801,7 @@ class $$TasksTableTableManager
                 Value<DateTime?> linkedEventStart = const Value.absent(),
                 Value<String?> linkedEventTitle = const Value.absent(),
                 Value<String?> movedFrom = const Value.absent(),
+                Value<String?> state = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
                 Value<bool> dirty = const Value.absent(),
@@ -3765,6 +3817,7 @@ class $$TasksTableTableManager
                 linkedEventStart: linkedEventStart,
                 linkedEventTitle: linkedEventTitle,
                 movedFrom: movedFrom,
+                state: state,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 dirty: dirty,
@@ -3782,6 +3835,7 @@ class $$TasksTableTableManager
                 Value<DateTime?> linkedEventStart = const Value.absent(),
                 Value<String?> linkedEventTitle = const Value.absent(),
                 Value<String?> movedFrom = const Value.absent(),
+                Value<String?> state = const Value.absent(),
                 required DateTime createdAt,
                 Value<int> updatedAt = const Value.absent(),
                 Value<bool> dirty = const Value.absent(),
@@ -3797,6 +3851,7 @@ class $$TasksTableTableManager
                 linkedEventStart: linkedEventStart,
                 linkedEventTitle: linkedEventTitle,
                 movedFrom: movedFrom,
+                state: state,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 dirty: dirty,

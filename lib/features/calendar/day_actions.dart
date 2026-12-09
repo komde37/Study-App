@@ -132,11 +132,24 @@ Future<void> openReview(BuildContext context, HomeController c, DateTime day) {
       for (final t in tasks)
         if (!t.done) t,
     ],
+    dropped: data.droppedOn(day),
     review: data.reviewOn(day)?.body ?? '',
     onPostponeUndone: () async {
       final moves = await c.postponeUndone(day);
       return (moved: moves.length, reminders: moves.any((m) => m.task.start != null || m.start != null));
     },
+    decide: ReviewDecisions(
+      moveOne: (t) async {
+        final to = (await c.postponeToNextDay(t.id))?.moved;
+        final toDay = to?.onDay;
+        if (to == null || toDay == null) return null;
+        final start = to.start;
+        return start == null ? Fmt.weekday(toDay) : '${Fmt.weekday(toDay)} ${Fmt.time(start)}';
+      },
+      hold: (t) => c.holdTask(t.id),
+      drop: (t) => c.dropTask(t.id),
+      undoDrop: (t) => c.undoDrop(t.id),
+    ),
     onSaveReview: (text) => c.setReview(day, text),
     studiedMinutes: isToday ? data.focusedMinutes : null,
     goalMinutes: isToday ? data.todayGoal : null,

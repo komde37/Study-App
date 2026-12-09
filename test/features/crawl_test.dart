@@ -83,6 +83,19 @@ void main() {
           start: i.isEven ? DateTime(2026, 11, 28, 8 + i) : null,
         );
       }
+      // 어제 못 한 일(회고에서 다음 날로 · 보류 · 제외를 정해요), 보류함, 제외한 일도 긴 제목으로.
+      final yesterday = DateTime(2026, 11, 27);
+      for (var i = 0; i < 4; i++) {
+        await repo.addTask(
+          subjectId: i.isEven ? ids[i] : null,
+          title: '어제 못 끝낸 아주 긴 이름의 할 일, 보고서 초안과 회의 자료 정리 그리고 메일 답장까지 한 번에 $i번째!',
+          day: yesterday,
+          start: i == 0 ? DateTime(2026, 11, 27, 9) : null,
+        );
+      }
+      final late = await repo.tasksBetween(yesterday, yesterday);
+      await repo.updateTask(late[2].copyWith(state: TaskState.held));
+      await repo.updateTask(late[3].copyWith(state: TaskState.dropped));
       for (var d = 27; d >= 1; d--) {
         await repo.startTimer(subjectId: ids[d % ids.length], now: DateTime(2026, 11, 28 - d, 6));
         await repo.stopTimer(DateTime(2026, 11, 28 - d, 23, 50));

@@ -57,6 +57,26 @@ class StudySession {
   }
 }
 
+/// 할 일의 상태(불렛저널 기호). 완료(×)는 [StudyTask.done], 연기(>)는 [StudyTask.movedFrom]으로 따로 알아요.
+enum TaskState {
+  /// 진행 중(•). 시간표 · 알림 · 지금 할 일에 나와요.
+  open(null),
+
+  /// 보류(<): 날짜를 정하지 않고 보류함에 넣어 둬요. 시간표 · 알림에서 빠져요.
+  held('hold'),
+
+  /// 제외(–): 하지 않기로 했어요. 그날 회고에 줄 그어 남고, 시간표 · 알림에서 빠져요.
+  dropped('drop');
+
+  const TaskState(this.stored);
+
+  /// 데이터베이스 · 서버에 저장하는 값.
+  final String? stored;
+
+  /// 모르는 값(새 판 앱이 쓴 것)은 진행 중으로 봐요.
+  static TaskState parse(String? v) => values.where((s) => s.stored == v).firstOrNull ?? open;
+}
+
 class StudyTask {
   const StudyTask({
     required this.id,
@@ -67,6 +87,7 @@ class StudyTask {
     this.done = false,
     this.link,
     this.movedFrom,
+    this.state = TaskState.open,
   });
 
   final String id;
@@ -88,6 +109,9 @@ class StudyTask {
   /// 연기해서 다른 날로 옮긴 할 일이면 처음 날(0시). 여러 번 옮겨도 처음 날 그대로예요(주간 기록 "수 → 목").
   final DateTime? movedFrom;
 
+  /// 보류 · 제외. 보통은 [TaskState.open].
+  final TaskState state;
+
   DateTime? get onDay {
     final d = day ?? start;
     return d == null ? null : DateTime(d.year, d.month, d.day);
@@ -103,6 +127,7 @@ class StudyTask {
     bool clearStart = false,
     EventLink? link,
     bool clearLink = false,
+    TaskState? state,
   }) => StudyTask(
     id: id,
     subjectId: clearSubject ? null : (subjectId ?? this.subjectId),
@@ -112,6 +137,7 @@ class StudyTask {
     done: done ?? this.done,
     link: clearLink ? null : (link ?? this.link),
     movedFrom: movedFrom,
+    state: state ?? this.state,
   );
 
   /// [day]의 [start](null이면 시간 없이)로 옮겨요. 다른 날로 가면 처음 날을 기억하고 캘린더 일정 연결은 끊어요.
@@ -130,6 +156,7 @@ class StudyTask {
       done: done,
       link: changesDay ? null : link,
       movedFrom: changesDay ? (origin == d ? null : origin) : movedFrom,
+      state: state,
     );
   }
 }

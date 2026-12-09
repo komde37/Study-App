@@ -103,7 +103,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final tasks = data.tasksOn(day);
     final events = data.eventsOn(day);
     final onChanges = data.changeCount > 0 ? widget.onOpenChanges : null;
-    // 다음 주는 아직 공부 기록이 없어서 링이 비어 있어요.
+    // 보류함에서 꺼내는 날: 고른 날(지난날을 골랐으면 오늘).
+    final unholdDay = day.isBefore(data.today) ? data.today : day;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -269,6 +270,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       if (_week == 0 && data.movedThisWeek.isNotEmpty) ...[
                         const SizedBox(height: AppSpace.section),
                         _MovedWeek(tasks: data.movedThisWeek),
+                      ],
+                      if (data.held.isNotEmpty) ...[
+                        const SizedBox(height: AppSpace.section),
+                        _HeldBox(
+                          tasks: data.held,
+                          dayName: Fmt.dayName(unholdDay, data.today),
+                          onUnhold: (t) => c.unholdTask(t.id, unholdDay),
+                          onEdit: _editTask,
+                        ),
                       ],
                     ],
                   ),
@@ -528,6 +538,129 @@ class _MovedWeek extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 보류함(불렛저널 <): 회고에서 보류한, 날짜를 정하지 않은 할 일. 고른 날로 꺼내요.
+class _HeldBox extends StatelessWidget {
+  const _HeldBox({required this.tasks, required this.dayName, required this.onUnhold, required this.onEdit});
+  final List<StudyTask> tasks;
+
+  /// 꺼낼 날 이름("오늘", "내일", "12월 15일").
+  final String dayName;
+  final ValueChanged<StudyTask> onUnhold;
+  final ValueChanged<StudyTask> onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text('보류함 ${tasks.length}', style: AppType.text(15, weight: FontWeight.w800)),
+        ),
+        const SizedBox(height: 2),
+        Text('날짜를 정하지 않은 할 일이에요. 날을 고르고 꺼내요.', style: AppType.text(13, color: AppColors.inkMuted)),
+        const SizedBox(height: 6),
+        DecoratedBox(
+          decoration: ShapeDecoration(
+            color: AppColors.tile,
+            shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(AppRadius.smallTile)),
+          ),
+          child: Column(
+            children: [
+              for (var i = 0; i < tasks.length; i++) ...[
+                if (i > 0)
+                  const ColoredBox(
+                    color: AppColors.background,
+                    child: SizedBox(height: 1, width: double.infinity),
+                  ),
+                _HeldRow(
+                  task: tasks[i],
+                  dayName: dayName,
+                  onUnhold: () => onUnhold(tasks[i]),
+                  onEdit: () => onEdit(tasks[i]),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HeldRow extends StatelessWidget {
+  const _HeldRow({required this.task, required this.dayName, required this.onUnhold, required this.onEdit});
+  final StudyTask task;
+  final String dayName;
+  final VoidCallback onUnhold;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              button: true,
+              label: '${task.title}, 보류, 고치기',
+              excludeSemantics: true,
+              onTap: onEdit,
+              child: InkWell(
+                onTap: onEdit,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 18,
+                        child: Text(
+                          '<',
+                          style: AppType.text(15, weight: FontWeight.w800, color: AppColors.inkMuted),
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          task.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppType.text(14, weight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Semantics(
+              button: true,
+              label: '${task.title}, $dayName로 꺼내기',
+              excludeSemantics: true,
+              onTap: onUnhold,
+              child: Material(
+                color: AppColors.background,
+                shape: const StadiumBorder(),
+                child: InkWell(
+                  customBorder: const StadiumBorder(),
+                  onTap: onUnhold,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    child: Text('$dayName로', maxLines: 1, style: AppType.text(14, weight: FontWeight.w700)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

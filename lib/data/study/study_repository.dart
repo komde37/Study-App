@@ -8,13 +8,15 @@ import '../../domain/study_stats.dart';
 import '../db/database.dart';
 import '../sync/sync_keys.dart';
 
-/// 공부 쪽 데이터 한 묶음: 시험, 과목, 이번 주 할 일, 최근 4주 공부 기록.
+/// 앱 데이터 한 묶음: 다가오는 날, 분류, 이번 주 할 일, 보류함, 최근 4주 집중 기록.
 class StudyState {
   const StudyState({
     this.exam,
     this.accent = AccentColor.blue,
     this.subjects = const [],
     this.tasks = const [],
+    this.held = const [],
+    this.dropped = const [],
     this.notes = const [],
     this.sessions = const [],
     this.goalAdjust = const {},
@@ -28,8 +30,14 @@ class StudyState {
   /// 숨기지 않은 과목, 정한 순서대로.
   final List<Subject> subjects;
 
-  /// 이번 주와 다음 주(월~다음 주 일) 할 일.
+  /// 이번 주와 다음 주(월~다음 주 일) 진행 중인 할 일. 보류 · 제외한 할 일은 빠져요.
   final List<StudyTask> tasks;
+
+  /// 보류함: 날짜를 정하지 않고 보류한 할 일(날 상관없이), 보류한 순서대로.
+  final List<StudyTask> held;
+
+  /// 이번 주와 다음 주에 제외한 할 일(그날 회고에 줄 그어 보여요).
+  final List<StudyTask> dropped;
 
   /// 이번 주와 다음 주의 빠른 기록(일정 · 메모 · 생각 · 회고), 적은 순서대로.
   final List<Note> notes;
@@ -118,8 +126,17 @@ class StudyRepository {
     final weekEnd = DateTime(weekStart.year, weekStart.month, weekStart.day + plannedDays - 1);
     final tasks =
         await (_db.select(_db.tasks)
-              ..where((t) => t.day.isBetweenValues(dayKey(weekStart), dayKey(weekEnd)))
+              ..where(
+                (t) =>
+                    t.day.isBetweenValues(dayKey(weekStart), dayKey(weekEnd)) &
+                    (t.state.isNull() | t.state.equals('drop')),
+              )
               ..orderBy([(t) => OrderingTerm(expression: t.createdAt)]))
+            .get();
+    final held =
+        await (_db.select(_db.tasks)
+              ..where((t) => t.state.equals('hold'))
+              ..orderBy([(t) => OrderingTerm(expression: t.updatedAt)]))
             .get();
 
     final notes =
@@ -135,6 +152,7 @@ class StudyRepository {
       _db.studySessions,
     )..where((t) => t.end.isNull() | t.end.isBiggerOrEqualValue(sessionsFrom))).get();
 
+    bool visible(TaskRow r) => r.subjectId == null || subjects.any((x) => x.id == r.subjectId);
     final examDate = settings[_examDate];
     return StudyState(
       exam: examDate == null ? null : ExamInfo(name: settings[_examName] ?? '', date: parseDayKey(examDate)),
@@ -146,7 +164,15 @@ class StudyRepository {
       // 숨긴 분류의 할 일은 보여 주지 않아요. 분류 없는 할 일은 늘 보여요.
       tasks: [
         for (final r in tasks)
-          if (r.subjectId == null || subjects.any((x) => x.id == r.subjectId)) _task(r),
+          if (r.state == null && visible(r)) _task(r),
+      ],
+      held: [
+        for (final r in held)
+          if (visible(r)) _task(r),
+      ],
+      dropped: [
+        for (final r in tasks)
+          if (r.state == TaskState.dropped.stored && visible(r)) _task(r),
       ],
       notes: [for (final r in notes) ?_note(r)],
       sessions: [
@@ -177,6 +203,7 @@ class StudyRepository {
           ? null
           : EventLink(eventId: eventId, eventStart: eventStart, eventTitle: r.linkedEventTitle ?? ''),
       movedFrom: r.movedFrom == null ? null : parseDayKey(r.movedFrom!),
+      state: TaskState.parse(r.state),
     );
   }
 
@@ -197,7 +224,8 @@ class StudyRepository {
     return [for (final r in rows) ?_note(r)];
   }
 
-  /// [from]~[to]일(둘 다 포함)의 할 일. 숨긴 분류의 할 일은 빼요(분류 없는 할 일은 넣어요). 이번 주 밖도 읽어요.
+  /// [from]~[to]일(둘 다 포함)의 진행 중인 할 일. 숨긴 분류의 할 일, 보류 · 제외한 할 일은 빼요
+  /// (분류 없는 할 일은 넣어요). 이번 주 밖도 읽어요. 알림 · 일정 변경 확인에 써요.
   Future<List<StudyTask>> tasksBetween(DateTime from, DateTime to) async {
     final visible = _db.selectOnly(_db.subjects)
       ..addColumns([_db.subjects.id])
@@ -207,6 +235,7 @@ class StudyRepository {
               ..where(
                 (t) =>
                     t.day.isBetweenValues(dayKey(from), dayKey(to)) &
+                    t.state.isNull() &
                     (t.subjectId.isNull() | t.subjectId.isInQuery(visible)),
               )
               ..orderBy([(t) => OrderingTerm(expression: t.createdAt)]))
@@ -360,6 +389,7 @@ class StudyRepository {
         linkedEventStart: Value(t.link?.eventStart),
         linkedEventTitle: Value(t.link?.eventTitle),
         movedFrom: Value(t.movedFrom == null ? null : dayKey(t.movedFrom!)),
+        state: Value(t.state.stored),
         updatedAt: Value(stamp),
         dirty: const Value(true),
       ),

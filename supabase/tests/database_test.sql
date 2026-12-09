@@ -117,6 +117,23 @@ begin
 end;
 $$;
 
+-- 3차: 할 일 상태(보류 · 제외). 예전 기록은 진행 중(비어 있음)이에요.
+select pg_temp.check((select state is null from public.tasks where id = 't3'), '예전 할 일은 진행 중');
+update public.tasks set state = 'hold', updated_at = 2 where id = 't3';
+insert into public.tasks (user_id, id, subject_id, title, day, done, created_ms, state, updated_at)
+values ('11111111-1111-1111-1111-111111111111', 't5', null, '안 읽은 메일 정리', '2026-12-10', false, 1, 'drop', 1);
+select pg_temp.check((select count(*) = 2 from public.tasks where state in ('hold', 'drop')), '보류 · 제외가 올라가요');
+do $$
+begin
+  begin
+    insert into public.tasks (user_id, id, subject_id, title, day, done, created_ms, state, updated_at)
+    values ('11111111-1111-1111-1111-111111111111', 't6', null, '?', '2026-12-10', false, 1, 'later', 1);
+    raise exception 'FAIL: 모르는 상태의 할 일이 들어가요';
+  exception when check_violation then null;
+  end;
+end;
+$$;
+
 -- 빠른 기록: 일정 · 메모 · 생각 · 하루 회고.
 insert into public.notes (user_id, id, day, kind, body, start_ms, end_ms, created_ms, updated_at)
 values ('11111111-1111-1111-1111-111111111111', 'n1', '2026-12-05', 'event', '스터디', 1000, 4600, 1, 1),

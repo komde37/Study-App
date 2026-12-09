@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../domain/models.dart' show TaskState;
 import '../db/database.dart';
 import 'sync_keys.dart';
 
@@ -159,6 +160,7 @@ class SyncEngine {
           'done': null,
           'created_ms': null,
           'moved_from': null,
+          'state': null,
           'deleted': true,
           'updated_at': t.updatedAt,
         },
@@ -228,6 +230,7 @@ class SyncEngine {
     'done': r.done,
     'created_ms': r.createdAt.millisecondsSinceEpoch,
     'moved_from': r.movedFrom,
+    'state': r.state,
     'deleted': false,
     'updated_at': r.updatedAt,
   };
@@ -391,6 +394,7 @@ class SyncEngine {
               start: Value(start),
               done: Value(r['done'] == true),
               movedFrom: Value(r['moved_from'] as String?),
+              state: Value(_taskState(r['state'])),
               createdAt: _time(r['created_ms']),
               updatedAt: Value(remoteAt),
               dirty: const Value(false),
@@ -406,6 +410,7 @@ class SyncEngine {
           start: Value(start),
           done: Value(r['done'] == true),
           movedFrom: Value(r['moved_from'] as String?),
+          state: Value(_taskState(r['state'])),
           updatedAt: Value(remoteAt),
           dirty: const Value(false),
         ),
@@ -508,4 +513,7 @@ class SyncEngine {
   };
 
   static DateTime _time(Object? ms) => DateTime.fromMillisecondsSinceEpoch(_int(ms));
+
+  /// 할 일 상태('hold' · 'drop'). 모르는 값(새 판 앱이 쓴 것)은 진행 중(null)으로 받아요.
+  static String? _taskState(Object? v) => TaskState.parse(v is String ? v : null).stored;
 }
