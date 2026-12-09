@@ -10,9 +10,11 @@ import '../../domain/models.dart';
 
 /// 할 일 편집 창이 돌려주는 값.
 class TaskDraft {
-  const TaskDraft({required this.title, required this.subjectId, this.time, this.link});
+  const TaskDraft({required this.title, this.subjectId, this.time, this.link});
   final String title;
-  final String subjectId;
+
+  /// 분류. 고르지 않았으면 null이에요.
+  final String? subjectId;
 
   /// 시작 시각. null이면 시간 없이.
   final TimeOfDay? time;
@@ -89,7 +91,9 @@ class _TaskForm extends StatefulWidget {
 
 class _TaskFormState extends State<_TaskForm> {
   late final _title = TextEditingController(text: widget.initial?.title ?? '');
-  late String? _subjectId = widget.initial?.subjectId ?? widget.subjectId ?? widget.subjects.firstOrNull?.id;
+
+  /// 고친다면 그 할 일의 분류, 새로 적는다면 보고 있던 분류(없으면 분류 없음).
+  late String? _subjectId = widget.initial == null ? widget.subjectId : widget.initial!.subjectId;
   late TimeOfDay? _time = switch (widget.initial?.start) {
     final s? => TimeOfDay.fromDateTime(s),
     null => null,
@@ -102,14 +106,14 @@ class _TaskFormState extends State<_TaskForm> {
     super.dispose();
   }
 
-  bool get _valid => _title.text.trim().isNotEmpty && _subjectId != null;
+  bool get _valid => _title.text.trim().isNotEmpty;
 
   void _save() {
     if (!_valid) return;
     Navigator.pop(
       context,
       Saved(
-        TaskDraft(title: _title.text.trim(), subjectId: _subjectId!, time: _time, link: _time == null ? null : _link),
+        TaskDraft(title: _title.text.trim(), subjectId: _subjectId, time: _time, link: _time == null ? null : _link),
       ),
     );
   }
@@ -153,27 +157,31 @@ class _TaskFormState extends State<_TaskForm> {
       children: [
         AppTextField(
           controller: _title,
-          hint: '예: 기출 2회독',
+          hint: '예: 보고서 초안, 장보기, 운동 30분',
           autofocus: widget.initial == null,
           maxLength: 60,
           onChanged: (_) => setState(() {}),
           onSubmitted: (_) => _save(),
         ),
-        const FieldLabel('과목'),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final s in widget.subjects)
-              PillChoice(
-                label: s.name,
-                selected: s.id == _subjectId,
-                color: s.palette.main,
-                tint: s.palette.tint,
-                onTap: () => setState(() => _subjectId = s.id),
-              ),
-          ],
-        ),
+        // 분류는 만들어 둔 사람만 골라요. 고르지 않아도 돼요.
+        if (widget.subjects.isNotEmpty) ...[
+          const FieldLabel('분류 (고르지 않아도 돼요)'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              PillChoice(label: '분류 없음', selected: _subjectId == null, onTap: () => setState(() => _subjectId = null)),
+              for (final s in widget.subjects)
+                PillChoice(
+                  label: s.name,
+                  selected: s.id == _subjectId,
+                  color: s.palette.main,
+                  tint: s.palette.tint,
+                  onTap: () => setState(() => _subjectId = s.id),
+                ),
+            ],
+          ),
+        ],
         const FieldLabel('시간'),
         Wrap(
           spacing: 8,

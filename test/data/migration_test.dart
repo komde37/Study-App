@@ -29,6 +29,22 @@ void main() {
     await db.close();
   }
 
+  /// 6판(분류를 고르지 않아도 됨)을 5판 모양으로 돌려요: 분류(subject_id)가 꼭 있어야 하는 표로 바꿔요.
+  /// 아래 CREATE 문은 5판 앱이 만들던 그대로예요.
+  void undoV6(dynamic raw) {
+    raw
+      ..execute('DROP TABLE tasks')
+      ..execute(
+        'CREATE TABLE "tasks" ("id" TEXT NOT NULL, "subject_id" TEXT NOT NULL REFERENCES subjects (id), "title" TEXT NOT NULL, "day" TEXT NOT NULL, "start" INTEGER NULL, "done" INTEGER NOT NULL DEFAULT 0 CHECK ("done" IN (0, 1)), "linked_event_id" TEXT NULL, "linked_event_start" INTEGER NULL, "linked_event_title" TEXT NULL, "moved_from" TEXT NULL, "created_at" INTEGER NOT NULL, "updated_at" INTEGER NOT NULL DEFAULT 0, "dirty" INTEGER NOT NULL DEFAULT 1 CHECK ("dirty" IN (0, 1)), PRIMARY KEY ("id"))',
+      )
+      ..execute('DROP INDEX study_sessions_uid')
+      ..execute('DROP TABLE study_sessions')
+      ..execute(
+        'CREATE TABLE "study_sessions" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, "subject_id" TEXT NOT NULL REFERENCES subjects (id), "task_id" TEXT NULL, "start" INTEGER NOT NULL, "end" INTEGER NULL, "uid" TEXT NOT NULL DEFAULT \'\', "updated_at" INTEGER NOT NULL DEFAULT 0, "dirty" INTEGER NOT NULL DEFAULT 1 CHECK ("dirty" IN (0, 1)))',
+      )
+      ..execute('CREATE UNIQUE INDEX study_sessions_uid ON study_sessions (uid)');
+  }
+
   /// 5판(연기한 날, 빠른 기록)에서 생긴 것을 지워 4판 모양으로 돌려요.
   void undoV5(dynamic raw) {
     raw
@@ -55,13 +71,66 @@ void main() {
   Future<int> userVersion(AppDatabase db) =>
       db.customSelect('PRAGMA user_version').map((r) => r.read<int>('user_version')).getSingle();
 
-  test('4판(동기화) → 5판: 할 일이 남고, 연기한 날과 빠른 기록을 저장할 수 있어요', () async {
+  test('5판(분류가 꼭 있어야 하던 때) → 6판: 할 일과 타이머 기록이 남고, 분류 없이도 적을 수 있어요', () async {
     await createCurrent();
     final db = AppDatabase(
       NativeDatabase(
         file,
         setup: (raw) {
-          if (raw.userVersion != 5) return;
+          if (raw.userVersion != 6) return;
+          undoV6(raw);
+          raw
+            ..execute(
+              "INSERT INTO subjects (id, name, palette_index, daily_goal_minutes, sort_order, archived, updated_at, dirty) "
+              "VALUES ('law', '행정법', 0, 120, 0, 0, 7, 0)",
+            )
+            ..execute(
+              "INSERT INTO tasks (id, subject_id, title, day, start, done, moved_from, created_at, updated_at, dirty) "
+              "VALUES ('t1', 'law', '기출 2회독', '2026-11-28', ${secs(16)}, 0, '2026-11-27', 0, 7, 0)",
+            )
+            ..execute(
+              "INSERT INTO study_sessions (subject_id, task_id, start, \"end\", uid, updated_at, dirty) "
+              "VALUES ('law', 't1', ${secs(9)}, ${secs(10)}, 'u-1', 7, 0)",
+            )
+            ..userVersion = 5;
+        },
+      ),
+    );
+    addTearDown(db.close);
+    final repo = StudyRepository(db);
+
+    final before = await repo.load(DateTime(2026, 11, 28, 14));
+    expect(before.tasks.single.title, '기출 2회독');
+    expect(before.tasks.single.subjectId, 'law');
+    expect(before.tasks.single.movedFrom, DateTime(2026, 11, 27));
+    expect(before.sessions.single.end, DateTime(2026, 11, 28, 10));
+    // 판이 바뀌었다고 서버에 다시 올리지 않아요.
+    expect((await db.select(db.tasks).getSingle()).dirty, isFalse);
+    expect((await db.select(db.studySessions).getSingle()).uid, 'u-1');
+
+    await repo.addTask(title: '장보기', day: today);
+    await repo.startTimer(now: DateTime(2026, 11, 28, 13));
+    await repo.stopTimer(DateTime(2026, 11, 28, 13, 20));
+    final after = await repo.load(DateTime(2026, 11, 28, 14));
+    expect(after.tasks.map((t) => t.title), containsAll(['기출 2회독', '장보기']));
+    expect(after.tasks.firstWhere((t) => t.title == '장보기').subjectId, isNull);
+    expect(after.sessions.where((s) => s.subjectId == null).single.end, DateTime(2026, 11, 28, 13, 20));
+    // 타이머 기록의 전역 ID는 표를 다시 만든 뒤에도 겹칠 수 없어요.
+    await expectLater(
+      db.customStatement("INSERT INTO study_sessions (start, uid) VALUES (${secs(11)}, 'u-1')"),
+      throwsA(anything),
+    );
+    expect(await userVersion(db), 6);
+  });
+
+  test('4판(동기화) → 6판: 할 일이 남고, 연기한 날과 빠른 기록을 저장할 수 있어요', () async {
+    await createCurrent();
+    final db = AppDatabase(
+      NativeDatabase(
+        file,
+        setup: (raw) {
+          if (raw.userVersion != 6) return;
+          undoV6(raw);
           undoV5(raw);
           raw
             ..execute(
@@ -92,16 +161,17 @@ void main() {
 
     await repo.addNote(kind: NoteKind.idea, day: today, body: '오답은 이유부터');
     expect((await repo.load(DateTime(2026, 11, 28, 14))).notes.single.body, '오답은 이유부터');
-    expect(await userVersion(db), 5);
+    expect(await userVersion(db), 6);
   });
 
-  test('3판(동기화 전) → 5판: 기록이 남고, 타이머 기록마다 겹치지 않는 전역 ID가 생겨요', () async {
+  test('3판(동기화 전) → 6판: 기록이 남고, 타이머 기록마다 겹치지 않는 전역 ID가 생겨요', () async {
     await createCurrent();
     final db = AppDatabase(
       NativeDatabase(
         file,
         setup: (raw) {
-          if (raw.userVersion != 5) return;
+          if (raw.userVersion != 6) return;
+          undoV6(raw);
           undoV5(raw);
           undoV4(raw);
           raw
@@ -140,16 +210,17 @@ void main() {
     expect((await db.select(db.tasks).getSingle()).dirty, isTrue);
     expect(await db.select(db.tombstones).get(), isEmpty);
     expect(await db.select(db.notes).get(), isEmpty);
-    expect(await userVersion(db), 5);
+    expect(await userVersion(db), 6);
   });
 
-  test('2판(할 일에 일정 ID만 있던 때) → 5판: 할 일이 남고, 일정 연결을 저장할 수 있어요', () async {
+  test('2판(할 일에 일정 ID만 있던 때) → 6판: 할 일이 남고, 일정 연결을 저장할 수 있어요', () async {
     await createCurrent();
     final db = AppDatabase(
       NativeDatabase(
         file,
         setup: (raw) {
-          if (raw.userVersion != 5) return;
+          if (raw.userVersion != 6) return;
+          undoV6(raw);
           undoV5(raw);
           undoV4(raw);
           raw
@@ -191,16 +262,16 @@ void main() {
     final linked = after.tasks.firstWhere((t) => t.title == '판례 요약').link!;
     expect(linked.eventStart, DateTime(2026, 11, 28, 18));
     expect(linked.eventTitle, '학원 수업');
-    expect(await userVersion(db), 5);
+    expect(await userVersion(db), 6);
   });
 
-  test('1판(건강 기록만 있던 때) → 5판: 공부 표가 새로 생기고 건강 기록은 그대로예요', () async {
+  test('1판(건강 기록만 있던 때) → 6판: 할 일 표가 새로 생기고 건강 기록은 그대로예요', () async {
     await createCurrent();
     final db = AppDatabase(
       NativeDatabase(
         file,
         setup: (raw) {
-          if (raw.userVersion != 5) return;
+          if (raw.userVersion != 6) return;
           raw
             ..execute('DROP TABLE notes')
             ..execute('DROP TABLE tombstones')
@@ -220,7 +291,8 @@ void main() {
     final repo = StudyRepository(db);
 
     final state = await repo.load(DateTime(2026, 11, 28, 14));
-    expect(state.isEmpty, isTrue);
+    expect(state.subjects, isEmpty);
+    expect(state.tasks, isEmpty);
     final subject = await repo.addSubject(name: '영어');
     await repo.addTask(subjectId: subject.id, title: '단어 Day 23', day: today);
     await repo.startTimer(subjectId: subject.id, now: DateTime(2026, 11, 28, 9));
@@ -231,6 +303,6 @@ void main() {
 
     final health = await db.select(db.healthDays).get();
     expect(health.single.sleepMinutes, 430);
-    expect(await userVersion(db), 5);
+    expect(await userVersion(db), 6);
   });
 }

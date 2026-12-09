@@ -10,7 +10,6 @@ import '../features/health/privacy_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/home/home_state.dart';
 import '../features/home/widgets/app_tab_bar.dart';
-import '../features/setup/setup_screen.dart';
 import '../features/timer/long_timer_sheet.dart';
 import 'home_controller.dart';
 import 'launch_intent.dart';
@@ -159,7 +158,7 @@ class _LiveHomeState extends State<_LiveHome> {
   /// 앱을 열었을 때 바뀐 일정이 있으면 "일정 변경" 화면을 띄워요.
   void _maybeShowChanges() {
     final c = widget.controller;
-    if (_showingChanges || c.changes.isEmpty || c.needsSetup) return;
+    if (_showingChanges || c.changes.isEmpty) return;
     final key = changesSignature(c.changes);
     if (key == _shownChanges) return;
     _shownChanges = key;
@@ -193,7 +192,6 @@ class _LiveHomeState extends State<_LiveHome> {
       listenable: c,
       builder: (context, _) {
         if (!c.loaded) return const Scaffold(backgroundColor: AppColors.background);
-        if (c.needsSetup) return SetupScreen(today: c.clock(), onDone: c.finishSetup);
         return MainShell(controller: c, onOpenChanges: _openChanges);
       },
     );

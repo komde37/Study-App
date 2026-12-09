@@ -431,7 +431,7 @@ class _LogTile extends StatelessWidget {
   const _LogTile({required this.size, required this.sessions, required this.subjectOf, required this.now, this.onTap});
   final double size;
   final List<StudySession> sessions;
-  final Subject? Function(String id) subjectOf;
+  final Subject? Function(String? id) subjectOf;
   final DateTime now;
 
   /// 누르면 오늘 기록 전체를 보고 지울 수 있어요.
@@ -493,7 +493,7 @@ class _LogTile extends StatelessWidget {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          subjectOf(s.subjectId)?.name ?? '지운 과목',
+                          s.subjectId == null ? '분류 없음' : (subjectOf(s.subjectId)?.name ?? '지운 분류'),
                           style: AppType.text(13),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

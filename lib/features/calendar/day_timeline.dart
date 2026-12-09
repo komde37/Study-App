@@ -33,7 +33,7 @@ class DayTimeline extends StatelessWidget {
   final DateTime day;
   final List<StudyTask> tasks;
   final List<CalendarEvent> events;
-  final Subject? Function(String id) subjectOf;
+  final Subject? Function(String? id) subjectOf;
 
   /// 오늘을 볼 때만 줘요. 지금 선을 그어요.
   final DateTime? now;

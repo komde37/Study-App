@@ -216,7 +216,8 @@ class HomeViewData {
   }
 
   /// 숨긴 과목의 할 일처럼 과목을 못 찾으면 null.
-  Subject? subjectOrNull(String id) => subjects.where((s) => s.id == id).firstOrNull;
+  /// 분류. 고르지 않았거나(null) 지운 분류면 null이에요.
+  Subject? subjectOrNull(String? id) => id == null ? null : subjects.where((s) => s.id == id).firstOrNull;
 
   /// 건강 기록을 읽다가 실패했고 보여 줄 값도 없어요.
   final bool healthFailed;
@@ -239,9 +240,11 @@ class HomeViewData {
 
   Subject subject(String id) => subjects.firstWhere((s) => s.id == id);
 
-  /// 과목별 오늘 진행률(0~1).
-  double progressOf(String subjectId) {
-    final goal = todayGoalOf(subject(subjectId));
+  /// 분류별 오늘 진행률(0~1). 분류가 없거나(null) 지운 분류, 목표가 없는 분류는 1(다 한 것으로 봐요).
+  double progressOf(String? subjectId) {
+    final s = subjectOrNull(subjectId);
+    if (s == null) return 1;
+    final goal = todayGoalOf(s);
     if (goal <= 0) return 1;
     return ((studiedMinutes[subjectId] ?? 0) / goal).clamp(0.0, 1.0);
   }

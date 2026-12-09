@@ -20,8 +20,9 @@ class AppDatabase extends _$AppDatabase {
   /// 1: 건강 기록(3단계). 2: 설정, 과목, 할 일, 공부 기록(4단계). 3: 할 일의 캘린더 연결(5단계).
   /// 4: 계정 동기화(2차) — 고친 시각, 올릴 것 표시, 타이머 기록 전역 ID, 지움 표시 표.
   /// 5: 연기한 할 일의 처음 날, 빠른 기록 표(일정 · 메모 · 생각 · 하루 회고).
+  /// 6: 할 일과 타이머 기록의 분류(옛 과목)를 고르지 않아도 돼요(범용 일정 앱, 3차).
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   /// 타이머 기록 전역 ID는 두 폰에서 겹치면 안 돼요.
   static const _sessionUidIndex = 'CREATE UNIQUE INDEX IF NOT EXISTS study_sessions_uid ON study_sessions (uid)';
@@ -67,6 +68,13 @@ class AppDatabase extends _$AppDatabase {
       if (from < 5) {
         await m.createTable(notes);
       }
+      if (from >= 2 && from < 6) {
+        // 열의 NOT NULL은 SQLite에서 바로 못 바꿔서, 새 모양 표를 만들어 기록을 옮겨 담아요.
+        await m.alterTable(TableMigration(tasks));
+        await m.alterTable(TableMigration(studySessions));
+        // 표를 새로 만들면 직접 만든 색인은 없어져서 다시 만들어요.
+        await customStatement(_sessionUidIndex);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -91,7 +99,7 @@ class HealthDays extends Table {
   Set<Column> get primaryKey => {day};
 }
 
-/// 시험 이름, 시험 날짜, 포인트 색 같은 하나짜리 설정.
+/// 다가오는 날(D-day), 포인트 색 같은 하나짜리 설정. 키 이름(exam.*)은 예전 그대로예요.
 @DataClassName('SettingRow')
 class Settings extends Table {
   TextColumn get key => text()();
@@ -103,7 +111,7 @@ class Settings extends Table {
   Set<Column> get primaryKey => {key};
 }
 
-/// 과목. 지운 과목도 공부 기록이 남아 있어서 [archived]로 숨기기만 해요.
+/// 분류(예전 이름: 과목). 지운 분류도 타이머 기록이 남아 있어서 [archived]로 숨기기만 해요.
 @DataClassName('SubjectRow')
 class Subjects extends Table {
   TextColumn get id => text()();
@@ -121,11 +129,13 @@ class Subjects extends Table {
   Set<Column> get primaryKey => {id};
 }
 
-/// 할 일. 하루에 속하고, 시작 시각은 없어도 돼요.
+/// 할 일. 하루에 속하고, 시작 시각과 분류는 없어도 돼요.
 @DataClassName('TaskRow')
 class Tasks extends Table {
   TextColumn get id => text()();
-  TextColumn get subjectId => text().references(Subjects, #id)();
+
+  /// 분류(옛 과목). 고르지 않았으면 비어 있어요.
+  TextColumn get subjectId => text().nullable().references(Subjects, #id)();
   TextColumn get title => text().withLength(min: 1, max: 60)();
 
   /// 'yyyy-mm-dd'.
@@ -148,11 +158,13 @@ class Tasks extends Table {
   Set<Column> get primaryKey => {id};
 }
 
-/// 타이머로 공부한 구간. [end]가 비어 있으면 지금 재고 있는 중이에요.
+/// 타이머로 잰 구간. [end]가 비어 있으면 지금 재고 있는 중이에요.
 @DataClassName('SessionRow')
 class StudySessions extends Table {
   IntColumn get id => integer().autoIncrement()();
-  TextColumn get subjectId => text().references(Subjects, #id)();
+
+  /// 분류(옛 과목). 분류 없는 할 일로 쟀으면 비어 있어요.
+  TextColumn get subjectId => text().nullable().references(Subjects, #id)();
   TextColumn get taskId => text().nullable()();
   DateTimeColumn get start => dateTime()();
   DateTimeColumn get end => dateTime().nullable()();

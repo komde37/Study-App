@@ -93,6 +93,30 @@ insert into public.tasks (user_id, id, subject_id, title, day, done, created_ms,
 values ('11111111-1111-1111-1111-111111111111', 't2', 's1', '판례 정리', '2026-12-03', true, 1, '2026-12-02', 1);
 select pg_temp.check((select moved_from = '2026-12-02' from public.tasks where id = 't2'), '처음 날짜가 올라가요');
 
+-- 3차: 분류 없는 할 일과 타이머 기록도 올라가요(범용 일정 앱).
+insert into public.tasks (user_id, id, subject_id, title, day, done, created_ms, updated_at)
+values ('11111111-1111-1111-1111-111111111111', 't3', null, '장보기', '2026-12-10', false, 1, 1);
+select pg_temp.check((select subject_id is null and title = '장보기' from public.tasks where id = 't3'), '분류 없는 할 일');
+insert into public.study_sessions (user_id, id, subject_id, task_id, start_ms, end_ms, updated_at)
+values ('11111111-1111-1111-1111-111111111111', 'u1', null, 't3', 1000, 2000, 1);
+select pg_temp.check((select subject_id is null from public.study_sessions where id = 'u1'), '분류 없는 타이머 기록');
+do $$
+begin
+  begin
+    insert into public.tasks (user_id, id, subject_id, title, day, done, created_ms, updated_at)
+    values ('11111111-1111-1111-1111-111111111111', 't4', null, null, '2026-12-10', false, 1, 1);
+    raise exception 'FAIL: 제목 없는 할 일이 들어가요';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.study_sessions (user_id, id, subject_id, start_ms, end_ms, updated_at)
+    values ('11111111-1111-1111-1111-111111111111', 'u2', null, 2000, 1000, 1);
+    raise exception 'FAIL: 끝이 시작보다 이른 타이머 기록이 들어가요';
+  exception when check_violation then null;
+  end;
+end;
+$$;
+
 -- 빠른 기록: 일정 · 메모 · 생각 · 하루 회고.
 insert into public.notes (user_id, id, day, kind, body, start_ms, end_ms, created_ms, updated_at)
 values ('11111111-1111-1111-1111-111111111111', 'n1', '2026-12-05', 'event', '스터디', 1000, 4600, 1, 1),

@@ -11,7 +11,6 @@ import '../../domain/format.dart';
 import '../../domain/models.dart';
 import '../account/ai_actions.dart';
 import '../edit/exam_sheet.dart';
-import '../edit/subject_sheet.dart';
 import '../calendar/day_actions.dart';
 import '../calendar/day_timeline.dart';
 import '../edit/task_sheet.dart';
@@ -158,7 +157,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Future<void> _addTask() async {
     final c = _c;
     if (c == null) return;
-    if (widget.data.subjects.isEmpty) return _addSubject();
     final day = _selectedDate;
     final r = await showTaskSheet(
       context,
@@ -194,18 +192,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
   }
 
-  Future<void> _addSubject() async {
-    final c = _c;
-    if (c == null) return;
-    final r = await showSubjectSheet(context, nextPalette: widget.data.subjects.length);
-    if (r is Saved<SubjectDraft>) await c.saveSubject(draft: r.value);
-  }
-
   Future<void> _editExam() async {
     final c = _c;
     if (c == null) return;
-    final exam = await showExamSheet(context, initial: widget.data.exam, today: widget.data.now);
-    if (exam != null) await c.saveExam(exam);
+    final r = await showExamSheet(context, initial: widget.data.exam, today: widget.data.now);
+    switch (r) {
+      case Saved(:final value):
+        await c.saveExam(value);
+      case Deleted():
+        await c.clearExam();
+      case null:
+    }
   }
 
   @override
@@ -272,8 +269,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       0,
                       _Header(
                         date: data.now,
-                        pill: exam == null ? '시험 날짜' : Fmt.dday(data.now, exam.date),
-                        pillLabel: exam == null ? '시험 날짜 정하기' : '${exam.label} ${Fmt.dday(data.now, exam.date)}',
+                        // 다가오는 날은 정했을 때만 보여요(정하기는 설정 탭에서).
+                        pill: exam == null ? null : Fmt.dday(data.now, exam.date),
+                        pillLabel: exam == null ? null : '${exam.label} ${Fmt.dday(data.now, exam.date)}, 고치기',
                         onPill: c == null ? null : _editExam,
                         changeCount: data.changeCount,
                         onChanges: widget.onOpenChanges,
@@ -323,10 +321,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                         : () => c.startTimer(subjectId: nowTask.subjectId, taskId: nowTask.id)),
                               onDone: nowTask == null || c == null ? null : () => c.setTaskDone(nowTask.id, true),
                               onPostpone: nowTask == null || c == null ? null : () => postponeMenu(context, c, nowTask),
-                              emptyText: data.subjects.isEmpty && c != null
-                                  ? '과목을 추가해요'
-                                  : (todayTasks.isEmpty && c != null ? '오늘 할 일을 추가해요' : '오늘 할 일을 다 했어요'),
-                              onEmptyTap: c == null ? null : (data.subjects.isEmpty ? _addSubject : _addTask),
+                              // 비어 있으면 빠르게 적기로: 할 일 · 일정 · 메모 · 생각 무엇이든.
+                              emptyText: todayTasks.isEmpty && c != null ? '오늘 할 일을 적어요' : '오늘 할 일을 다 했어요',
+                              onEmptyTap: c == null ? null : () => openCapture(context, c, selectedDate),
                             ),
                     ),
                     // 왜 지금 이 할 일인지 한 줄. 서버가 있는 빌드면 "AI로 쓰기"(하루 3번)도 붙어요.
@@ -451,17 +448,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 }
 
 class _Header extends StatelessWidget {
-  const _Header({
-    required this.date,
-    required this.pill,
-    required this.pillLabel,
-    this.onPill,
-    this.changeCount = 0,
-    this.onChanges,
-  });
+  const _Header({required this.date, this.pill, this.pillLabel, this.onPill, this.changeCount = 0, this.onChanges});
   final DateTime date;
-  final String pill;
-  final String pillLabel;
+  final String? pill;
+  final String? pillLabel;
   final VoidCallback? onPill;
   final int changeCount;
   final VoidCallback? onChanges;
@@ -505,29 +495,30 @@ class _Header extends StatelessWidget {
             ),
             const SizedBox(width: 6),
           ],
-          Semantics(
-            button: onPill != null,
-            label: pillLabel,
-            excludeSemantics: true,
-            onTap: onPill,
-            child: Material(
-              color: AppColors.strong,
-              shape: const StadiumBorder(),
-              child: InkWell(
-                customBorder: const StadiumBorder(),
-                onTap: onPill,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                  child: Text(
-                    pill,
-                    style: pill.startsWith('D')
-                        ? AppType.number(13, color: AppColors.onStrong)
-                        : AppType.text(13, weight: FontWeight.w700, color: AppColors.onStrong),
+          if (pill case final pill?)
+            Semantics(
+              button: onPill != null,
+              label: pillLabel,
+              excludeSemantics: true,
+              onTap: onPill,
+              child: Material(
+                color: AppColors.strong,
+                shape: const StadiumBorder(),
+                child: InkWell(
+                  customBorder: const StadiumBorder(),
+                  onTap: onPill,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                    child: Text(
+                      pill,
+                      style: pill.startsWith('D')
+                          ? AppType.number(13, color: AppColors.onStrong)
+                          : AppType.text(13, weight: FontWeight.w700, color: AppColors.onStrong),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );

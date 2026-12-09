@@ -87,9 +87,6 @@ class HomeController extends ChangeNotifier {
   /// 데이터베이스를 읽은 뒤에야 처음인지 알 수 있어요.
   bool get loaded => _studyLoaded;
 
-  /// 시험도 과목도 없는 처음 상태.
-  bool get needsSetup => _studyLoaded && _study.isEmpty;
-
   /// 공부 데이터를 다시 읽고, 건강앱 상태를 확인해서 읽을 수 있으면 다시 읽어요.
   ///
   /// 읽는 중에 또 부르면(권한 창에서 돌아올 때 등) 끝난 뒤 한 번 더 읽어서 마지막 상태를 놓치지 않아요.
@@ -382,6 +379,7 @@ class HomeController extends ChangeNotifier {
           existing.copyWith(
             title: draft.title,
             subjectId: draft.subjectId,
+            clearSubject: draft.subjectId == null,
             start: start,
             clearStart: start == null,
             link: link,
@@ -481,14 +479,13 @@ class HomeController extends ChangeNotifier {
   // 빠른 기록
 
   /// 입력창 하나로 적은 한 줄을 [kind]로 저장해요. 할 일은 [subjectId] 과목으로.
+  /// 빠르게 적기 한 줄을 저장해요. 할 일의 분류는 [subjectId](적기 창에서 정한 값, null이면 분류 없이)예요.
   Future<void> saveCapture(Capture c, {required CaptureKind kind, String? subjectId}) async {
     final text = c.text.trim();
     if (text.isEmpty) return;
     switch (kind) {
       case CaptureKind.task:
-        final subject = subjectId ?? c.subjectId ?? data.subjects.firstOrNull?.id;
-        if (subject == null) return;
-        await _change(() => study.addTask(subjectId: subject, title: text, day: c.day, start: c.start));
+        await _change(() => study.addTask(subjectId: subjectId, title: text, day: c.day, start: c.start));
         if (c.start != null && await _askNotifyOnce()) await _replanReminders();
       case CaptureKind.event:
         final start = c.start;
@@ -536,6 +533,8 @@ class HomeController extends ChangeNotifier {
 
   Future<void> saveExam(ExamInfo exam) => _change(() => study.setExam(exam.name, exam.date));
 
+  Future<void> clearExam() => _change(study.clearExam);
+
   /// 컨디션 제안에 답해요. 받아들이면 오늘 하루 목표만 30분 늘리거나 줄여요.
   Future<void> answerGoalNudge({required bool accept}) async {
     final nudge = _data.goalNudge;
@@ -547,7 +546,8 @@ class HomeController extends ChangeNotifier {
 
   Future<void> setAccent(AccentColor accent) => _change(() => study.setAccent(accent));
 
-  Future<void> startTimer({required String subjectId, String? taskId}) =>
+  /// 타이머 시작. 분류 없는 할 일이면 [subjectId]는 null이에요.
+  Future<void> startTimer({String? subjectId, String? taskId}) =>
       _change(() => study.startTimer(subjectId: subjectId, taskId: taskId, now: clock()));
 
   Future<void> stopTimer() => _change(() => study.stopTimer(clock()));
@@ -556,13 +556,6 @@ class HomeController extends ChangeNotifier {
   Future<void> deleteSession(int id) => _change(() => study.deleteSession(id));
 
   /// 처음 화면에서 고른 시험과 과목을 한 번에 저장해요.
-  Future<void> finishSetup({ExamInfo? exam, required List<String> subjectNames}) => _change(() async {
-    if (exam != null) await study.setExam(exam.name, exam.date);
-    for (final name in subjectNames) {
-      await study.addSubject(name: name);
-    }
-  });
-
   void _rebuild() {
     _data = HomeViewData.live(
       now: clock(),

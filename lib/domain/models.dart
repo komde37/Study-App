@@ -22,22 +22,25 @@ class Subject {
   );
 }
 
-/// 준비하는 시험.
+/// 다가오는 날(디데이) 하나: 발표, 여행, 시험, 마감처럼 손꼽아 기다리는 날. 정하지 않아도 돼요.
+/// (예전 이름 그대로 저장해요: 설정 키 exam.name · exam.date.)
 class ExamInfo {
   const ExamInfo({required this.name, required this.date});
   final String name;
   final DateTime date;
 
-  /// 화면에 보이는 이름. 이름을 비워 두고 날짜만 정했으면 "시험"이에요.
-  String get label => name.trim().isEmpty ? '시험' : name.trim();
+  /// 화면에 보이는 이름. 이름을 비워 두고 날짜만 정했으면 "다가오는 날"이에요.
+  String get label => name.trim().isEmpty ? '다가오는 날' : name.trim();
 }
 
-/// 타이머로 공부한 구간. [end]가 null이면 지금 재는 중이에요.
+/// 타이머로 잰 구간. [end]가 null이면 지금 재는 중이에요.
 class StudySession {
-  const StudySession({required this.id, required this.subjectId, this.taskId, required this.start, this.end});
+  const StudySession({required this.id, this.subjectId, this.taskId, required this.start, this.end});
 
   final int id;
-  final String subjectId;
+
+  /// 분류. 분류 없는 할 일로 쟀으면 null.
+  final String? subjectId;
   final String? taskId;
   final DateTime start;
   final DateTime? end;
@@ -57,7 +60,7 @@ class StudySession {
 class StudyTask {
   const StudyTask({
     required this.id,
-    required this.subjectId,
+    this.subjectId,
     required this.title,
     this.day,
     this.start,
@@ -67,7 +70,9 @@ class StudyTask {
   });
 
   final String id;
-  final String subjectId;
+
+  /// 분류(예: 업무 · 개인 · 공부). 고르지 않았으면 null이에요. 할 일은 무엇이든 적을 수 있어요.
+  final String? subjectId;
   final String title;
 
   /// 할 일이 속한 날(0시). 없으면 [start]의 날이에요.
@@ -92,6 +97,7 @@ class StudyTask {
     bool? done,
     String? title,
     String? subjectId,
+    bool clearSubject = false,
     DateTime? day,
     DateTime? start,
     bool clearStart = false,
@@ -99,7 +105,7 @@ class StudyTask {
     bool clearLink = false,
   }) => StudyTask(
     id: id,
-    subjectId: subjectId ?? this.subjectId,
+    subjectId: clearSubject ? null : (subjectId ?? this.subjectId),
     title: title ?? this.title,
     day: day ?? this.day,
     start: clearStart ? null : (start ?? this.start),

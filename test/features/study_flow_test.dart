@@ -1,11 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:study_planner/app/app.dart';
-import 'package:study_planner/domain/models.dart';
 
 import '../support/fake_health_source.dart';
 
-/// 실제 앱 흐름: 처음 설정 → 할 일 추가 → 타이머 → 과목 링.
+/// 실제 앱 흐름: 처음 열기 → 할 일 적기 → 타이머 → 분류 링.
 void main() {
   var now = DateTime(2026, 11, 28, 14, 10);
 
@@ -17,30 +16,31 @@ void main() {
 
   setUp(() => now = DateTime(2026, 11, 28, 14, 10));
 
-  testWidgets('처음 열면 시험과 과목을 고르고, 고른 과목이 타이머 탭에 타일로 생겨요', (tester) async {
+  testWidgets('처음 열면 아무것도 묻지 않고 홈이 열리고, 분류 없이 적은 할 일이 바로 지금 할 일이 돼요', (tester) async {
     await setUpView(tester);
     final c = controllerWith(FakeHealthSource(), clock: () => now);
     await tester.runAsync(c.refresh);
     await tester.pumpWidget(StudyPlannerApp(controller: c));
     await tester.pumpAndSettle();
 
-    expect(find.text('시험 준비를\n시작해요'), findsOneWidget);
-    await tester.tap(find.text('국어'));
-    await tester.tap(find.text('영어'));
+    // 시험·과목을 묻는 화면 없이 바로 홈이에요.
+    expect(find.textContaining('시험'), findsNothing);
+    expect(find.bySemanticsLabel('지금 할 일 없음, 오늘 할 일을 적어요'), findsOneWidget);
+
+    // 빈 카드를 누르면 빠르게 적기가 열리고, 분류를 고르지 않아도 적을 수 있어요.
+    await tester.tap(find.bySemanticsLabel('지금 할 일 없음, 오늘 할 일을 적어요'));
+    await tester.pumpAndSettle();
+    expect(find.text('분류 없음'), findsNothing); // 분류가 하나도 없으면 고르는 칸도 없어요.
+    await tester.enterText(find.byType(TextField), '보고서 초안');
     await tester.pump();
-    await tester.ensureVisible(find.text('시작하기'));
-    await tester.tap(find.text('시작하기'));
+    await tester.tap(find.text('적기'));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
 
-    expect(c.needsSetup, isFalse);
-    expect(find.bySemanticsLabel('지금 할 일 없음, 오늘 할 일을 추가해요'), findsOneWidget);
-    expect(find.text('시험 날짜'), findsOneWidget);
-    // 과목별 진행 링은 홈이 아니라 타이머 탭에 있어요(확정 시안).
-    await tester.tap(find.byTooltip('타이머'));
-    await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel(RegExp('^국어 오늘 0%')), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('^영어 오늘 0%')), findsOneWidget);
+    final task = c.data.tasks.single;
+    expect(task.title, '보고서 초안');
+    expect(task.subjectId, isNull);
+    expect(find.bySemanticsLabel(RegExp('^지금 할 일, 보고서 초안')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -48,10 +48,8 @@ void main() {
     await setUpView(tester);
     final c = controllerWith(FakeHealthSource(), clock: () => now);
     await tester.runAsync(() async {
-      await c.finishSetup(
-        exam: ExamInfo(name: '9급', date: DateTime(2027, 3, 20)),
-        subjectNames: ['행정법'],
-      );
+      await c.study.setExam('9급', DateTime(2027, 3, 20));
+      await c.study.addSubject(name: '행정법');
       await c.refresh();
     });
     await tester.pumpWidget(StudyPlannerApp(controller: c));
@@ -63,6 +61,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);
     await tester.enterText(find.byType(TextField), '기출 2회독');
+    // 분류는 고를 때만 붙어요.
+    await tester.tap(find.text('행정법').last);
     await tester.pump();
     await tester.tap(find.text('저장'));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
@@ -100,9 +100,7 @@ void main() {
     final db = memoryDb();
     final c = controllerWith(FakeHealthSource(), clock: () => now, db: db);
     await tester.runAsync(() async {
-      await c.finishSetup(subjectNames: ['영어']);
-      final subjectId = c.studyState.subjects.single.id;
-      await c.study.addTask(subjectId: subjectId, title: '단어 Day 23', day: DateTime(2026, 11, 28));
+      await c.study.addTask(title: '단어 Day 23', day: DateTime(2026, 11, 28));
       await c.refresh();
     });
     await tester.pumpWidget(StudyPlannerApp(controller: c));

@@ -54,7 +54,7 @@ const maxPlannedReminders = 60;
 /// iOS 예약 수 제한 때문에 가까운 3일치만 잡고, 앱을 열 때와 백그라운드 작업 때 다시 채워요.
 List<PlannedReminder> planReminders({
   required List<StudyTask> tasks,
-  required Subject? Function(String id) subjectOf,
+  required Subject? Function(String? id) subjectOf,
   required DateTime now,
   int days = 3,
 }) {

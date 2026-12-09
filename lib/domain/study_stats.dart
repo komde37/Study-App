@@ -5,14 +5,15 @@ import 'models.dart';
 DateTime _day(DateTime t) => DateTime(t.year, t.month, t.day);
 DateTime _nextDay(DateTime d) => DateTime(d.year, d.month, d.day + 1);
 
-/// [day] 하루 동안 과목별로 공부한 분(반올림).
+/// [day] 하루 동안 분류별로 잰 분(반올림). 분류 없이 잰 기록은 빼요.
 Map<String, int> studiedMinutesOn(DateTime day, List<StudySession> sessions, DateTime now) {
   final from = _day(day);
   final to = _nextDay(from);
   final totals = <String, double>{};
   for (final s in sessions) {
     final m = s.minutesWithin(from, to, now);
-    if (m > 0) totals[s.subjectId] = (totals[s.subjectId] ?? 0) + m;
+    final id = s.subjectId;
+    if (m > 0 && id != null) totals[id] = (totals[id] ?? 0) + m;
   }
   return {for (final e in totals.entries) e.key: e.value.round()};
 }

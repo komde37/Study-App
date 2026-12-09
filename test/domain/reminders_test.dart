@@ -5,7 +5,7 @@ import 'package:study_planner/domain/reminders.dart';
 void main() {
   DateTime t(int day, int h, [int m = 0]) => DateTime(2026, 11, day, h, m);
   const law = Subject(id: 'law', name: '행정법', paletteIndex: 0, dailyGoalMinutes: 60);
-  Subject? subjectOf(String id) => id == 'law' ? law : null;
+  Subject? subjectOf(String? id) => id == 'law' ? law : null;
 
   StudyTask task(String id, DateTime? start, {bool done = false, String subjectId = 'law'}) =>
       StudyTask(id: id, subjectId: subjectId, title: '할 일 $id', start: start, done: done);

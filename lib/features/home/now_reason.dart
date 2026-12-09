@@ -15,10 +15,11 @@ String templateReason(HomeViewData data, StudyTask task) {
   final now = data.now;
   final focus = data.focus;
   if (focus != null && focus.containsHour(now.hour)) {
-    // 과목 이름 뒤에 조사를 붙이지 않게 써요(받침에 따라 은/는이 달라져서요). focus.label은 늘 "…시"로 끝나요.
-    final name = data.subjectOrNull(task.subjectId)?.name ?? '이 과목';
+    // 분류 이름 뒤에 조사를 붙이지 않게 써요(받침에 따라 은/는이 달라져서요). focus.label은 늘 "…시"로 끝나요.
+    final subject = data.subjectOrNull(task.subjectId);
+    if (subject == null || data.todayGoalOf(subject) <= 0) return '집중이 잘 되는 ${focus.label}예요';
     final percent = (data.progressOf(task.subjectId) * 100).round();
-    return '집중이 잘 되는 ${focus.label}예요. 오늘 $name 목표의 $percent%를 했어요';
+    return '집중이 잘 되는 ${focus.label}예요. 오늘 ${subject.name} 목표의 $percent%를 했어요';
   }
   final start = task.start;
   if (start == null) return '시각을 정한 남은 할 일이 없어서, 시간 없이 적은 할 일부터예요';

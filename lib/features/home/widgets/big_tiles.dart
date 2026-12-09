@@ -148,8 +148,9 @@ class NowTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = task;
+    // 분류가 없는 할 일도 지금 할 일이에요(분류 색 대신 진한 색).
     final s = subject;
-    if (t == null || s == null) {
+    if (t == null) {
       return SquareTile(
         size: size,
         color: AppColors.tile,
@@ -171,7 +172,7 @@ class NowTile extends StatelessWidget {
         ),
       );
     }
-    final main = s.palette.main;
+    final main = s?.palette.main ?? AppColors.strong;
     final start = t.start;
     return SquareTile(
       size: size,
@@ -181,7 +182,7 @@ class NowTile extends StatelessWidget {
       onTap: onTap,
       semanticLabel: [
         '지금 할 일',
-        s.name,
+        ?s?.name,
         t.title,
         if (start != null) '${Fmt.time(start)} 시작',
         if (isFocusTime) '집중이 잘 되는 시간',
@@ -216,10 +217,12 @@ class NowTile extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(s.name, style: AppType.text(13, color: AppColors.onStrong.withValues(alpha: 0.85))),
-                    const SizedBox(height: 2),
+                    if (s != null) ...[
+                      Text(s.name, style: AppType.text(13, color: AppColors.onStrong.withValues(alpha: 0.85))),
+                      const SizedBox(height: 2),
+                    ],
                     Text(
-                      shortTitle(t.title, s.name),
+                      s == null ? t.title : shortTitle(t.title, s.name),
                       style: AppType.text(22, weight: FontWeight.w800, color: AppColors.onStrong),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,

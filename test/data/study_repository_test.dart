@@ -20,7 +20,8 @@ void main() {
 
   test('처음에는 비어 있어요', () async {
     final s = await repo.load(t(28, 9));
-    expect(s.isEmpty, isTrue);
+    expect(s.subjects, isEmpty);
+    expect(s.tasks, isEmpty);
     expect(s.running, isNull);
     expect(s.accent, AccentColor.blue);
   });

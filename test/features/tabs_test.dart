@@ -128,7 +128,13 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel(RegExp('^9급 D-112')));
     await tester.pumpAndSettle();
-    expect(find.text('시험 정하기'), findsOneWidget);
+    expect(find.text('다가오는 날'), findsOneWidget);
+    // 다가오는 날은 정하지 않아도 돼요: 지우면 홈 머리줄의 D-day도 사라져요.
+    await tester.ensureVisible(find.text('다가오는 날 지우기'));
+    await tester.tap(find.text('다가오는 날 지우기'));
+    await settle(tester);
+    expect(c.data.exam, isNull);
+    expect(find.bySemanticsLabel('다가오는 날 정하기'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

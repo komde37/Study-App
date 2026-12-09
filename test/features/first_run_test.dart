@@ -11,8 +11,8 @@ import 'package:study_planner/app/app.dart';
 
 import '../support/fake_health_source.dart';
 
-/// 처음 설치해서 여는 첫 설정 화면: 좁은 폰과 큰 글씨에서도 넘치거나 잘리지 않고,
-/// 시험 이름·날짜·과목(긴 이름 포함)을 정해 시작하면 홈이 열려요.
+/// 처음 설치해서 열 때: 아무것도 묻지 않고 바로 홈이 열리고, 빈 홈에서 "빠르게 적기"로 첫 할 일을 적어요.
+/// 좁은 폰과 큰 글씨에서도 넘치거나 잘리지 않아요.
 void main() {
   setUpAll(() async {
     final bytes = File('assets/fonts/SpaceGrotesk-Variable.ttf').readAsBytesSync();
@@ -25,7 +25,7 @@ void main() {
     (TargetPlatform.iOS, Size(393, 852), 1.0),
   ];
   for (final (platform, size, scale) in variants) {
-    testWidgets('첫 설정을 끝까지 해도 넘침·잘린 글자·누를 수 없는 버튼이 없어요'
+    testWidgets('처음 열고 첫 할 일을 적을 때까지 넘침·잘린 글자·누를 수 없는 버튼이 없어요'
         '(${platform.name} ${size.width.toInt()}×${size.height.toInt()}, 글씨 $scale배)', (tester) async {
       debugDefaultTargetPlatformOverride = platform;
       tester.view.physicalSize = size * 3;
@@ -56,41 +56,25 @@ void main() {
       await tester.runAsync(c.refresh);
       await tester.pumpWidget(StudyPlannerApp(controller: c));
       await tester.pumpAndSettle();
-      expect(find.text('시험 준비를\n시작해요'), findsOneWidget);
+      expect(find.textContaining('시험'), findsNothing);
+      expect(find.bySemanticsLabel('지금 할 일 없음, 오늘 할 일을 적어요'), findsOneWidget);
       check('처음');
 
-      await tester.enterText(find.byType(TextField).first, '국가직 9급 공무원 일반행정직 필기시험 1차 대비 최종');
+      await tester.tap(find.bySemanticsLabel('지금 할 일 없음, 오늘 할 일을 적어요'));
+      await tester.pumpAndSettle();
+      check('빠르게 적기');
+
+      const long = '분기 보고서 초안 마무리하고 팀 공유 폴더에 올린 뒤 회의 자료까지 정리하기';
+      await tester.enterText(find.byType(TextField), long);
       await tester.pump();
-      check('시험 이름');
+      check('긴 할 일');
 
-      await tester.tap(find.text('날짜 고르기'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('20'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('확인').last);
-      await tester.pumpAndSettle();
-      check('시험 날짜');
-      expect(find.textContaining('D-'), findsWidgets);
-
-      for (final name in ['국어', '영어', '한국사']) {
-        await tester.ensureVisible(find.text(name));
-        await tester.tap(find.text(name));
-        await tester.pump();
-      }
-      await tester.enterText(find.byType(TextField).last, '행정법총론과각론심화과목이름스무자');
-      await tester.pump();
-      await tester.ensureVisible(find.byTooltip('과목 넣기'));
-      await tester.tap(find.byTooltip('과목 넣기'));
-      await tester.pumpAndSettle();
-      check('과목 고르기');
-
-      await tester.ensureVisible(find.text('시작하기'));
-      await tester.tap(find.text('시작하기'));
+      await tester.ensureVisible(find.text('적기'));
+      await tester.tap(find.text('적기'));
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
       await tester.pumpAndSettle();
-      expect(c.needsSetup, isFalse);
-      expect(c.data.subjects.map((s) => s.name), contains('행정법총론과각론심화과목이름스무자'));
-      expect(c.data.exam?.label, '국가직 9급 공무원 일반행정직 필기시험 1차 대비 최종');
+      expect(c.data.tasks.single.title, long);
+      expect(c.data.tasks.single.subjectId, isNull);
       check('홈');
 
       handle.dispose();

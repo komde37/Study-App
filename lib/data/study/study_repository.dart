@@ -58,9 +58,6 @@ class StudyState {
 
   StudySession? get running => sessions.where((s) => s.running).firstOrNull;
 
-  /// 처음 연 상태(시험도 과목도 없음).
-  bool get isEmpty => exam == null && subjects.isEmpty;
-
   /// 과목 목표를 다 더한 하루 목표.
   int get dailyGoalMinutes => subjects.fold(0, (sum, s) => sum + s.dailyGoalMinutes);
 }
@@ -146,10 +143,10 @@ class StudyRepository {
         for (final r in subjects)
           Subject(id: r.id, name: r.name, paletteIndex: r.paletteIndex, dailyGoalMinutes: r.dailyGoalMinutes),
       ],
-      // 숨긴 과목의 할 일은 보여 주지 않아요.
+      // 숨긴 분류의 할 일은 보여 주지 않아요. 분류 없는 할 일은 늘 보여요.
       tasks: [
         for (final r in tasks)
-          if (subjects.any((x) => x.id == r.subjectId)) _task(r),
+          if (r.subjectId == null || subjects.any((x) => x.id == r.subjectId)) _task(r),
       ],
       notes: [for (final r in notes) ?_note(r)],
       sessions: [
@@ -200,14 +197,18 @@ class StudyRepository {
     return [for (final r in rows) ?_note(r)];
   }
 
-  /// [from]~[to]일(둘 다 포함)의 할 일. 숨긴 과목의 할 일은 빼요. 이번 주 밖도 읽어요.
+  /// [from]~[to]일(둘 다 포함)의 할 일. 숨긴 분류의 할 일은 빼요(분류 없는 할 일은 넣어요). 이번 주 밖도 읽어요.
   Future<List<StudyTask>> tasksBetween(DateTime from, DateTime to) async {
     final visible = _db.selectOnly(_db.subjects)
       ..addColumns([_db.subjects.id])
       ..where(_db.subjects.archived.equals(false));
     final rows =
         await (_db.select(_db.tasks)
-              ..where((t) => t.day.isBetweenValues(dayKey(from), dayKey(to)) & t.subjectId.isInQuery(visible))
+              ..where(
+                (t) =>
+                    t.day.isBetweenValues(dayKey(from), dayKey(to)) &
+                    (t.subjectId.isNull() | t.subjectId.isInQuery(visible)),
+              )
               ..orderBy([(t) => OrderingTerm(expression: t.createdAt)]))
             .get();
     return [for (final r in rows) _task(r)];
@@ -239,6 +240,17 @@ class StudyRepository {
           dirty: const Value(true),
         ),
       ]);
+    });
+  }
+
+  /// 다가오는 날을 지워요. 다른 폰에도 지운 것이 가도록 지움 표시를 남겨요.
+  Future<void> clearExam() async {
+    final stamp = await _stamp();
+    await _db.transaction(() async {
+      for (final key in [_examName, _examDate]) {
+        final n = await (_db.delete(_db.settings)..where((t) => t.key.equals(key))).go();
+        if (n > 0) await _tombstone('settings', key, stamp);
+      }
     });
   }
 
@@ -309,7 +321,7 @@ class StudyRepository {
   // 할 일
 
   Future<String> addTask({
-    required String subjectId,
+    String? subjectId,
     required String title,
     required DateTime day,
     DateTime? start,
@@ -322,7 +334,7 @@ class StudyRepository {
         .insert(
           TasksCompanion.insert(
             id: id,
-            subjectId: subjectId,
+            subjectId: Value(subjectId),
             title: title.trim(),
             day: dayKey(day),
             start: Value(start),
@@ -449,22 +461,22 @@ class StudyRepository {
 
   /// 재고 있던 것이 있으면 멈추고 새로 시작해요.
   /// 재고 있는 기록은 이 폰에만 있고, 멈춘 뒤에 서버로 올려요.
-  Future<void> startTimer({required String subjectId, String? taskId, required DateTime now}) =>
-      _db.transaction(() async {
-        await stopTimer(now);
-        final stamp = await _stamp();
-        await _db
-            .into(_db.studySessions)
-            .insert(
-              StudySessionsCompanion.insert(
-                subjectId: subjectId,
-                taskId: Value(taskId),
-                start: now,
-                uid: Value(_newId()),
-                updatedAt: Value(stamp),
-              ),
-            );
-      });
+  /// 타이머를 시작해요. 분류 없는 할 일이면 [subjectId]는 null이에요.
+  Future<void> startTimer({String? subjectId, String? taskId, required DateTime now}) => _db.transaction(() async {
+    await stopTimer(now);
+    final stamp = await _stamp();
+    await _db
+        .into(_db.studySessions)
+        .insert(
+          StudySessionsCompanion.insert(
+            subjectId: Value(subjectId),
+            taskId: Value(taskId),
+            start: now,
+            uid: Value(_newId()),
+            updatedAt: Value(stamp),
+          ),
+        );
+  });
 
   /// 잘못 잰 기록을 지워요.
   Future<void> deleteSession(int id) => _db.transaction(() async {

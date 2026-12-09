@@ -70,14 +70,14 @@ void main() {
   int serverTasks() => server.tables['tasks']?.length ?? 0;
 
   test('새 폰에서 이메일 코드로 로그인하면 다른 폰의 기록을 받아 와요', () async {
-    expect(c.needsSetup, isTrue);
+    expect(c.data.tasks, isEmpty);
+    expect(c.data.exam, isNull);
     await account.sendCode(' me@example.com ');
     expect(accounts.sentTo, ['me@example.com']);
     await account.verifyCode('me@example.com', '123456');
 
     expect(account.signedIn, isTrue);
     expect(account.lastSync, now);
-    expect(c.needsSetup, isFalse);
     expect(c.data.exam?.name, '9급');
     expect(c.data.tasks.map((t) => t.title), ['판례 정리']);
   });
@@ -88,7 +88,7 @@ void main() {
       throwsA(isA<AccountException>().having((e) => e.problem, 'problem', AccountProblem.badCode)),
     );
     expect(account.signedIn, isFalse);
-    expect(c.needsSetup, isTrue);
+    expect(c.data.tasks, isEmpty);
   });
 
   test('로그인한 뒤에는 고칠 때마다 서버에 올리고, 로그아웃하면 멈춰요', () async {

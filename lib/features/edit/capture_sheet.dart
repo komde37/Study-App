@@ -8,7 +8,7 @@ import '../../domain/format.dart';
 import '../../domain/models.dart';
 import '../../domain/quick_capture.dart';
 
-/// 저장하는 쪽. 할 일이면 [subjectId] 과목으로 저장해요.
+/// 저장하는 쪽. 할 일이면 [subjectId] 분류로 저장해요(null이면 분류 없이).
 typedef SaveCapture = Future<void> Function(Capture capture, CaptureKind kind, String? subjectId);
 
 /// 빠르게 적기: 입력창 하나로 할 일 · 일정 · 메모 · 생각을 적어요(불렛저널).
@@ -44,10 +44,12 @@ class _CaptureForm extends StatefulWidget {
 class _CaptureFormState extends State<_CaptureForm> {
   final _text = TextEditingController();
   final _focus = FocusNode();
-  late CaptureKind _kind = widget.subjects.isEmpty ? CaptureKind.note : CaptureKind.task;
-  late String? _subjectId = widget.subjects.firstOrNull?.id;
+  CaptureKind _kind = CaptureKind.task;
 
-  /// 사용자가 과목을 직접 골랐으면, 내용 속 과목 이름보다 그걸 따라요.
+  /// 고른 분류. 기본은 분류 없음이에요(할 일은 무엇이든 적어요).
+  String? _subjectId;
+
+  /// 사용자가 분류를 직접 골랐으면(없음 포함), 내용 속 분류 이름보다 그걸 따라요.
   bool _subjectPicked = false;
   bool _saving = false;
   int _saved = 0;
@@ -64,10 +66,7 @@ class _CaptureFormState extends State<_CaptureForm> {
       parseCapture(_text.text, today: widget.day, subjects: [for (final s in widget.subjects) (s.id, s.name)]);
 
   /// 맨 앞 기호가 있으면 그 종류, 없으면 고른 종류.
-  CaptureKind _kindOf(Capture c) {
-    final k = c.kind ?? _kind;
-    return k == CaptureKind.task && widget.subjects.isEmpty ? CaptureKind.note : k;
-  }
+  CaptureKind _kindOf(Capture c) => c.kind ?? _kind;
 
   String? _subjectOf(Capture c) => _subjectPicked ? _subjectId : (c.subjectId ?? _subjectId);
 
@@ -106,7 +105,7 @@ class _CaptureFormState extends State<_CaptureForm> {
     }
     if (kind == CaptureKind.task) {
       final s = widget.subjects.where((s) => s.id == _subjectOf(c)).firstOrNull;
-      parts.add('${s?.name ?? ''} 할 일'.trim());
+      parts.add(s == null ? '할 일' : '${s.name} 할 일');
     } else {
       parts.add(kind.label);
     }
@@ -124,7 +123,7 @@ class _CaptureFormState extends State<_CaptureForm> {
         AppTextField(
           controller: _text,
           focusNode: _focus,
-          hint: '예: 내일 3시 학원 · ! 오답은 이유부터',
+          hint: '예: 내일 3시 치과 · 보고서 초안 · ! 떠오른 생각',
           autofocus: true,
           maxLength: kind == CaptureKind.task ? 60 : 200,
           textInputAction: TextInputAction.done,
@@ -151,25 +150,33 @@ class _CaptureFormState extends State<_CaptureForm> {
           runSpacing: 8,
           children: [
             for (final k in CaptureKind.values)
-              if (k != CaptureKind.task || widget.subjects.isNotEmpty)
-                PillChoice(
-                  label: '${k.mark} ${k.label}',
-                  selected: kind == k,
-                  onTap: () {
-                    // 기호로 정한 종류를 바꾸면 기호도 지워요.
-                    final sym = RegExp(r'^\s*[•*○@\-–!]\s*').firstMatch(_text.text);
-                    if (sym != null) _text.text = _text.text.substring(sym.end);
-                    setState(() => _kind = k);
-                  },
-                ),
+              PillChoice(
+                label: '${k.mark} ${k.label}',
+                selected: kind == k,
+                onTap: () {
+                  // 기호로 정한 종류를 바꾸면 기호도 지워요.
+                  final sym = RegExp(r'^\s*[•*○@\-–!]\s*').firstMatch(_text.text);
+                  if (sym != null) _text.text = _text.text.substring(sym.end);
+                  setState(() => _kind = k);
+                },
+              ),
           ],
         ),
-        if (kind == CaptureKind.task) ...[
-          const FieldLabel('과목'),
+        // 분류를 만들어 둔 사람만 골라요. 고르지 않아도 돼요.
+        if (kind == CaptureKind.task && widget.subjects.isNotEmpty) ...[
+          const FieldLabel('분류 (고르지 않아도 돼요)'),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
+              PillChoice(
+                label: '분류 없음',
+                selected: subjectId == null,
+                onTap: () => setState(() {
+                  _subjectId = null;
+                  _subjectPicked = true;
+                }),
+              ),
               for (final s in widget.subjects)
                 PillChoice(
                   label: s.name,

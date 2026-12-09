@@ -28,8 +28,14 @@ class GoalScreen extends StatelessWidget {
 
   Future<void> _editExam(BuildContext context) async {
     final data = controller.data;
-    final exam = await showExamSheet(context, initial: data.exam, today: data.now);
-    if (exam != null) await controller.saveExam(exam);
+    final r = await showExamSheet(context, initial: data.exam, today: data.now);
+    switch (r) {
+      case Saved(:final value):
+        await controller.saveExam(value);
+      case Deleted():
+        await controller.clearExam();
+      case null:
+    }
   }
 
   Future<void> _addSubject(BuildContext context) async {
@@ -221,7 +227,7 @@ class _ExamTile extends StatelessWidget {
       radius: AppRadius.bigTile,
       padding: AppSpace.bigTilePadding,
       onTap: onTap,
-      semanticLabel: e == null ? '시험 날짜 정하기' : '${e.label} $dday, $date, 고치기',
+      semanticLabel: e == null ? '다가오는 날 정하기' : '${e.label} $dday, $date, 고치기',
       child: ExcludeSemantics(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -232,7 +238,7 @@ class _ExamTile extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    e?.label ?? '시험',
+                    e?.label ?? '다가오는 날',
                     style: AppType.text(13, weight: FontWeight.w700, color: AppColors.onStrongMuted),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -244,7 +250,7 @@ class _ExamTile extends StatelessWidget {
             const Spacer(),
             if (dday == null)
               Text(
-                '시험 날짜\n정하기',
+                '다가오는 날\n정하기',
                 style: AppType.text(20, weight: FontWeight.w800, color: AppColors.onStrong),
               )
             else ...[

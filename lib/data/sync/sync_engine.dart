@@ -175,6 +175,10 @@ class SyncEngine {
           'updated_at': t.updatedAt,
         },
     ]);
+    await _upsert('settings', [
+      for (final t in tombs.where((t) => t.kind == 'settings' && SyncKeys.isSyncedSetting(t.id)))
+        {'key': t.id, 'value': null, 'deleted': true, 'updated_at': t.updatedAt},
+    ]);
     await _upsert('notes', [
       for (final t in tombs.where((t) => t.kind == 'notes'))
         {
@@ -313,7 +317,9 @@ class SyncEngine {
     }
   }
 
+  /// 분류가 없는 줄(null)은 기다릴 부모가 없어서 true예요.
   Future<bool> _hasSubject(Object? id) async =>
+      id == null ||
       id is String && await (_db.select(_db.subjects)..where((t) => t.id.equals(id))).getSingleOrNull() != null;
 
   /// 이 폰이 더 늦게 지웠으면 true.
@@ -379,7 +385,7 @@ class SyncEngine {
           .insert(
             TasksCompanion.insert(
               id: id,
-              subjectId: r['subject_id']! as String,
+              subjectId: Value(r['subject_id'] as String?),
               title: r['title']! as String,
               day: r['day']! as String,
               start: Value(start),
@@ -394,7 +400,7 @@ class SyncEngine {
       // 캘린더 일정 연결은 이 폰의 값을 그대로 둬요.
       await (_db.update(_db.tasks)..where((t) => t.id.equals(id))).write(
         TasksCompanion(
-          subjectId: Value(r['subject_id']! as String),
+          subjectId: Value(r['subject_id'] as String?),
           title: Value(r['title']! as String),
           day: Value(r['day']! as String),
           start: Value(start),
@@ -455,7 +461,7 @@ class SyncEngine {
     await _forgetTombstone('study_sessions', uid);
 
     final companion = StudySessionsCompanion(
-      subjectId: Value(r['subject_id']! as String),
+      subjectId: Value(r['subject_id'] as String?),
       taskId: Value(r['task_id'] as String?),
       start: Value(_time(r['start_ms'])),
       end: Value(_time(r['end_ms'])),

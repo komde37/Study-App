@@ -40,8 +40,9 @@ class NowCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = task;
+    // 분류가 없는 할 일도 지금 할 일이에요(분류 색 대신 진한 색).
     final s = subject;
-    if (t == null || s == null) {
+    if (t == null) {
       return _Card(
         color: AppColors.tile,
         onTap: onEmptyTap,
@@ -63,14 +64,15 @@ class NowCard extends StatelessWidget {
         ),
       );
     }
-    final main = s.palette.main;
+    final main = s?.palette.main ?? AppColors.strong;
     final start = t.start;
+    final meta = [?s?.name, if (start != null) Fmt.time(start)].join(' · ');
     return _Card(
       color: main,
       onTap: onStart,
       semanticLabel: [
         '지금 할 일',
-        s.name,
+        ?s?.name,
         t.title,
         if (start != null) '${Fmt.time(start)} 시작',
         if (isFocusTime) '집중이 잘 되는 시간',
@@ -90,7 +92,7 @@ class NowCard extends StatelessWidget {
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
-                  [s.name, if (start != null) Fmt.time(start)].join(' · '),
+                  meta,
                   style: AppType.text(13, weight: FontWeight.w600, color: AppColors.onStrong.withValues(alpha: 0.9)),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -104,7 +106,7 @@ class NowCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            shortTitle(t.title, s.name),
+            s == null ? t.title : shortTitle(t.title, s.name),
             style: AppType.text(19, weight: FontWeight.w800, color: AppColors.onStrong),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
@@ -115,7 +117,7 @@ class NowCard extends StatelessWidget {
   }
 }
 
-/// "행정법 기출 2회독"처럼 과목 이름으로 시작하면 위에 과목이 이미 있으니 빼요.
+/// "업무 회의 자료"처럼 분류 이름으로 시작하면 위에 분류가 이미 있으니 빼요.
 String shortTitle(String title, String subjectName) {
   if (title.startsWith('$subjectName ')) return title.substring(subjectName.length + 1);
   return title;

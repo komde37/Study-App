@@ -23,7 +23,7 @@ class ScheduleChangeScreen extends StatefulWidget {
 
   final List<ScheduleChange> changes;
   final DateTime today;
-  final Subject? Function(String id) subjectOf;
+  final Subject? Function(String? id) subjectOf;
   final Future<void> Function(Map<String, ChangeChoice> choices) onApply;
 
   @override
