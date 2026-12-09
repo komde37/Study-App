@@ -48,7 +48,7 @@ class StudyPlannerApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = controller;
     return MaterialApp(
-      title: '수험 플래너',
+      title: '일정 플래너',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       // 스크롤 끝 처리는 OS를 따라가요(iOS 고무줄, 안드로이드 늘어남).

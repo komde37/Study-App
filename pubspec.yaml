@@ -1,5 +1,5 @@
 name: study_planner
-description: "수험생을 위한 스케줄 + 건강 데이터 개인화 앱"
+description: "계획이 틀어져도 다시 실행하게 돕는 일정 플래너(불렛저널 빠른 기록 + 휴대폰 캘린더 · 알림 · 건강앱 연동)"
 publish_to: 'none'
 
 version: 0.1.0+1

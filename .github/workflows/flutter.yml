@@ -109,8 +109,10 @@ jobs:
             --dart-define=APP_BUILD=${{ github.run_number }}-${GITHUB_SHA::7} \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
             --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+      # 받는 파일 이름도 앱 이름(일정 플래너)에 맞춰요.
+      - run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/schedule-planner.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: study-planner-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: schedule-planner-apk
+          path: build/app/outputs/flutter-apk/schedule-planner.apk
           retention-days: 14

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 수험 플래너를 Mac의 Xcode 또는 iOS 시뮬레이터에서 시연하기 위한 준비 스크립트예요.
+# 일정 플래너를 Mac의 Xcode 또는 iOS 시뮬레이터에서 시연하기 위한 준비 스크립트예요.
 #
 #   ./ios/xcode_demo.sh        의존성을 준비하고 Xcode에서 프로젝트를 열어요.
 #   ./ios/xcode_demo.sh sim    iOS 시뮬레이터를 켜고 앱을 바로 실행해요.

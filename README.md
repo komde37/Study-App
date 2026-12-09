@@ -1,6 +1,10 @@
-# 수험 플래너
+# 일정 플래너
 
-수험생과 자격증 준비생을 위한 스케줄 앱이에요. 휴대폰 건강앱(안드로이드는 Health Connect, iPhone은 Apple 건강)의 수면·운동 기록을 내 평소 기준과 비교해서, 오늘 공부량과 "지금 할 일"을 개인에게 맞춰 줘요.
+계획이 틀어져도 다시 실행하게 돕는 일정 앱이에요. 일정 · 할 일 · 메모 · 생각을 입력창 하나에 불렛저널처럼 빠르게 적고, 휴대폰 캘린더 일정과 할 일을 한 화면의 시간표로 봐요. 계획이 틀어지면 고정 약속은 그대로 두고 남은 할 일만 빈 시간에 다시 놓고, 알림에서 바로 시작 · 연기 · 완료를 골라요. 하루를 마치면 회고해요.
+
+부가 기능으로 휴대폰 기본 앱과 이어져요: 휴대폰 캘린더(읽기), 기본 알림, 건강앱(안드로이드는 Health Connect — 삼성 헬스 기록도 여기로 넘어와요, iPhone은 Apple 건강)의 수면 · 운동 기록으로 오늘 컨디션을 내 평소와 비교해요.
+
+어떤 기준으로 만들었는지(합의한 정체성과 기본 기능의 반영 여부)는 [`docs/agreement-check.md`](docs/agreement-check.md)에 있어요.
 
 ## 저장소 구성
 
@@ -27,8 +31,8 @@
 개발 환경 없이도 GitHub가 APK를 만들어 줘요(`main`에 올릴 때와 PR마다).
 
 1. 저장소의 Actions 탭에서 가장 최근 "Flutter 검사" 실행을 열어요.
-2. 아래 Artifacts의 `study-planner-apk`를 내려받아 압축을 풀어요.
-3. `app-release.apk`를 휴대폰으로 옮겨 열고, "출처를 알 수 없는 앱" 설치를 허용해요.
+2. 아래 Artifacts의 `schedule-planner-apk`를 내려받아 압축을 풀어요.
+3. `schedule-planner.apk`를 휴대폰으로 옮겨 열고, "출처를 알 수 없는 앱" 설치를 허용해요.
 
 깐 앱이 어느 빌드인지는 건강 탭 › "기록은 폰 안에서만" › 개인정보 처리 안내 맨 아래의 "빌드 번호"(Actions 실행 번호-커밋)로 알 수 있어요.
 
@@ -39,8 +43,8 @@
 자세한 순서와 처음 열 때 알아 둘 것은 [`ios/README.md`](ios/README.md)에 있어요. 요약하면:
 
 ```
-git clone https://github.com/komde37/Study-App.git suheom-planner
-cd suheom-planner
+git clone https://github.com/komde37/Study-App.git schedule-planner
+cd schedule-planner
 ./ios/xcode_demo.sh        # 준비하고 Xcode에서 ios/Runner.xcworkspace 열기
 ./ios/xcode_demo.sh sim    # 또는 시뮬레이터에서 바로 실행
 ```

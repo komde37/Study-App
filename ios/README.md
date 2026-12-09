@@ -1,6 +1,6 @@
-# 수험 플래너 · iOS (Xcode)
+# 일정 플래너 · iOS (Xcode)
 
-이 폴더가 수험 플래너의 iOS 앱(Xcode 프로젝트)이에요. 화면과 기능 코드(Dart)는 저장소 맨 위의 [`lib/`](../lib)에 있고, 안드로이드 앱(`android/`)과 같은 코드예요. 이 폴더에는 iOS에만 필요한 설정이 들어 있어요.
+이 폴더가 일정 플래너의 iOS 앱(Xcode 프로젝트)이에요. 화면과 기능 코드(Dart)는 저장소 맨 위의 [`lib/`](../lib)에 있고, 안드로이드 앱(`android/`)과 같은 코드예요. 이 폴더에는 iOS에만 필요한 설정이 들어 있어요.
 
 > 폴더 이름과 위치(`ios/`)는 바꾸면 안 돼요. Flutter가 이 경로를 Xcode 프로젝트로 찾아요.
 
@@ -10,7 +10,7 @@
 | --- | --- |
 | `Runner.xcworkspace` | Xcode에서 여는 파일 |
 | `Runner.xcodeproj` | 프로젝트 설정: 번들 ID `kr.komde.studyPlanner`, 최소 iOS 15.0, 권한 파일 연결(Debug·Release·Profile) |
-| `Runner/Info.plist` | 앱 이름 "수험 플래너", 건강·캘린더 사용 이유 문구, 백그라운드 작업 이름, iPhone 세로 고정 |
+| `Runner/Info.plist` | 앱 이름 "일정 플래너", 건강·캘린더 사용 이유 문구, 백그라운드 작업 이름, iPhone 세로 고정 |
 | `Runner/Runner.entitlements` | HealthKit(Apple 건강 읽기) 권한 |
 | `Runner/AppDelegate.swift` | 알림, 백그라운드 일정 확인 등록, 앱 데이터 iCloud 백업 제외 |
 | `Runner/SceneDelegate.swift` | Flutter 기본 화면 시작 코드(UIScene) |
@@ -24,8 +24,8 @@
 
 1. 저장소를 받아요.
    ```
-   git clone https://github.com/komde37/Study-App.git suheom-planner
-   cd suheom-planner
+   git clone https://github.com/komde37/Study-App.git schedule-planner
+   cd schedule-planner
    ```
    `main`에는 안드로이드 폴더도 같이 있어요. iOS 파일만 받고 싶으면 `git checkout 1차초안-iOS`로 iOS 전용 브랜치를 써도 돼요.
 2. 시연 스크립트를 실행해요. 의존성을 준비하고 Xcode에서 `ios/Runner.xcworkspace`를 열어요.
