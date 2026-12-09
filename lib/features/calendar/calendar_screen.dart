@@ -99,9 +99,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   Future<void> _editTask(StudyTask task) async {
     final data = _c.data;
-    // 이번 주 할 일은 날이 없어서, 시각을 정하면 꺼낼 날의 일이 돼요.
-    final week = task.state == TaskState.week;
-    final day = week ? _pickDay : task.onDay ?? _selectedDate;
+    // 이번 주 할 일 · 보류함은 날을 정하지 않은 일이라, 시각을 정하면 꺼낼 날의 일이 돼요.
+    final undated = task.state == TaskState.week || task.state == TaskState.held;
+    final day = undated ? _pickDay : task.onDay ?? _selectedDate;
     final r = await showTaskSheet(
       context,
       subjects: data.subjects,
@@ -109,11 +109,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
       events: data.linkableEventsOn(day),
       day: day,
       now: data.now,
-      timeNote: week ? '시각을 고르면 ${Fmt.dayName(day, data.today)} 할 일이 돼요. 없음이면 날을 정하지 않은 채로 남아요.' : null,
+      timeNote: undated
+          ? '시각을 고르면 ${Fmt.dayName(day, data.today)} 할 일이 돼요. '
+                '없음이면 ${task.state == TaskState.held ? '보류함에' : '날을 정하지 않은 채로'} 남아요.'
+          : null,
     );
     switch (r) {
-      case Saved(:final value) when week:
-        await _c.saveWeekTask(existing: task, day: day, draft: value);
+      case Saved(:final value) when undated:
+        await _c.saveUndatedTask(existing: task, day: day, draft: value);
       case Saved(:final value):
         await _c.saveTask(existing: task, day: day, draft: value);
       case Deleted():

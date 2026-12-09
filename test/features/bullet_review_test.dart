@@ -134,4 +134,32 @@ void main() {
     expect((back.onDay, back.movedFrom), (DateTime(2026, 12, 4), wed));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('보류함 할 일을 고치며 시각을 정하면 고른 날 그 시각으로 꺼내고 알림도 잡혀요', (tester) async {
+    final c = await open(tester);
+    final shopping = c.data.tasks.firstWhere((t) => t.title == '장보기');
+    await tester.runAsync(() => c.holdTask(shopping.id));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('캘린더'));
+    await tester.pumpAndSettle();
+
+    // 시각 없이 이름만 고치면 보류함에 남아요.
+    await tapLabel(tester, '장보기, 보류, 고치기');
+    expect(find.text('시각을 고르면 오늘 할 일이 돼요. 없음이면 보류함에 남아요.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, '장보기(우유)');
+    await tester.tap(find.text('저장'));
+    await settle(tester);
+    expect(c.data.held.single.title, '장보기(우유)');
+
+    await tapLabel(tester, '장보기(우유), 보류, 고치기');
+    await tester.tap(find.text('+1시간'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('저장'));
+    await settle(tester);
+    expect(c.data.held, isEmpty);
+    final back = c.data.tasks.firstWhere((t) => t.id == shopping.id);
+    expect((back.onDay, back.start, back.state), (wed, DateTime(2026, 12, 2, 20), TaskState.open));
+    expect(remindedTasks(), contains(shopping.id));
+    expect(tester.takeException(), isNull);
+  });
 }

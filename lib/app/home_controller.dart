@@ -430,8 +430,9 @@ class HomeController extends ChangeNotifier {
     await _change(() => study.updateTask(t.copyWith(day: day, clearStart: true, state: TaskState.open)));
   }
 
-  /// 이번 주 할 일 고치기. 시각을 정하면 [day]의 그 시각 할 일이 돼요(알림도 잡아요).
-  Future<void> saveWeekTask({required StudyTask existing, required DateTime day, required TaskDraft draft}) async {
+  /// 날을 정하지 않은 할 일(이번 주 할 일 · 보류함) 고치기. 시각을 정하지 않으면 그대로 남고,
+  /// 시각을 정하면 [day]의 그 시각 할 일로 꺼내요(알림도 잡아요). 보류함에서 다른 날로 꺼내면 처음 날을 기억해요.
+  Future<void> saveUndatedTask({required StudyTask existing, required DateTime day, required TaskDraft draft}) async {
     final base = existing.copyWith(
       title: draft.title,
       subjectId: draft.subjectId,
@@ -444,11 +445,10 @@ class HomeController extends ChangeNotifier {
     }
     final start = DateTime(day.year, day.month, day.day, time.hour, time.minute);
     final link = draft.link;
-    await _change(
-      () => study.updateTask(
-        base.copyWith(day: day, start: start, link: link, clearLink: link == null, state: TaskState.open),
-      ),
-    );
+    final placed = existing.state == TaskState.held
+        ? base.moveTo(day: day, start: start)
+        : base.copyWith(day: day, start: start);
+    await _change(() => study.updateTask(placed.copyWith(link: link, clearLink: link == null, state: TaskState.open)));
     if (await _askNotifyOnce()) await _replanReminders();
   }
 
