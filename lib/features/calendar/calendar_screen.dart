@@ -72,9 +72,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
     if (r is Saved<TaskDraft>) await _c.saveTask(day: day, draft: r.value);
   }
 
+  /// 보류함 · 이번 주 할 일을 꺼낼 날: 고른 날(지난날을 골랐으면 오늘).
+  DateTime get _pickDay {
+    final today = _c.data.today;
+    return _selectedDate.isBefore(today) ? today : _selectedDate;
+  }
+
   Future<void> _editTask(StudyTask task) async {
     final data = _c.data;
-    final day = task.onDay ?? _selectedDate;
+    // 이번 주 할 일은 날이 없어서, 시각을 정하면 꺼낼 날의 일이 돼요.
+    final week = task.state == TaskState.week;
+    final day = week ? _pickDay : task.onDay ?? _selectedDate;
     final r = await showTaskSheet(
       context,
       subjects: data.subjects,
@@ -82,8 +90,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
       events: data.linkableEventsOn(day),
       day: day,
       now: data.now,
+      timeNote: week ? '시각을 고르면 ${Fmt.dayName(day, data.today)} 할 일이 돼요. 없음이면 날을 정하지 않은 채로 남아요.' : null,
     );
     switch (r) {
+      case Saved(:final value) when week:
+        await _c.saveWeekTask(existing: task, day: day, draft: value);
       case Saved(:final value):
         await _c.saveTask(existing: task, day: day, draft: value);
       case Deleted():
@@ -103,8 +114,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final tasks = data.tasksOn(day);
     final events = data.eventsOn(day);
     final onChanges = data.changeCount > 0 ? widget.onOpenChanges : null;
-    // 보류함에서 꺼내는 날: 고른 날(지난날을 골랐으면 오늘).
-    final unholdDay = day.isBefore(data.today) ? data.today : day;
+    final pickDay = _pickDay;
+    final pickName = Fmt.dayName(pickDay, data.today);
+    final weekTasks = data.weekTasksOf(_weekStart);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -267,6 +279,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           onTap: () => openReview(context, c, day),
                         ),
                       ],
+                      const SizedBox(height: AppSpace.section),
+                      _WeekTasksBox(
+                        title: _week == 0 ? '이번 주 할 일' : '다음 주 할 일',
+                        tasks: weekTasks,
+                        thisWeek: _weekStart,
+                        dayName: pickName,
+                        onToggle: (t) => c.toggleWeekTask(t.id),
+                        onToDay: (t) => c.weekTaskToDay(t.id, pickDay),
+                        onEdit: _editTask,
+                        // 날짜 말은 오늘을 기준으로 읽어서, 고른 날과 상관없이 오늘을 넘겨요.
+                        onAdd: () => openCapture(context, c, data.today, initialText: _week == 0 ? '이번 주 ' : '다음 주 '),
+                      ),
                       if (_week == 0 && data.movedThisWeek.isNotEmpty) ...[
                         const SizedBox(height: AppSpace.section),
                         _MovedWeek(tasks: data.movedThisWeek),
@@ -275,8 +299,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         const SizedBox(height: AppSpace.section),
                         _HeldBox(
                           tasks: data.held,
-                          dayName: Fmt.dayName(unholdDay, data.today),
-                          onUnhold: (t) => c.unholdTask(t.id, unholdDay),
+                          dayName: pickName,
+                          onUnhold: (t) => c.unholdTask(t.id, pickDay),
                           onEdit: _editTask,
                         ),
                       ],
@@ -538,6 +562,205 @@ class _MovedWeek extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 이번 주 할 일(날을 정하지 않은 그 주의 일). 체크하거나, 고른 날로 꺼내 시간표에 올려요.
+/// 이번 주 목록에는 지난주까지 못 한 일도 넘어와요(작은 "지난주" 표시).
+class _WeekTasksBox extends StatelessWidget {
+  const _WeekTasksBox({
+    required this.title,
+    required this.tasks,
+    required this.thisWeek,
+    required this.dayName,
+    required this.onToggle,
+    required this.onToDay,
+    required this.onEdit,
+    required this.onAdd,
+  });
+  final String title;
+  final List<StudyTask> tasks;
+
+  /// 보고 있는 주의 월요일. 이보다 앞선 날의 일은 지난주에서 넘어온 일이에요.
+  final DateTime thisWeek;
+
+  /// 꺼낼 날 이름("오늘", "내일", "12월 15일").
+  final String dayName;
+  final ValueChanged<StudyTask> onToggle;
+  final ValueChanged<StudyTask> onToDay;
+  final ValueChanged<StudyTask> onEdit;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final done = tasks.where((t) => t.done).length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            tasks.isEmpty ? title : '$title $done/${tasks.length}',
+            style: AppType.text(15, weight: FontWeight.w800),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text('날을 정하지 않은 일이에요. 하거나, 날을 골라 꺼내요.', style: AppType.text(13, color: AppColors.inkMuted)),
+        const SizedBox(height: 6),
+        DecoratedBox(
+          decoration: ShapeDecoration(
+            color: AppColors.tile,
+            shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(AppRadius.smallTile)),
+          ),
+          child: Column(
+            children: [
+              for (final t in tasks) ...[
+                _WeekTaskRow(
+                  task: t,
+                  carried: !t.done && t.onDay!.isBefore(thisWeek),
+                  dayName: dayName,
+                  onToggle: () => onToggle(t),
+                  onToDay: () => onToDay(t),
+                  onEdit: () => onEdit(t),
+                ),
+                const ColoredBox(
+                  color: AppColors.background,
+                  child: SizedBox(height: 1, width: double.infinity),
+                ),
+              ],
+              Semantics(
+                button: true,
+                label: '$title 더하기',
+                excludeSemantics: true,
+                onTap: onAdd,
+                child: InkWell(
+                  onTap: onAdd,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.add_rounded, size: 20, color: AppColors.inkMuted),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '$title 더하기',
+                              style: AppType.text(14, weight: FontWeight.w600, color: AppColors.inkMuted),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _WeekTaskRow extends StatelessWidget {
+  const _WeekTaskRow({
+    required this.task,
+    required this.carried,
+    required this.dayName,
+    required this.onToggle,
+    required this.onToDay,
+    required this.onEdit,
+  });
+  final StudyTask task;
+
+  /// 지난주에서 넘어온 일.
+  final bool carried;
+  final String dayName;
+  final VoidCallback onToggle;
+  final VoidCallback onToDay;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = [task.done ? '완료' : '남음', if (carried) '지난주에서 넘어옴'].join(', ');
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Row(
+        children: [
+          Semantics(
+            button: true,
+            label: '${task.title}, $state, ${task.done ? '완료 취소' : '완료로 표시'}',
+            excludeSemantics: true,
+            onTap: onToggle,
+            child: InkWell(
+              onTap: onToggle,
+              child: SizedBox(
+                width: 48,
+                height: 48,
+                child: Icon(
+                  task.done ? Icons.check_circle_rounded : Icons.circle_outlined,
+                  size: 22,
+                  color: task.done ? AppColors.ink : AppColors.inkFaint,
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Semantics(
+              button: true,
+              label: '${task.title}, 이번 주 할 일, 고치기',
+              excludeSemantics: true,
+              onTap: onEdit,
+              child: InkWell(
+                onTap: onEdit,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 12, 8, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        task.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.text(
+                          14,
+                          weight: FontWeight.w600,
+                          color: task.done ? AppColors.inkMuted : AppColors.ink,
+                        ).copyWith(decoration: task.done ? TextDecoration.lineThrough : null),
+                      ),
+                      if (carried) Text('지난주에서 넘어옴', style: AppType.text(12, color: AppColors.inkMuted)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (!task.done)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Semantics(
+                button: true,
+                label: '${task.title}, $dayName로 꺼내기',
+                excludeSemantics: true,
+                onTap: onToDay,
+                child: Material(
+                  color: AppColors.background,
+                  shape: const StadiumBorder(),
+                  child: InkWell(
+                    customBorder: const StadiumBorder(),
+                    onTap: onToDay,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      child: Text('$dayName로', maxLines: 1, style: AppType.text(14, weight: FontWeight.w700)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

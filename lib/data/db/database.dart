@@ -21,7 +21,8 @@ class AppDatabase extends _$AppDatabase {
   /// 4: 계정 동기화(2차) — 고친 시각, 올릴 것 표시, 타이머 기록 전역 ID, 지움 표시 표.
   /// 5: 연기한 할 일의 처음 날, 빠른 기록 표(일정 · 메모 · 생각 · 하루 회고).
   /// 6: 할 일과 타이머 기록의 분류(옛 과목)를 고르지 않아도 돼요(범용 일정 앱, 3차).
-  /// 7: 할 일의 상태(보류 · 제외). 회고에서 남은 일을 다시 잡기 · 보류 · 제외로 정해요(불렛저널, 3차).
+  /// 7: 할 일의 상태(보류 · 제외 · 이번 주). 회고에서 남은 일을 다시 잡기 · 보류 · 제외로 정하고,
+  /// 날을 정하지 않은 이번 주 할 일을 적어요(불렛저널, 3차).
   @override
   int get schemaVersion => 7;
 
@@ -156,7 +157,8 @@ class Tasks extends Table {
   /// 연기해서 다른 날로 옮긴 할 일이면 처음 날 'yyyy-mm-dd'.
   TextColumn get movedFrom => text().nullable()();
 
-  /// 'hold'(보류: 날짜 없이 보류함에) · 'drop'(제외: 하지 않기로, 기록만 남겨요). 비어 있으면 진행 중이에요.
+  /// 'hold'(보류: 날짜 없이 보류함에) · 'drop'(제외: 하지 않기로, 기록만 남겨요) ·
+  /// 'week'(이번 주 할 일: 날을 정하지 않은 그 주의 일, day는 그 주 월요일). 비어 있으면 진행 중이에요.
   TextColumn get state => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   IntColumn get updatedAt => integer().withDefault(const Constant(0))();

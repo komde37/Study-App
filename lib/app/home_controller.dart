@@ -18,6 +18,7 @@ import '../domain/quick_capture.dart';
 import '../domain/reminders.dart';
 import '../domain/replan.dart' as replan;
 import '../domain/schedule_changes.dart';
+import '../domain/study_stats.dart' show weekStartOf;
 import '../features/edit/subject_sheet.dart';
 import '../features/edit/task_sheet.dart';
 import '../features/home/home_state.dart';
@@ -406,7 +407,50 @@ class HomeController extends ChangeNotifier {
 
   Future<void> deleteTask(String id) => _change(() => study.deleteTask(id));
 
-  StudyTask? _anyTask(String id) => [...data.tasks, ...data.held, ...data.dropped].where((t) => t.id == id).firstOrNull;
+  StudyTask? _anyTask(String id) =>
+      [...data.tasks, ...data.held, ...data.dropped, ...data.weekTasks].where((t) => t.id == id).firstOrNull;
+
+  /// 이번 주 할 일 체크. 지난주에서 넘어온 일을 끝내면 이번 주 일로 옮겨서 이번 주 목록에 완료로 남겨요.
+  Future<void> toggleWeekTask(String id) async {
+    final t = _anyTask(id);
+    final day = t?.onDay;
+    if (t == null || day == null) return;
+    final thisWeek = weekStartOf(data.today);
+    if (!t.done && day.isBefore(thisWeek)) {
+      await _change(() => study.updateTask(t.copyWith(day: thisWeek, done: true)));
+    } else {
+      await _change(() => study.setTaskDone(id, !t.done));
+    }
+  }
+
+  /// 이번 주 할 일을 [day]의 할 일로(시간 없이). 시간표 · 지금 할 일에 올라가요.
+  Future<void> weekTaskToDay(String id, DateTime day) async {
+    final t = _anyTask(id);
+    if (t == null) return;
+    await _change(() => study.updateTask(t.copyWith(day: day, clearStart: true, state: TaskState.open)));
+  }
+
+  /// 이번 주 할 일 고치기. 시각을 정하면 [day]의 그 시각 할 일이 돼요(알림도 잡아요).
+  Future<void> saveWeekTask({required StudyTask existing, required DateTime day, required TaskDraft draft}) async {
+    final base = existing.copyWith(
+      title: draft.title,
+      subjectId: draft.subjectId,
+      clearSubject: draft.subjectId == null,
+    );
+    final time = draft.time;
+    if (time == null) {
+      await _change(() => study.updateTask(base));
+      return;
+    }
+    final start = DateTime(day.year, day.month, day.day, time.hour, time.minute);
+    final link = draft.link;
+    await _change(
+      () => study.updateTask(
+        base.copyWith(day: day, start: start, link: link, clearLink: link == null, state: TaskState.open),
+      ),
+    );
+    if (await _askNotifyOnce()) await _replanReminders();
+  }
 
   /// 보류(<): 날짜를 정하지 않고 보류함에 넣어요. 시간표 · 알림 · 지금 할 일에서 빠져요.
   Future<void> holdTask(String id) async {
@@ -514,6 +558,9 @@ class HomeController extends ChangeNotifier {
     final text = c.text.trim();
     if (text.isEmpty) return;
     switch (kind) {
+      case CaptureKind.task when c.week:
+        // "이번 주 · 다음 주": 날을 정하지 않은 그 주의 할 일(캘린더 탭 "이번 주 할 일").
+        await _change(() => study.addTask(subjectId: subjectId, title: text, day: c.day, state: TaskState.week));
       case CaptureKind.task:
         await _change(() => study.addTask(subjectId: subjectId, title: text, day: c.day, start: c.start));
         if (c.start != null && await _askNotifyOnce()) await _replanReminders();

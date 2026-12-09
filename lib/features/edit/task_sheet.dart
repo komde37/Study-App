@@ -26,6 +26,7 @@ class TaskDraft {
 /// 할 일 추가·고치기. [initial]이 있으면 고치기이고 지우기 버튼이 보여요.
 ///
 /// [day]가 오늘([now]의 날)이면 시간 칩이 "지금 · +30분 · +1시간"이고, 다른 날이면 "9시 · 14시 · 19시"예요.
+/// [timeNote]는 시간 칩 아래 안내 줄이에요(예: 이번 주 할 일에 시각을 정하면 어느 날 일이 되는지).
 Future<SheetResult<TaskDraft>?> showTaskSheet(
   BuildContext context, {
   required List<Subject> subjects,
@@ -34,6 +35,7 @@ Future<SheetResult<TaskDraft>?> showTaskSheet(
   List<CalendarEvent> events = const [],
   DateTime? day,
   DateTime? now,
+  String? timeNote,
 }) {
   return showAppSheet<SheetResult<TaskDraft>>(
     context,
@@ -44,6 +46,7 @@ Future<SheetResult<TaskDraft>?> showTaskSheet(
       subjectId: subjectId,
       events: events,
       quickTimes: quickTimes(day: day, now: now ?? DateTime.now()),
+      timeNote: timeNote,
     ),
   );
 }
@@ -76,11 +79,13 @@ class _TaskForm extends StatefulWidget {
     this.subjectId,
     this.events = const [],
     this.quickTimes = const [],
+    this.timeNote,
   });
   final List<Subject> subjects;
   final StudyTask? initial;
   final String? subjectId;
   final List<(String, TimeOfDay)> quickTimes;
+  final String? timeNote;
 
   /// 그날 붙일 수 있는 캘린더 일정.
   final List<CalendarEvent> events;
@@ -199,6 +204,10 @@ class _TaskFormState extends State<_TaskForm> {
               PillChoice(label: name, selected: time == t, onTap: () => _setTime(t)),
           ],
         ),
+        if (widget.timeNote case final note?) ...[
+          const SizedBox(height: 6),
+          Text(note, style: AppType.text(13, color: AppColors.inkMuted)),
+        ],
         // 칩을 누르면 바로 아래에 시·분 바퀴가 열려요. 칩에 없는 시각은 바퀴를 한 번씩 굴려 맞춰요.
         SmoothSize(
           alignment: Alignment.topCenter,

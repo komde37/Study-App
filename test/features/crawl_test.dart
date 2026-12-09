@@ -96,6 +96,14 @@ void main() {
       final late = await repo.tasksBetween(yesterday, yesterday);
       await repo.updateTask(late[2].copyWith(state: TaskState.held));
       await repo.updateTask(late[3].copyWith(state: TaskState.dropped));
+      // 이번 주 할 일(지난주에서 넘어온 것 포함)과 다음 주 할 일도 긴 제목으로.
+      for (final (i, day) in [DateTime(2026, 11, 23), DateTime(2026, 11, 16), DateTime(2026, 11, 30)].indexed) {
+        await repo.addTask(
+          title: '날을 정하지 않은 아주 긴 이름의 할 일, 은행 서류와 이력서 그리고 여행 짐 챙기기 $i번째!',
+          day: day,
+          state: TaskState.week,
+        );
+      }
       for (var d = 27; d >= 1; d--) {
         await repo.startTimer(subjectId: ids[d % ids.length], now: DateTime(2026, 11, 28 - d, 6));
         await repo.stopTimer(DateTime(2026, 11, 28 - d, 23, 50));

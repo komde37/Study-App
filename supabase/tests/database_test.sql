@@ -123,6 +123,9 @@ update public.tasks set state = 'hold', updated_at = 2 where id = 't3';
 insert into public.tasks (user_id, id, subject_id, title, day, done, created_ms, state, updated_at)
 values ('11111111-1111-1111-1111-111111111111', 't5', null, '안 읽은 메일 정리', '2026-12-10', false, 1, 'drop', 1);
 select pg_temp.check((select count(*) = 2 from public.tasks where state in ('hold', 'drop')), '보류 · 제외가 올라가요');
+insert into public.tasks (user_id, id, subject_id, title, day, done, created_ms, state, updated_at)
+values ('11111111-1111-1111-1111-111111111111', 't7', null, '장보기', '2026-12-07', false, 1, 'week', 1);
+select pg_temp.check((select state = 'week' from public.tasks where id = 't7'), '이번 주 할 일이 올라가요');
 do $$
 begin
   begin

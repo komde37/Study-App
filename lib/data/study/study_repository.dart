@@ -17,6 +17,7 @@ class StudyState {
     this.tasks = const [],
     this.held = const [],
     this.dropped = const [],
+    this.weekTasks = const [],
     this.notes = const [],
     this.sessions = const [],
     this.goalAdjust = const {},
@@ -38,6 +39,9 @@ class StudyState {
 
   /// 이번 주와 다음 주에 제외한 할 일(그날 회고에 줄 그어 보여요).
   final List<StudyTask> dropped;
+
+  /// 이번 주 · 다음 주 할 일(날을 정하지 않은 일, day는 그 주 월요일). 지난주까지 못 한 것은 그대로 넘어와요.
+  final List<StudyTask> weekTasks;
 
   /// 이번 주와 다음 주의 빠른 기록(일정 · 메모 · 생각 · 회고), 적은 순서대로.
   final List<Note> notes;
@@ -124,6 +128,7 @@ class StudyRepository {
     final weekStart = weekStartOf(now);
     // 할 일은 이번 주와 다음 주를 읽어요. 캘린더 탭에서 다음 주까지 계획할 수 있어요.
     final weekEnd = DateTime(weekStart.year, weekStart.month, weekStart.day + plannedDays - 1);
+    // 시간표에 오르는 할 일(진행 중)과 그날 제외한 할 일. 보류 · 이번 주 할 일은 아래에서 따로 읽어요.
     final tasks =
         await (_db.select(_db.tasks)
               ..where(
@@ -137,6 +142,16 @@ class StudyRepository {
         await (_db.select(_db.tasks)
               ..where((t) => t.state.equals('hold'))
               ..orderBy([(t) => OrderingTerm(expression: t.updatedAt)]))
+            .get();
+    final weekly =
+        await (_db.select(_db.tasks)
+              ..where(
+                (t) =>
+                    t.state.equals('week') &
+                    (t.day.isBetweenValues(dayKey(weekStart), dayKey(weekEnd)) |
+                        (t.done.equals(false) & t.day.isSmallerThanValue(dayKey(weekStart)))),
+              )
+              ..orderBy([(t) => OrderingTerm(expression: t.createdAt)]))
             .get();
 
     final notes =
@@ -173,6 +188,10 @@ class StudyRepository {
       dropped: [
         for (final r in tasks)
           if (r.state == TaskState.dropped.stored && visible(r)) _task(r),
+      ],
+      weekTasks: [
+        for (final r in weekly)
+          if (visible(r)) _task(r),
       ],
       notes: [for (final r in notes) ?_note(r)],
       sessions: [
@@ -354,6 +373,7 @@ class StudyRepository {
     required DateTime day,
     DateTime? start,
     EventLink? link,
+    TaskState state = TaskState.open,
   }) async {
     final id = _newId();
     final stamp = await _stamp();
@@ -366,6 +386,7 @@ class StudyRepository {
             title: title.trim(),
             day: dayKey(day),
             start: Value(start),
+            state: Value(state.stored),
             linkedEventId: Value(link?.eventId),
             linkedEventStart: Value(link?.eventStart),
             linkedEventTitle: Value(link?.eventTitle),

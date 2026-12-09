@@ -1,8 +1,10 @@
--- 일정 플래너 3차: 할 일의 상태(불렛저널 보류 · 제외).
+-- 일정 플래너 3차: 할 일의 상태(불렛저널 보류 · 제외 · 이번 주 할 일).
 --
--- 하루 회고에서 못 한 일을 "다시 잡기 · 보류 · 제외" 중에 정해요(앱 DB 7판과 같아요).
+-- 하루 회고에서 못 한 일을 "다시 잡기 · 보류 · 제외" 중에 정하고, 날을 정하지 않은 그 주의 할 일을 적어요
+-- (앱 DB 7판과 같아요).
 --   'hold' = 보류: 날짜를 정하지 않고 보류함에 넣어 둬요.
 --   'drop' = 제외: 하지 않기로 했어요(기록은 남겨요).
+--   'week' = 이번 주 할 일: 날을 정하지 않은 그 주의 일이에요(day는 그 주 월요일).
 --   비어 있으면 진행 중이에요. 이 열이 생기기 전의 기록은 모두 진행 중이에요.
 
-alter table public.tasks add column state text check (state in ('hold', 'drop'));
+alter table public.tasks add column state text check (state in ('hold', 'drop', 'week'));

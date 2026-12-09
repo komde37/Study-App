@@ -1,9 +1,10 @@
 /// 빠른 기록: 입력창 하나에 적은 한 줄을 할 일 · 일정 · 메모 · 생각으로 나눠요(불렛저널 방식).
 ///
 /// - 맨 앞 기호로 종류를 정할 수 있어요: `•`/`*` 할 일, `○`/`@` 일정, `-`/`–` 메모, `!` 생각.
-/// - "오늘 · 내일 · 모레 · (다음 주) 월요일"은 날짜로, "3시 · 오후 3시 반 · 15:30 · 3시~5시"는 시각으로 읽어요.
-/// - 오전·오후 없이 1~6시라고 적으면 오후로 봐요(공부 계획에서 새벽 3시는 드물어서요). 읽은 결과는 입력창 아래에 보여 줘서 바로 고칠 수 있어요.
-/// - 과목 이름이 들어 있으면 그 과목의 할 일로 봐요.
+/// - "오늘 · 내일 · 모레 · (이번 주 · 다음 주) 월요일"은 날짜로, "3시 · 오후 3시 반 · 15:30 · 3시~5시"는 시각으로 읽어요.
+/// - "이번 주 · 다음 주"만 있고 요일 · 시각이 없으면 그 주의 날짜 없는 할 일(이번 주 할 일)이에요.
+/// - 오전·오후 없이 1~6시라고 적으면 오후로 봐요(일정에서 새벽 3시는 드물어서요). 읽은 결과는 입력창 아래에 보여 줘서 바로 고칠 수 있어요.
+/// - 분류 이름이 들어 있으면 그 분류의 할 일로 봐요.
 library;
 
 /// 기록 종류. [mark]는 불렛저널 기호예요.
@@ -20,13 +21,24 @@ enum CaptureKind {
 
 /// 한 줄을 읽은 결과.
 class Capture {
-  const Capture({required this.text, required this.day, this.kind, this.start, this.end, this.subjectId});
+  const Capture({
+    required this.text,
+    required this.day,
+    this.kind,
+    this.start,
+    this.end,
+    this.subjectId,
+    this.week = false,
+  });
 
   /// 날짜·시각·기호를 뺀 내용.
   final String text;
 
-  /// 적은 날(날짜 말이 없으면 기준 날).
+  /// 적은 날(날짜 말이 없으면 기준 날). [week]면 그 주 월요일.
   final DateTime day;
+
+  /// "이번 주 · 다음 주"만 적었어요: 날을 정하지 않은 그 주의 할 일.
+  final bool week;
 
   /// 기호로 정한 종류. 없으면 null(화면에서 고른 종류를 써요).
   final CaptureKind? kind;
@@ -37,7 +49,7 @@ class Capture {
   /// "3시~5시"처럼 끝을 적었으면 끝 시각.
   final DateTime? end;
 
-  /// 내용에 과목 이름이 있으면 그 과목.
+  /// 내용에 분류 이름이 있으면 그 분류.
   final String? subjectId;
 
   @override
@@ -48,20 +60,22 @@ class Capture {
       other.kind == kind &&
       other.start == start &&
       other.end == end &&
-      other.subjectId == subjectId;
+      other.subjectId == subjectId &&
+      other.week == week;
 
   @override
-  int get hashCode => Object.hash(text, day, kind, start, end, subjectId);
+  int get hashCode => Object.hash(text, day, kind, start, end, subjectId, week);
 
   @override
-  String toString() => 'Capture($kind, "$text", $day, $start~$end, $subjectId)';
+  String toString() => 'Capture($kind, "$text", $day${week ? ' 주' : ''}, $start~$end, $subjectId)';
 }
 
 const _weekdays = ['월', '화', '수', '목', '금', '토', '일'];
 
 final _symbol = RegExp(r'^\s*([•*○@\-–!])\s*');
 final _relativeDay = RegExp(r'(^|\s)(오늘|내일|모레)(?=\s|$)');
-final _weekday = RegExp(r'(^|\s)(다음\s?주\s?)?([월화수목금토일])요일(?=\s|$)');
+final _weekday = RegExp(r'(^|\s)((다음|이번)\s?주\s?)?([월화수목금토일])요일(?=\s|$)');
+final _week = RegExp(r'(^|\s)(이번|다음)\s?주(?=\s|$)');
 final _clock = RegExp(r'(\d{1,2}):(\d{2})');
 final _korean = RegExp(r'(오전|오후|아침|저녁|밤|낮)?\s?(\d{1,2})시(?:\s?(반|\d{1,2}분))?');
 final _range = RegExp(r'\s*(?:~|-|–|부터)\s*');
@@ -84,18 +98,21 @@ Capture parseCapture(String line, {required DateTime today, List<(String, String
   }
 
   var day = base;
+  var dated = false;
   final rel = _relativeDay.firstMatch(rest);
   if (rel != null) {
+    dated = true;
     day = DateTime(base.year, base.month, base.day + const {'오늘': 0, '내일': 1, '모레': 2}[rel.group(2)]!);
     rest = _cut(rest, rel.start, rel.end);
   } else {
     final wd = _weekday.firstMatch(rest);
     if (wd != null) {
-      final target = _weekdays.indexOf(wd.group(3)!) + 1;
-      if (wd.group(2) != null) {
-        // 다음 주 X요일: 다음 주 월요일부터 세요.
-        final nextMonday = DateTime(base.year, base.month, base.day + 8 - base.weekday);
-        day = DateTime(nextMonday.year, nextMonday.month, nextMonday.day + target - 1);
+      dated = true;
+      final target = _weekdays.indexOf(wd.group(4)!) + 1;
+      if (wd.group(3) != null) {
+        // 다음 주 X요일: 다음 주 월요일부터 세요. 이번 주 X요일: 이번 주 그 요일(지났어도).
+        final monday = DateTime(base.year, base.month, base.day + 1 - base.weekday + (wd.group(3) == '다음' ? 7 : 0));
+        day = DateTime(monday.year, monday.month, monday.day + target - 1);
       } else {
         day = DateTime(base.year, base.month, base.day + (target - base.weekday) % 7);
       }
@@ -103,9 +120,21 @@ Capture parseCapture(String line, {required DateTime today, List<(String, String
     }
   }
 
+  // "이번 주 · 다음 주"(요일 없이): 그 주 월요일에 날짜 없는 할 일로.
+  var week = false;
+  if (!dated) {
+    final w = _week.firstMatch(rest);
+    if (w != null) {
+      final monday = DateTime(base.year, base.month, base.day - base.weekday + 1);
+      day = w.group(2) == '다음' ? DateTime(monday.year, monday.month, monday.day + 7) : monday;
+      week = true;
+      rest = _cut(rest, w.start, w.end);
+    }
+  }
+
   DateTime? start;
   DateTime? end;
-  final first = _time(rest, 0);
+  final first = week ? null : _time(rest, 0);
   if (first != null) {
     final (h, m, matchStart, matchEnd, meridiem) = first;
     start = DateTime(day.year, day.month, day.day, h, m);
@@ -143,6 +172,7 @@ Capture parseCapture(String line, {required DateTime today, List<(String, String
     start: start,
     end: end,
     subjectId: subjectId,
+    week: week,
   );
 }
 

@@ -41,6 +41,9 @@ void main() {
     expect(p('다음 주 수요일 면접').day, d(9));
     expect(p('다음주 월요일 면접').day, d(7));
     expect(p('다음 주 수요일 면접').text, '면접');
+    // "이번 주"를 붙이면 이번 주 그 요일이에요(지난 요일이어도). 그 말은 제목에서 빠져요.
+    expect((p('이번 주 금요일 3시 회의').day, p('이번 주 금요일 3시 회의').text), (d(4), '회의'));
+    expect(p('이번주 월요일 회고 정리').day, DateTime(2026, 11, 30));
   });
 
   test('시각: 오전·오후 없이 1~6시는 오후, "반"은 30분, "에"는 빼요', () {
@@ -76,5 +79,21 @@ void main() {
     expect(p('행정법 기출 2회독', subjects: subjects).subjectId, 'law');
     expect(p('내일 영어 단어', subjects: subjects).subjectId, 'eng');
     expect(p('국어 문법', subjects: subjects).subjectId, isNull);
+  });
+
+  test('"이번 주 · 다음 주"만 적으면 그 주의 날짜 없는 할 일이에요(그 주 월요일에 묶어요)', () {
+    final a = p('이번 주 장보기');
+    expect((a.week, a.day, a.text, a.start), (true, DateTime(2026, 11, 30), '장보기', null));
+    final b = p('다음주 보고서 초안');
+    expect((b.week, b.day, b.text), (true, DateTime(2026, 12, 7), '보고서 초안'));
+    // 요일 · 날짜를 함께 적으면 그날이에요.
+    final c = p('다음 주 금요일 보고서');
+    expect((c.week, c.day, c.text), (false, DateTime(2026, 12, 11), '보고서'));
+    expect(p('내일 이번 주 마감 확인').week, isFalse);
+    // 이번 주 할 일은 시각을 읽지 않아요(날을 정하지 않은 일이라서).
+    final t = p('이번 주 3시 회의 자료');
+    expect((t.week, t.start, t.text), (true, null, '3시 회의 자료'));
+    // 낱말 속의 "주"는 건드리지 않아요.
+    expect(p('이번주말 대청소').week, isFalse);
   });
 }

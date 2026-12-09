@@ -86,13 +86,14 @@ Future<void> replanNow(BuildContext context, HomeController c) async {
   showNotice(context, message, undo: () => c.undoMoves(moves));
 }
 
-/// 빠르게 적기 창.
-Future<void> openCapture(BuildContext context, HomeController c, DateTime day) {
+/// 빠르게 적기 창. [initialText]를 채워서 열 수 있어요(예: "이번 주 ").
+Future<void> openCapture(BuildContext context, HomeController c, DateTime day, {String initialText = ''}) {
   return showCaptureSheet(
     context,
     subjects: c.data.subjects,
     day: day,
     now: c.data.now,
+    initialText: initialText,
     onSave: (capture, kind, subjectId) => c.saveCapture(capture, kind: kind, subjectId: subjectId),
   );
 }

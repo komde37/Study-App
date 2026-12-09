@@ -66,7 +66,10 @@ enum TaskState {
   held('hold'),
 
   /// 제외(–): 하지 않기로 했어요. 그날 회고에 줄 그어 남고, 시간표 · 알림에서 빠져요.
-  dropped('drop');
+  dropped('drop'),
+
+  /// 이번 주 할 일: 날을 정하지 않은 그 주의 일([StudyTask.day]는 그 주 월요일). 캘린더 탭 "이번 주 할 일"에 있어요.
+  week('week');
 
   const TaskState(this.stored);
 

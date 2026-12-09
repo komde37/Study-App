@@ -20,17 +20,27 @@ Future<void> showCaptureSheet(
   required DateTime day,
   required DateTime now,
   required SaveCapture onSave,
+  String initialText = '',
 }) {
   return showAppSheet<void>(
     context,
     title: '빠르게 적기',
-    builder: (_) => _CaptureForm(subjects: subjects, day: day, now: now, onSave: onSave),
+    builder: (_) => _CaptureForm(subjects: subjects, day: day, now: now, onSave: onSave, initialText: initialText),
   );
 }
 
 class _CaptureForm extends StatefulWidget {
-  const _CaptureForm({required this.subjects, required this.day, required this.now, required this.onSave});
+  const _CaptureForm({
+    required this.subjects,
+    required this.day,
+    required this.now,
+    required this.onSave,
+    this.initialText = '',
+  });
   final List<Subject> subjects;
+
+  /// 처음 채워 둘 글(예: 캘린더 탭 "이번 주 할 일 추가"는 "이번 주 ").
+  final String initialText;
 
   /// 날짜 말이 없을 때의 날(고른 날).
   final DateTime day;
@@ -42,7 +52,7 @@ class _CaptureForm extends StatefulWidget {
 }
 
 class _CaptureFormState extends State<_CaptureForm> {
-  final _text = TextEditingController();
+  late final _text = TextEditingController(text: widget.initialText);
   final _focus = FocusNode();
   CaptureKind _kind = CaptureKind.task;
 
@@ -77,7 +87,8 @@ class _CaptureFormState extends State<_CaptureForm> {
     setState(() => _saving = true);
     try {
       await widget.onSave(c, kind, kind == CaptureKind.task ? _subjectOf(c) : null);
-      _text.clear();
+      // "이번 주 "처럼 채워 두고 연 창이면 다음 줄도 같은 말로 시작해요.
+      _text.text = widget.initialText;
       setState(() {
         _saved++;
         _last = '${kind.mark} ${c.text}';
@@ -96,7 +107,15 @@ class _CaptureFormState extends State<_CaptureForm> {
     final day = Fmt.dayName(c.day, DateTime(widget.now.year, widget.now.month, widget.now.day));
     final start = c.start;
     final end = c.end;
-    if (start != null) {
+    final thisWeek = DateTime(widget.now.year, widget.now.month, widget.now.day - widget.now.weekday + 1);
+    if (c.week && kind == CaptureKind.task) {
+      final week = c.day == thisWeek
+          ? '이번 주'
+          : c.day == DateTime(thisWeek.year, thisWeek.month, thisWeek.day + 7)
+          ? '다음 주'
+          : '${c.day.month}월 ${c.day.day}일 주';
+      parts.add('$week · 날짜 없이');
+    } else if (start != null) {
       parts.add('$day ${Fmt.time(start)}${end != null ? '–${Fmt.time(end)}' : ''}');
     } else if (kind == CaptureKind.task || kind == CaptureKind.event || c.day != widget.day) {
       parts.add('$day · 시간 없이');

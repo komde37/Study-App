@@ -88,6 +88,36 @@ void main() {
     expect(s.dropped, isEmpty);
   });
 
+  test('이번 주 할 일: 이번 주 · 다음 주 것과 지난주까지 못 한 것을 읽고, 알림 목록에는 없어요(다른 폰에도 가요)', () async {
+    final server = FakeSyncRemote();
+    final a = AppDatabase(NativeDatabase.memory());
+    final b = AppDatabase(NativeDatabase.memory());
+    addTearDown(a.close);
+    addTearDown(b.close);
+    final repoA = StudyRepository(a, clock: () => now);
+    final mon = DateTime(2026, 12, 7);
+    final nextMon = DateTime(2026, 12, 14);
+    await repoA.addTask(title: '은행 서류', day: mon, state: TaskState.week);
+    await repoA.addTask(title: '여행 짐', day: nextMon, state: TaskState.week);
+    await repoA.addTask(title: '이력서', day: DateTime(2026, 11, 23), state: TaskState.week);
+    final done = await repoA.addTask(title: '세탁소', day: DateTime(2026, 11, 30), state: TaskState.week);
+    await repoA.setTaskDone(done, true);
+    // 3주 뒤 것은 아직 안 읽어요.
+    await repoA.addTask(title: '먼 일', day: DateTime(2026, 12, 21), state: TaskState.week);
+
+    var s = await repoA.load(now);
+    expect(s.weekTasks.map((t) => t.title), ['은행 서류', '여행 짐', '이력서']);
+    expect(s.weekTasks.every((t) => t.state == TaskState.week && t.start == null), isTrue);
+    expect(s.tasks, isEmpty);
+    expect(await repoA.tasksBetween(DateTime(2026, 11, 1), DateTime(2026, 12, 31)), isEmpty);
+
+    await SyncEngine(a, server, clock: () => now).sync(userId: 'user-1');
+    expect(server.tables['tasks']!.values.map((r) => r['state']).toSet(), {'week'});
+    await SyncEngine(b, server, clock: () => now).sync(userId: 'user-1');
+    s = await StudyRepository(b, clock: () => now).load(now);
+    expect(s.weekTasks.map((t) => t.title), ['은행 서류', '여행 짐', '이력서']);
+  });
+
   test('모르는 상태(새 판 앱이 쓴 것)는 진행 중으로 받아요', () async {
     final server = FakeSyncRemote();
     final db = AppDatabase(NativeDatabase.memory());
