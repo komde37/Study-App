@@ -65,7 +65,7 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>NSHealthShareUsageDescription</key>
-	<string>수면, 운동, 걸음, 심박 변이 기록을 내 평소와 비교해서 오늘 공부량과 할 일을 맞춰 드려요.</string>
+	<string>수면, 운동, 걸음, 심박 변이 기록을 내 평소와 비교해서 오늘 컨디션을 보여 주고, 지금 할 일 고르기에 써요.</string>
 	<key>NSCalendarsUsageDescription</key>
 	<string>캘린더 일정을 할 일과 함께 보여 주고, 일정이 옮겨지면 붙여 둔 할 일도 옮길지 물어봐요. 일정을 고치지는 않아요.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>

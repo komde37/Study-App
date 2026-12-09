@@ -773,7 +773,7 @@ class _AmbientScopeState extends State<AmbientScope> with WidgetsBindingObserver
   }
 }
 
-/// 숨 쉬듯 천천히 밝아졌다 어두워지는 점("공부 중", "집중 중" 표시).
+/// 숨 쉬듯 천천히 밝아졌다 어두워지는 점("집중 중" 표시).
 /// 테스트와 "동작 줄이기"에서는 멈춘 채 보여요.
 class Pulse extends StatefulWidget {
   const Pulse({super.key, required this.color, this.size = 8});

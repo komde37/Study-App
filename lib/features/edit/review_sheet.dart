@@ -134,7 +134,7 @@ class _ReviewFormState extends State<_ReviewForm> {
         const FieldLabel('한 줄 회고'),
         AppTextField(
           controller: _text,
-          hint: '예: 오후엔 졸려서 판례를 못 함, 내일은 아침에',
+          hint: '예: 오후 회의가 길어져 보고서를 못 함, 내일은 아침에',
           maxLength: 200,
           onSubmitted: (_) => _save(),
         ),

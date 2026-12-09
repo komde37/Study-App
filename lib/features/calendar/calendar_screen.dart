@@ -173,7 +173,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       CaptureBar(onTap: () => openCapture(context, c, day)),
                       const SizedBox(height: AppSpace.section),
                       _DayBar(
-                        title: '$dayName 시간표',
+                        title: '$dayName 일정',
                         detail: [
                           if (!dayName.contains('월 ')) '${day.month}월 ${day.day}일',
                           Fmt.weekday(day),

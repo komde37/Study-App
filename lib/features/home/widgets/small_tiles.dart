@@ -111,13 +111,15 @@ class HealthTile extends StatelessWidget {
   }
 }
 
-/// 과목 작은 타일: 과목 색 바탕, 오늘 진행 링. 누르면 "오늘 일정"을 그 과목으로 거르기.
+/// 분류 작은 타일: 분류 색 바탕, 오늘 진행 링. 하루 집중 목표가 없는 분류([progress]가 null)는
+/// 다 찬 링(100) 대신 오늘 잰 시간만 보여요.
 class SubjectTile extends StatelessWidget {
   const SubjectTile({
     super.key,
     required this.size,
     required this.subject,
     required this.progress,
+    this.minutes = 0,
     required this.selected,
     required this.onTap,
     this.onLongPress,
@@ -126,7 +128,12 @@ class SubjectTile extends StatelessWidget {
 
   final double size;
   final Subject subject;
-  final double progress;
+
+  /// 오늘 목표 대비(0~1). 목표가 없으면 null.
+  final double? progress;
+
+  /// 오늘 이 분류로 잰 분.
+  final int minutes;
   final bool selected;
   final VoidCallback onTap;
 
@@ -138,7 +145,8 @@ class SubjectTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pct = (progress * 100).round();
+    final p = progress;
+    final pct = p == null ? null : (p * 100).round();
     final ring = (size * 0.52).clamp(36.0, 48.0);
     return SquareTile(
       size: size,
@@ -149,18 +157,31 @@ class SubjectTile extends StatelessWidget {
       onLongPress: onLongPress,
       selected: selected,
       borderColor: selected ? subject.palette.main : null,
-      semanticLabel: '${subject.name} 오늘 $pct%, $actionLabel',
+      semanticLabel: pct == null
+          ? '${subject.name} 오늘 ${Fmt.duration(minutes.toDouble())} 집중, 목표 없음, $actionLabel'
+          : '${subject.name} 오늘 $pct%, $actionLabel',
       child: ExcludeSemantics(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
             ProgressRing(
               size: ring,
-              value: progress,
+              value: p ?? 0,
               strokeWidth: 5,
               color: subject.palette.main,
               trackColor: AppColors.background,
-              child: Text('$pct', style: AppType.number(12)),
+              // 목표가 없으면 몇 %가 아니라 오늘 집중한 시간(예: 0:42)을 보여줘요. 큰 글씨에서도 링 안에 들어가게 줄여요.
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    pct == null ? Fmt.hoursMinutes(minutes.toDouble()) : '$pct',
+                    style: AppType.number(12),
+                    maxLines: 1,
+                  ),
+                ),
+              ),
             ),
             Text(
               subject.name,

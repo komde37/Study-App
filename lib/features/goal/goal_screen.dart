@@ -323,7 +323,9 @@ class _DailyGoalTile extends StatelessWidget {
               child: Swap(
                 value: base,
                 alignment: Alignment.centerLeft,
-                child: Text(Fmt.hoursMinutes(base.toDouble()), style: AppType.number(34)),
+                child: base == 0
+                    ? Text('없음', style: AppType.text(30, weight: FontWeight.w800))
+                    : Text(Fmt.hoursMinutes(base.toDouble()), style: AppType.number(34)),
               ),
             ),
             const SizedBox(height: 4),

@@ -71,7 +71,7 @@ void main() {
       expect(find.text('11월 28일 토요일'), findsOneWidget);
 
       await goTo(tester, '캘린더');
-      expect(find.text('오늘 시간표'), findsOneWidget);
+      expect(find.text('오늘 일정'), findsOneWidget);
       expect(find.text('학원 수업'), findsOneWidget);
       expect(find.text('기출 2회독'), findsOneWidget);
       expect(find.text('시간 없이'), findsOneWidget);
@@ -173,7 +173,7 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel(RegExp('^11월 29일 일요일')));
     await tester.pumpAndSettle();
-    expect(find.text('내일 시간표'), findsOneWidget);
+    expect(find.text('내일 일정'), findsOneWidget);
     expect(find.text('학원 수업'), findsNothing);
 
     await tester.tap(find.bySemanticsLabel('할 일 추가'));
@@ -201,7 +201,7 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('다음 주 보기'));
     await tester.pumpAndSettle();
-    expect(find.text('11월 30일 시간표'), findsOneWidget, reason: '다음 주 월요일을 골라요');
+    expect(find.text('11월 30일 일정'), findsOneWidget, reason: '다음 주 월요일을 골라요');
     await tester.tap(find.bySemanticsLabel(RegExp('^12월 1일 화요일')));
     await tester.pumpAndSettle();
     expect(find.text('모의고사'), findsOneWidget);
@@ -218,7 +218,7 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('이번 주 보기'));
     await tester.pumpAndSettle();
-    expect(find.text('오늘 시간표'), findsOneWidget);
+    expect(find.text('오늘 일정'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -333,7 +333,7 @@ void main() {
     expect(find.text('오늘 일정'), findsOneWidget);
     expect(find.text('일요일 모의고사'), findsWidgets);
     await goTo(tester, '캘린더');
-    expect(find.text('오늘 시간표'), findsOneWidget);
+    expect(find.text('오늘 일정'), findsOneWidget);
   });
 
   testWidgets('홈의 오늘 일정은 끝난 일정을 빼고 남은 것만, 캘린더 탭은 하루 전체를 보여요', (tester) async {

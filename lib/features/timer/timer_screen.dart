@@ -111,9 +111,10 @@ class TimerScreen extends StatelessWidget {
                                 session: running,
                                 subject: data.subjectOrNull(running.subjectId),
                                 task: todayTasks.where((t) => t.id == running.taskId).firstOrNull,
-                                subjectProgress: data.subjectOrNull(running.subjectId) == null
-                                    ? 0
-                                    : data.progressOf(running.subjectId),
+                                subjectProgress: switch (data.subjectOrNull(running.subjectId)) {
+                                  final s? when data.todayGoalOf(s) > 0 => data.progressOf(s.id),
+                                  _ => null,
+                                },
                                 clock: c.clock,
                                 onStop: c.stopTimer,
                                 onDone: running.taskId == null
@@ -150,7 +151,8 @@ class TimerScreen extends StatelessWidget {
                           SubjectTile(
                             size: grid.small,
                             subject: s,
-                            progress: data.progressOf(s.id),
+                            progress: data.todayGoalOf(s) > 0 ? data.progressOf(s.id) : null,
+                            minutes: data.studiedMinutes[s.id] ?? 0,
                             selected: running?.subjectId == s.id,
                             actionLabel: running?.subjectId == s.id ? '타이머 멈추기' : '타이머 시작',
                             onTap: () => running?.subjectId == s.id ? c.stopTimer() : c.startTimer(subjectId: s.id),
@@ -195,7 +197,7 @@ class _RunningHero extends StatefulWidget {
     required this.session,
     required this.subject,
     required this.task,
-    required this.subjectProgress,
+    this.subjectProgress,
     required this.clock,
     required this.onStop,
     this.onDone,
@@ -205,7 +207,9 @@ class _RunningHero extends StatefulWidget {
   final StudySession session;
   final Subject? subject;
   final StudyTask? task;
-  final double subjectProgress;
+
+  /// 분류의 오늘 목표 진행률. 분류가 없거나 목표를 정하지 않았으면 null(링은 비워 두고 목표 이야기를 하지 않아요).
+  final double? subjectProgress;
   final DateTime Function() clock;
   final VoidCallback onStop;
 
@@ -279,11 +283,14 @@ class _RunningHeroState extends State<_RunningHero> {
               ),
               const Spacer(),
               Semantics(
-                label: '${s?.name ?? '집중'} 타이머 $text, 오늘 분류 목표 ${(widget.subjectProgress * 100).round()}%',
+                label: switch (widget.subjectProgress) {
+                  final p? => '${s?.name ?? '집중'} 타이머 $text, 오늘 분류 목표 ${(p * 100).round()}%',
+                  null => '${s?.name ?? '집중'} 타이머 $text',
+                },
                 excludeSemantics: true,
                 child: ProgressRing(
                   size: ring,
-                  value: widget.subjectProgress,
+                  value: widget.subjectProgress ?? 0,
                   color: s == null ? AppColors.onStrong : s.palette.tint,
                   trackColor: AppColors.trackOnStrong,
                   strokeWidth: 10,

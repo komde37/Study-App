@@ -130,7 +130,7 @@ void main() {
     await g.up();
     await tester.pumpAndSettle();
     expect(pages(tester).page, 1);
-    expect(find.text('오늘 시간표'), findsOneWidget);
+    expect(find.text('오늘 일정'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -128,7 +128,7 @@ class AppTextField extends StatelessWidget {
   }
 }
 
-/// 이름표가 붙은 한 묶음(예: "과목", "시간").
+/// 이름표가 붙은 한 묶음(예: "분류", "시간").
 class FieldLabel extends StatelessWidget {
   const FieldLabel(this.text, {super.key});
   final String text;

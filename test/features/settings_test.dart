@@ -39,6 +39,7 @@ void main() {
     expect(find.text('분류'), findsOneWidget);
     expect(find.bySemanticsLabel('다가오는 날 정하기'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('^하루 집중 목표 없음')), findsOneWidget);
+    expect(find.text('없음'), findsOneWidget);
     expect(find.text('컨디션 제안'), findsNothing);
     expect(find.textContaining('공부'), findsNothing);
     expect(find.textContaining('시험'), findsNothing);
@@ -61,7 +62,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('오늘 집중'), findsOneWidget);
     expect(find.text('목표 없음'), findsOneWidget);
+    // 목표 없는 분류는 다 찬 링(100%)이 아니라 오늘 잰 시간을 보여요.
+    expect(find.bySemanticsLabel('업무 오늘 0분 집중, 목표 없음, 타이머 시작'), findsOneWidget);
+    expect(find.text('100'), findsNothing);
     expect(find.textContaining('공부'), findsNothing);
+
+    // 목표 없는 분류로 재는 동안에도 "목표 100%"라고 하지 않아요.
+    await tester.tap(find.bySemanticsLabel('업무 오늘 0분 집중, 목표 없음, 타이머 시작'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.bySemanticsLabel(RegExp(r'^업무 타이머 [0-9:]+$')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('목표 [0-9]+%')), findsNothing);
+    await tester.tap(find.bySemanticsLabel('업무 오늘 0분 집중, 목표 없음, 타이머 멈추기'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(c.studyState.running, isNull);
     expect(tester.takeException(), isNull);
     handle.dispose();
   });

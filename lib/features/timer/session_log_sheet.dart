@@ -52,7 +52,7 @@ class _SessionLogState extends State<_SessionLog> {
             ),
           );
         }
-        // 합계는 오늘 몫만 세요(자정 앞부분은 어제 공부라서). 타이머 화면의 "오늘 공부"와 맞아요.
+        // 합계는 오늘 몫만 세요(자정 앞부분은 어제 집중이라서). 타이머 화면의 "오늘 집중"과 맞아요.
         final today = c.data.today;
         final tomorrow = DateTime(today.year, today.month, today.day + 1);
         final total = sessions.fold<double>(0, (sum, s) => sum + s.minutesWithin(today, tomorrow, s.end!));
