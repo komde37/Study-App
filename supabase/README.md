@@ -10,6 +10,7 @@
 | `migrations/20261210000000_optional_category.sql` | 3차: 할 일과 타이머 기록의 분류(subject_id)를 비워도 돼요(범용 일정 앱) |
 | `migrations/20261211000000_task_state.sql` | 3차: 할 일 상태(tasks.state: 'hold' 보류 · 'drop' 제외 · 'week' 이번 주 할 일, 하루 회고의 불렛저널 옮기기와 날을 정하지 않은 그 주의 일) |
 | `migrations/20261212000000_week_review.sql` | 3차: 빠른 기록 종류에 주간 회고('weekReview', 한 주에 한 줄, day는 그 주 월요일) |
+| `migrations/20261213000000_habits.sql` | 3차: 빠른 기록 종류에 습관('habit')과 습관을 한 날('habitCheck', 해빗 트래커) |
 | `functions/now-reason/` | 홈의 "AI로 쓰기". 로그인 확인 → 하루 횟수 → Claude API(Claude Haiku 5.5) → 문장 검사 |
 | `functions/delete-account/` | 계정 화면의 "계정 삭제". 부른 사람의 계정과 서버 기록을 지워요 |
 | `tests/` | DB 규칙 테스트(Postgres로 돌려요) |

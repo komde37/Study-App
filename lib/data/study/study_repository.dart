@@ -174,7 +174,9 @@ class StudyRepository {
               ..where(
                 (t) =>
                     t.day.isBetweenValues(dayKey(weekStart), dayKey(weekEnd)) |
-                    (t.kind.equals(NoteKind.weekReview.name) & t.day.equals(dayKey(lastWeek))),
+                    (t.kind.equals(NoteKind.weekReview.name) & t.day.equals(dayKey(lastWeek))) |
+                    // 습관은 만든 날과 상관없이 늘 읽어요(한 날 기록은 이번 주 · 다음 주 것만).
+                    t.kind.equals(NoteKind.habit.name),
               )
               ..orderBy([(t) => OrderingTerm(expression: t.createdAt)]))
             .get();
@@ -556,6 +558,42 @@ class StudyRepository {
             day: dayKey(day),
             kind: kind.name,
             body: text,
+            createdAt: DateTime.now(),
+            updatedAt: Value(stamp),
+            dirty: const Value(true),
+          ),
+        );
+  }
+
+  // 습관(해빗 트래커): 빠른 기록 표에 종류 habit · habitCheck로 적어요(DB 판을 올리지 않아요).
+
+  /// 습관을 더해요. [today]는 만든 날로 남아요.
+  Future<String> addHabit(String name, DateTime today) => addNote(kind: NoteKind.habit, day: today, body: name);
+
+  /// 습관과 그 습관을 한 날 기록을 모두 지워요(다른 폰에서도).
+  Future<void> deleteHabit(String id) => _db.transaction(() async {
+    final checks = await (_db.select(
+      _db.notes,
+    )..where((t) => t.kind.equals(NoteKind.habitCheck.name) & t.body.equals(id))).get();
+    for (final c in checks) {
+      await deleteNote(c.id);
+    }
+    await deleteNote(id);
+  });
+
+  /// [habitId] 습관을 [day]에 했다고(또는 안 했다고) 적어요.
+  Future<void> setHabitDone(String habitId, DateTime day, bool done) async {
+    final id = Note.habitCheckId(habitId, dayKey(day));
+    if (!done) return deleteNote(id);
+    final stamp = await _stamp();
+    await _db
+        .into(_db.notes)
+        .insertOnConflictUpdate(
+          NotesCompanion.insert(
+            id: id,
+            day: dayKey(day),
+            kind: NoteKind.habitCheck.name,
+            body: habitId,
             createdAt: DateTime.now(),
             updatedAt: Value(stamp),
             dirty: const Value(true),

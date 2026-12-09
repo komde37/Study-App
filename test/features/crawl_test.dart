@@ -106,6 +106,13 @@ void main() {
         DateTime(2026, 11, 23),
         '수요일 출장으로 운동을 못 함, 다음 주는 아침에 하고 저녁에는 보고서를 마무리하기로 해요. 아주 긴 주간 회고 한 줄!',
       );
+      // 습관(이름 30자)과 한 날.
+      for (var i = 0; i < 3; i++) {
+        final h = await repo.addHabit('아침 일어나서 물 한 잔 마시고 스트레칭 십분 하기 $i', DateTime(2026, 11, 1));
+        for (var d = 23; d <= 28; d += 1 + i) {
+          await repo.setHabitDone(h, DateTime(2026, 11, d), true);
+        }
+      }
       // 이번 주 할 일(지난주에서 넘어온 것 포함)과 다음 주 할 일도 긴 제목으로.
       for (final (i, day) in [DateTime(2026, 11, 23), DateTime(2026, 11, 16), DateTime(2026, 11, 30)].indexed) {
         await repo.addTask(

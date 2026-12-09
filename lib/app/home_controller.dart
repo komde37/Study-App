@@ -477,6 +477,26 @@ class HomeController extends ChangeNotifier {
 
   Future<void> setWeekReview(DateTime weekStart, String text) => _change(() => study.setWeekReview(weekStart, text));
 
+  // 습관(해빗 트래커)
+
+  Future<void> addHabit(String name) async {
+    if (name.trim().isEmpty) return;
+    await _change(() => study.addHabit(name.trim(), data.today));
+  }
+
+  Future<void> renameHabit(Note habit, String name) async {
+    if (name.trim().isEmpty) return;
+    await _change(() => study.updateNote(Note(id: habit.id, day: habit.day, kind: NoteKind.habit, body: name.trim())));
+  }
+
+  Future<void> deleteHabit(String id) => _change(() => study.deleteHabit(id));
+
+  /// 습관 칸 누르기: 그날 했다고 표시하거나 지워요. 아직 오지 않은 날은 그대로예요.
+  Future<void> toggleHabit(String habitId, DateTime day) async {
+    if (day.isAfter(data.today)) return;
+    await _change(() => study.setHabitDone(habitId, day, !data.habitDone(habitId, day)));
+  }
+
   /// 보류(<): 날짜를 정하지 않고 보류함에 넣어요. 시간표 · 알림 · 지금 할 일에서 빠져요.
   Future<void> holdTask(String id) async {
     final t = _anyTask(id);

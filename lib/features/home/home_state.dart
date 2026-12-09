@@ -209,7 +209,7 @@ class HomeViewData {
     final d = DateTime(day.year, day.month, day.day);
     return [
       for (final n in notes)
-        if (n.day == d && !n.kind.isReview && n.asEvent == null) n,
+        if (n.day == d && n.kind.isEntry && n.asEvent == null) n,
     ];
   }
 
@@ -217,6 +217,18 @@ class HomeViewData {
   Note? reviewOn(DateTime day) {
     final d = DateTime(day.year, day.month, day.day);
     return notes.where((n) => n.kind == NoteKind.review && n.day == d).firstOrNull;
+  }
+
+  /// 습관(해빗 트래커), 만든 순서대로.
+  List<Note> get habits => [
+    for (final n in notes)
+      if (n.kind == NoteKind.habit) n,
+  ];
+
+  /// [habitId] 습관을 [day]에 했는지(이번 주 · 다음 주).
+  bool habitDone(String habitId, DateTime day) {
+    final d = DateTime(day.year, day.month, day.day);
+    return notes.any((n) => n.kind == NoteKind.habitCheck && n.body == habitId && n.day == d);
   }
 
   /// [weekStart](월요일) 주의 주간 회고. 이번 주 · 다음 주와 지난주 것을 읽어 둬요.

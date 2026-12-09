@@ -9,10 +9,12 @@ import '../../design/widgets/screen_parts.dart';
 import '../../design/widgets/sheet.dart';
 import '../../domain/format.dart';
 import '../../domain/models.dart';
+import '../edit/habit_sheet.dart';
 import '../edit/task_sheet.dart';
 import '../home/widgets/week_strip.dart';
 import 'day_actions.dart';
 import 'day_timeline.dart';
+import 'habit_box.dart';
 
 /// 캘린더 탭: 이번 주에서 하루를 골라 휴대폰 캘린더 일정과 할 일을 시간순 타일로 보고, 할 일을 더하거나 고쳐요.
 class CalendarScreen extends StatefulWidget {
@@ -70,6 +72,23 @@ class _CalendarScreenState extends State<CalendarScreen> {
       now: data.now,
     );
     if (r is Saved<TaskDraft>) await _c.saveTask(day: day, draft: r.value);
+  }
+
+  Future<void> _addHabit() async {
+    final r = await showHabitSheet(context);
+    if (r case Saved(:final value)) await _c.addHabit(value);
+  }
+
+  Future<void> _editHabit(Note habit) async {
+    final r = await showHabitSheet(context, initial: habit);
+    switch (r) {
+      case Saved(:final value):
+        await _c.renameHabit(habit, value);
+      case Deleted():
+        await _c.deleteHabit(habit.id);
+      case null:
+        break;
+    }
   }
 
   /// 보류함 · 이번 주 할 일을 꺼낼 날: 고른 날(지난날을 골랐으면 오늘).
@@ -315,6 +334,26 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           },
                           onTap: () => openWeekReview(context, c, _weekStart),
                         ),
+                      ],
+                      // 습관(해빗 트래커)은 이번 주를 볼 때만. 아직 없으면 더하기 한 줄만 보여요.
+                      if (_week == 0) ...[
+                        const SizedBox(height: AppSpace.section),
+                        if (data.habits.isEmpty)
+                          SlimAction(
+                            icon: Icons.check_circle_outline_rounded,
+                            label: '습관 더하기 · 요일마다 한 날을 표시해요',
+                            onTap: _addHabit,
+                          )
+                        else
+                          HabitBox(
+                            habits: data.habits,
+                            weekStart: _weekStart,
+                            today: data.today,
+                            isDone: data.habitDone,
+                            onToggle: (h, d) => c.toggleHabit(h.id, d),
+                            onEdit: _editHabit,
+                            onAdd: _addHabit,
+                          ),
                       ],
                       if (_week == 0 && data.movedThisWeek.isNotEmpty) ...[
                         const SizedBox(height: AppSpace.section),

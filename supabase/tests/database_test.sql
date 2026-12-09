@@ -176,6 +176,11 @@ values ('11111111-1111-1111-1111-111111111111', 'weekreview.2026-11-30', '2026-1
         '수요일 출장으로 운동을 못 함', 1, 1);
 select pg_temp.check((select kind = 'weekReview' from public.notes where id = 'weekreview.2026-11-30'),
   '주간 회고가 올라가요');
+insert into public.notes (user_id, id, day, kind, body, created_ms, updated_at)
+values ('11111111-1111-1111-1111-111111111111', 'h1', '2026-12-01', 'habit', '30분 걷기', 1, 1),
+       ('11111111-1111-1111-1111-111111111111', 'hc.2026-12-02.h1', '2026-12-02', 'habitCheck', 'h1', 1, 1);
+select pg_temp.check((select count(*) = 2 from public.notes where kind in ('habit', 'habitCheck')),
+  '습관과 한 날이 올라가요');
 
 -- 사용자2는 사용자1의 줄을 보지도 고치지도 못해요.
 set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';

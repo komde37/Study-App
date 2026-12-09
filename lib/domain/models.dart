@@ -203,10 +203,19 @@ enum NoteKind {
   review('', '회고'),
 
   /// 주간 회고. 한 주에 하나이고, day는 그 주 월요일이에요.
-  weekReview('', '주간 회고');
+  weekReview('', '주간 회고'),
+
+  /// 습관(해빗 트래커의 한 줄). body는 이름, day는 만든 날이에요.
+  habit('', '습관'),
+
+  /// 습관을 한 날. body는 습관 ID, day는 한 날이에요. ID가 [Note.habitCheckId]로 정해져서 두 폰에서 같은 칸은 하나로 모여요.
+  habitCheck('', '습관 한 날');
 
   /// 회고(하루 · 주간)는 시간표 · 메모 목록에 나오지 않아요.
   bool get isReview => this == review || this == weekReview;
+
+  /// 시간표 아래 "메모"에 보이는 종류(메모 · 생각 · 시각 없이 적은 일정).
+  bool get isEntry => this == event || this == note || this == idea;
 
   const NoteKind(this.mark, this.label);
   final String mark;
@@ -242,6 +251,9 @@ class Note {
 
   /// 주간 회고 기록의 ID([weekKey]는 그 주 월요일). 두 폰에서 적어도 한 줄로 모여요.
   static String weekReviewId(String weekKey) => 'weekreview.$weekKey';
+
+  /// 습관을 한 날 기록의 ID(서버 ID 길이 40자 안).
+  static String habitCheckId(String habitId, String dayKey) => 'hc.$dayKey.$habitId';
 }
 
 /// 휴대폰 캘린더의 일정 하나. 반복 일정은 회차마다 하나씩이에요.
