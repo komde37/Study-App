@@ -113,7 +113,7 @@ class GoalScreen extends StatelessWidget {
                         ),
                       ],
                     ),
-                    SectionLabel(base == 0 ? '과목별 하루 목표' : '과목별 하루 목표 · 합계 ${Fmt.hoursMinutes(base.toDouble())}'),
+                    SectionLabel(base == 0 ? '분류별 하루 집중 목표' : '분류별 하루 집중 목표 · 합계 ${Fmt.hoursMinutes(base.toDouble())}'),
                     TileWrap(
                       perRow: 4,
                       slot: grid.small,
@@ -125,7 +125,7 @@ class GoalScreen extends StatelessWidget {
                             share: base == 0 ? 0 : s.dailyGoalMinutes / base,
                             onTap: () => _editSubject(context, s),
                           ),
-                        AddTile(size: grid.small, label: '과목 추가', onTap: () => _addSubject(context)),
+                        AddTile(size: grid.small, label: '분류 추가', onTap: () => _addSubject(context)),
                       ],
                     ),
                     const SectionLabel('포인트 색'),
@@ -284,9 +284,9 @@ class _DailyGoalTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final diff = today - base;
     final note = base == 0
-        ? '과목마다 목표를 정하면 더해져요'
+        ? '분류마다 목표를 정하면 더해져요'
         : diff == 0
-        ? '과목 목표를 더한 값'
+        ? '분류 목표를 더한 값'
         : '오늘은 ${Fmt.hoursMinutes(today.toDouble())} (${diff > 0 ? '+' : '−'}${Fmt.duration(diff.abs().toDouble())})';
     return SquareTile(
       size: size,

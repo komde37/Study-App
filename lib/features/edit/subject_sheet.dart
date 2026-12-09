@@ -13,15 +13,16 @@ class SubjectDraft {
   final int dailyGoalMinutes;
 }
 
-/// 하루 목표는 30분 단위로 0분~10시간.
+/// 하루 집중 목표는 30분 단위로 0분(목표 없음)~10시간. 고를 때만 정해요.
 const goalStep = 30;
 const maxGoalMinutes = 600;
 
-/// 과목 추가·고치기. 지우기는 두 번 눌러야 해요(안 한 할 일도 같이 지워져서).
+/// 분류(업무 · 개인 · 운동 · 공부처럼 할 일을 묶는 이름과 색) 추가 · 고치기.
+/// 지워도 할 일은 "분류 없음"으로 남아요. 그래도 실수로 지우지 않게 두 번 눌러요.
 Future<SheetResult<SubjectDraft>?> showSubjectSheet(BuildContext context, {Subject? initial, int nextPalette = 0}) {
   return showAppSheet<SheetResult<SubjectDraft>>(
     context,
-    title: initial == null ? '과목 추가' : '과목 고치기',
+    title: initial == null ? '분류 추가' : '분류 고치기',
     builder: (_) => _SubjectForm(initial: initial, nextPalette: nextPalette),
   );
 }
@@ -38,7 +39,7 @@ class _SubjectForm extends StatefulWidget {
 class _SubjectFormState extends State<_SubjectForm> {
   late final _name = TextEditingController(text: widget.initial?.name ?? '');
   late int _palette = (widget.initial?.paletteIndex ?? widget.nextPalette) % SubjectPalettes.all.length;
-  late int _goal = widget.initial?.dailyGoalMinutes ?? 60;
+  late int _goal = widget.initial?.dailyGoalMinutes ?? 0;
   bool _confirmDelete = false;
 
   @override
@@ -64,7 +65,7 @@ class _SubjectFormState extends State<_SubjectForm> {
       children: [
         AppTextField(
           controller: _name,
-          hint: '예: 행정법',
+          hint: '예: 업무, 개인, 운동',
           autofocus: widget.initial == null,
           maxLength: 20,
           onChanged: (_) => setState(() {}),
@@ -83,7 +84,7 @@ class _SubjectFormState extends State<_SubjectForm> {
             ],
           ],
         ),
-        const FieldLabel('하루 목표'),
+        const FieldLabel('하루 집중 목표 (정하지 않아도 돼요)'),
         Row(
           children: [
             _RoundButton(
@@ -110,7 +111,7 @@ class _SubjectFormState extends State<_SubjectForm> {
         if (widget.initial != null) ...[
           const SizedBox(height: 10),
           AppButton(
-            label: _confirmDelete ? '안 한 할 일도 지워져요. 한 번 더 누르면 지워요' : '과목 지우기',
+            label: _confirmDelete ? '할 일은 "분류 없음"으로 남아요. 한 번 더 누르면 지워요' : '분류 지우기',
             danger: true,
             onPressed: () {
               if (_confirmDelete) {
@@ -137,7 +138,7 @@ class _Swatch extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: '과목 색',
+      label: '분류 색',
       child: GestureDetector(
         onTap: onTap,
         child: Container(

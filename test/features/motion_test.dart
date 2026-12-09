@@ -152,7 +152,7 @@ void main() {
     await g.up();
     await tester.pumpAndSettle();
     expect(pages(tester).page, 2);
-    expect(find.text('과목 골라 시작하기'), findsOneWidget);
+    expect(find.text('분류 골라 시작하기'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -289,7 +289,7 @@ void main() {
 
     await tester.tap(find.text('오늘 일정'));
     await tester.pumpAndSettle();
-    expect(find.text('과목별로 보기'), findsOneWidget);
+    expect(find.text('분류별로 보기'), findsOneWidget);
     expect(find.text('취소'), findsNothing, reason: '안드로이드 시트는 바깥을 누르거나 뒤로 가기로 닫아요');
     await tester.tap(find.text('행정법').last);
     await tester.pumpAndSettle();
@@ -308,11 +308,11 @@ void main() {
 
     await tester.tap(find.text('오늘 일정'));
     await tester.pumpAndSettle();
-    expect(find.text('과목별로 보기'), findsOneWidget);
+    expect(find.text('분류별로 보기'), findsOneWidget);
     expect(find.text('취소'), findsOneWidget);
     await tester.tap(find.text('취소'));
     await tester.pumpAndSettle();
-    expect(find.text('과목별로 보기'), findsNothing);
+    expect(find.text('분류별로 보기'), findsNothing);
     expect(find.text('오늘 일정'), findsOneWidget);
     expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));

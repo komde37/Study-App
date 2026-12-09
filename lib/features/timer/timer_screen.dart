@@ -131,14 +131,14 @@ class TimerScreen extends StatelessWidget {
                                     onTap: nowTask == null
                                         ? null
                                         : () => c.startTimer(subjectId: nowTask.subjectId, taskId: nowTask.id),
-                                    emptyText: '아래에서 과목을\n골라 시작해요',
+                                    emptyText: '할 일이나 분류를\n골라 시작해요',
                                   ),
                                   _TodayTile(size: grid.big, studied: studied, goal: goal, accent: data.accent.color),
                                 ],
                               ),
                       ),
                     ),
-                    SectionLabel(running == null ? '과목 골라 시작하기' : '과목'),
+                    SectionLabel(running == null ? '분류 골라 시작하기' : '분류'),
                     TileWrap(
                       perRow: 4,
                       slot: grid.small,
@@ -256,7 +256,7 @@ class _RunningHeroState extends State<_RunningHero> {
                         borderRadius: BorderRadius.circular(AppRadius.pill),
                       ),
                       child: Text(
-                        s?.name ?? '공부',
+                        s?.name ?? '집중',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppType.text(13, weight: FontWeight.w700, color: AppColors.onStrong),
@@ -266,7 +266,7 @@ class _RunningHeroState extends State<_RunningHero> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      widget.task?.title ?? '과목 공부',
+                      widget.task?.title ?? (s == null ? '집중' : '${s.name} 집중'),
                       style: AppType.text(15, weight: FontWeight.w700, color: AppColors.onStrong),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -276,7 +276,7 @@ class _RunningHeroState extends State<_RunningHero> {
               ),
               const Spacer(),
               Semantics(
-                label: '${s?.name ?? '공부'} 타이머 $text, 오늘 과목 목표 ${(widget.subjectProgress * 100).round()}%',
+                label: '${s?.name ?? '집중'} 타이머 $text, 오늘 분류 목표 ${(widget.subjectProgress * 100).round()}%',
                 excludeSemantics: true,
                 child: ProgressRing(
                   size: ring,

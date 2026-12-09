@@ -25,7 +25,7 @@ void main() {
     (TargetPlatform.iOS, Size(375, 667), 1.3, 336.0),
   ];
   // (어느 탭에서, 무엇을 눌러 여는지)
-  const openers = [('홈', '할 일 추가'), ('목표', '과목 추가'), ('목표', '9급 공무원 D-112, 2027년 3월 20일, 고치기')];
+  const openers = [('홈', '할 일 추가'), ('목표', '분류 추가'), ('목표', '9급 공무원 D-112, 2027년 3월 20일, 고치기')];
   for (final (platform, size, scale, keyboard) in variants) {
     for (final (tab, opener) in openers) {
       testWidgets('${platform.name} $tab › "$opener": 키보드가 올라와도 넘치지 않고 저장까지 닿아요', (tester) async {

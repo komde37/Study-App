@@ -311,11 +311,10 @@ class StudyRepository {
     await (_db.update(_db.subjects)..where((t) => t.id.equals(id))).write(
       SubjectsCompanion(archived: const Value(true), updatedAt: Value(stamp), dirty: const Value(true)),
     );
-    final undone = await (_db.select(_db.tasks)..where((t) => t.subjectId.equals(id) & t.done.equals(false))).get();
-    await (_db.delete(_db.tasks)..where((t) => t.subjectId.equals(id) & t.done.equals(false))).go();
-    for (final t in undone) {
-      await _tombstone('tasks', t.id, stamp);
-    }
+    // 분류를 지워도 할 일은 남아요: "분류 없음"으로 바꿔 다른 폰에도 보내요.
+    await (_db.update(_db.tasks)..where((t) => t.subjectId.equals(id))).write(
+      TasksCompanion(subjectId: const Value(null), updatedAt: Value(stamp), dirty: const Value(true)),
+    );
   });
 
   // 할 일

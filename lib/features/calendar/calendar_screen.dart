@@ -9,7 +9,6 @@ import '../../design/widgets/screen_parts.dart';
 import '../../design/widgets/sheet.dart';
 import '../../domain/format.dart';
 import '../../domain/models.dart';
-import '../edit/subject_sheet.dart';
 import '../edit/task_sheet.dart';
 import '../home/widgets/week_strip.dart';
 import 'day_actions.dart';
@@ -62,11 +61,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   Future<void> _addTask() async {
     final data = _c.data;
-    if (data.subjects.isEmpty) {
-      final r = await showSubjectSheet(context);
-      if (r is Saved<SubjectDraft>) await _c.saveSubject(draft: r.value);
-      return;
-    }
     final day = _selectedDate;
     final r = await showTaskSheet(
       context,

@@ -104,7 +104,7 @@ class _SessionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final end = session.end!;
     final minutes = session.minutesWithin(session.start, end, end);
-    final name = subject?.name ?? '지운 과목';
+    final name = session.subjectId == null ? '분류 없음' : (subject?.name ?? '지운 분류');
     // 어제 시작한 기록은 "어제 23:10–01:20"처럼 날을 붙여요.
     final from = session.start.isBefore(today) ? '${Fmt.dayName(session.start, today)} ' : '';
     final span = '$from${Fmt.time(session.start)}–${Fmt.time(end)}';

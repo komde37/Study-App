@@ -32,7 +32,7 @@ void main() {
     expect(await repo.tasksBetween(day, day), hasLength(2));
   });
 
-  test('분류를 숨기면 그 분류의 할 일만 숨고, 분류 없는 할 일은 그대로예요', () async {
+  test('분류를 지워도 그 분류의 할 일은 "분류 없음"으로 남아요', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
     final repo = StudyRepository(db, clock: () => readAt);
@@ -41,8 +41,10 @@ void main() {
     await repo.addTask(title: '장보기', day: day);
 
     await repo.archiveSubject(work.id);
-    expect([for (final t in (await repo.load(readAt)).tasks) t.title], ['장보기']);
-    expect([for (final t in await repo.tasksBetween(day, day)) t.title], ['장보기']);
+    final s = await repo.load(readAt);
+    expect(s.subjects, isEmpty);
+    expect([for (final t in s.tasks) (t.title, t.subjectId)], unorderedEquals([('회의 자료', null), ('장보기', null)]));
+    expect(await repo.tasksBetween(day, day), hasLength(2));
   });
 
   test('분류 없는 할 일과 타이머 기록이 다른 폰으로 와요', () async {

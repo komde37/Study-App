@@ -126,12 +126,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
   }
 
-  /// 일정 제목을 누르면: 전체 또는 과목 하나를 골라 그 과목 할 일만 봐요(예전 과목 타일 누르기를 옮겨 왔어요).
+  /// 일정 제목을 누르면: 전체 또는 분류 하나를 골라 그 분류의 할 일만 봐요.
   Future<void> _pickSubject() async {
     final subjects = widget.data.subjects;
     final picked = await showActionSheet(
       context,
-      title: '과목별로 보기',
+      title: '분류별로 보기',
       actions: [
         SheetAction('전체 일정', icon: Icons.view_agenda_outlined, selected: _selectedSubject == null),
         for (final s in subjects)
@@ -551,7 +551,7 @@ class _AgendaHeader extends StatelessWidget {
                 : Semantics(
                     button: true,
                     header: true,
-                    label: '$title, 과목별로 보기',
+                    label: '$title, 분류별로 보기',
                     excludeSemantics: true,
                     onTap: onTitleTap,
                     child: InkWell(

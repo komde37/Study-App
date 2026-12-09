@@ -50,7 +50,7 @@ void main() {
 
     await tester.tap(find.text('오늘 일정'));
     await tester.pumpAndSettle();
-    expect(find.text('과목별로 보기'), findsOneWidget);
+    expect(find.text('분류별로 보기'), findsOneWidget);
     for (final name in ['전체 일정', '행정법', '영어', '국어', '한국사']) {
       expect(find.text(name), findsWidgets, reason: name);
     }

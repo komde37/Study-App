@@ -79,7 +79,7 @@ void main() {
       expect(tester.takeException(), isNull, reason: '캘린더 $size');
 
       await goTo(tester, '타이머');
-      expect(find.text('과목 골라 시작하기'), findsOneWidget);
+      expect(find.text('분류 골라 시작하기'), findsOneWidget);
       expect(find.text('오늘 기록'), findsOneWidget);
       expect(tester.takeException(), isNull, reason: '타이머 $size');
 
@@ -92,7 +92,7 @@ void main() {
       await goTo(tester, '목표');
       expect(find.text('D-112'), findsOneWidget);
       expect(find.text('3:00'), findsOneWidget);
-      expect(find.text('과목별 하루 목표 · 합계 3:00'), findsOneWidget);
+      expect(find.text('분류별 하루 집중 목표 · 합계 3:00'), findsOneWidget);
       expect(tester.takeException(), isNull, reason: '목표 $size');
 
       await tester.binding.handlePopRoute();
@@ -147,13 +147,13 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel(RegExp('^영어 하루')));
     await tester.pumpAndSettle();
-    expect(find.text('과목 고치기'), findsOneWidget);
+    expect(find.text('분류 고치기'), findsOneWidget);
     await tester.tap(find.byTooltip('목표 늘리기'));
     await tester.pump();
     await tester.ensureVisible(find.text('저장'));
     await tester.tap(find.text('저장'));
     await settle(tester);
-    expect(find.text('과목별 하루 목표 · 합계 3:30'), findsOneWidget);
+    expect(find.text('분류별 하루 집중 목표 · 합계 3:30'), findsOneWidget);
     expect(find.bySemanticsLabel('행정법 하루 2시간, 전체의 57%, 고치기'), findsOneWidget);
   });
 

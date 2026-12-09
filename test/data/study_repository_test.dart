@@ -62,7 +62,7 @@ void main() {
     expect((await repo.load(t(28, 9))).tasks, isEmpty);
   });
 
-  test('과목을 지우면 숨기고, 안 한 할 일은 지우고 한 일과 기록은 남겨요', () async {
+  test('분류를 지우면 분류는 숨기고, 할 일(한 일 · 안 한 일)과 기록은 "분류 없음"으로 남겨요', () async {
     final law = await repo.addSubject(name: '행정법');
     final done = await repo.addTask(subjectId: law.id, title: 'A', day: DateTime(2026, 11, 28));
     await repo.setTaskDone(done, true);
@@ -73,9 +73,10 @@ void main() {
     await repo.archiveSubject(law.id);
     final s = await repo.load(t(28, 11));
     expect(s.subjects, isEmpty);
-    // 숨긴 과목의 할 일은 화면에 안 보이지만, 한 일은 데이터베이스에 남아요.
-    expect(s.tasks, isEmpty);
-    expect((await db.select(db.tasks).get()).map((x) => x.title), ['A']);
+    // 범용 일정 앱: 분류를 지웠다고 일정이 사라지면 안 돼요.
+    expect([for (final x in s.tasks) (x.title, x.subjectId, x.done)], [('A', null, true), ('B', null, false)]);
+    // 바뀐 할 일은 다른 폰에도 보내요.
+    expect((await db.select(db.tasks).get()).every((x) => x.dirty), isTrue);
     expect(s.sessions, hasLength(1));
   });
 
@@ -163,7 +164,7 @@ void main() {
     expect((await repo.load(t(28, 9))).tasks.single.link, isNull);
   });
 
-  test('주를 넘어 할 일을 읽고, 숨긴 과목의 할 일은 빼요(앱은 다음 주까지)', () async {
+  test('주를 넘어 할 일을 읽고(앱은 다음 주까지), 지운 분류의 할 일은 분류 없음으로 남아요', () async {
     final law = await repo.addSubject(name: '행정법');
     final eng = await repo.addSubject(name: '영어');
     // 11월 28일은 토요일. 이번 주는 11월 23일~29일이에요.
@@ -175,9 +176,10 @@ void main() {
     await repo.archiveSubject(eng.id);
 
     final tasks = await repo.tasksBetween(DateTime(2026, 11, 28), DateTime(2026, 12, 4));
-    expect([for (final x in tasks) x.title], ['이번 주', '다음 주']);
+    expect([for (final x in tasks) x.title], unorderedEquals(['이번 주', '다음 주', '영어']));
+    expect(tasks.firstWhere((x) => x.title == '영어').subjectId, isNull);
     // 앱은 이번 주와 다음 주(11월 23일~12월 6일) 할 일을 읽어요.
-    expect((await repo.load(t(28, 9))).tasks.map((x) => x.title), ['이번 주', '다음 주']);
+    expect((await repo.load(t(28, 9))).tasks.map((x) => x.title), unorderedEquals(['이번 주', '다음 주', '영어']));
   });
 
   test('설정 값을 저장하고 읽어요', () async {
