@@ -23,7 +23,6 @@ class HomeViewData {
     required this.events,
     required this.studiedMinutes,
     required this.focusMinutesByHour,
-    required this.weekProgress,
     required this.todayHealth,
     required this.condition,
     this.healthAccess = HealthAccess.granted,
@@ -36,7 +35,9 @@ class HomeViewData {
     this.goalNudge,
     this.remindersOff = false,
     this.notes = const [],
-  }) : focus = bestFocusWindow(focusMinutesByHour);
+    int? focusedMinutes,
+  }) : focus = bestFocusWindow(focusMinutesByHour),
+       focusedMinutes = focusedMinutes ?? studiedMinutes.values.fold(0, (a, b) => a + b);
 
   factory HomeViewData.sample({SampleData? source, AccentColor accent = AccentColor.blue}) {
     final s = source ?? SampleData();
@@ -49,7 +50,6 @@ class HomeViewData {
       events: s.events,
       studiedMinutes: s.studiedMinutes,
       focusMinutesByHour: s.focusMinutesByHour,
-      weekProgress: s.weekProgress,
       todayHealth: s.todayHealth,
       condition: computeCondition(today: s.todayHealth, history: s.healthHistory),
     );
@@ -81,14 +81,8 @@ class HomeViewData {
       events: [...events, for (final n in study.notes) ?n.asEvent],
       notes: study.notes,
       studiedMinutes: stats.studiedMinutesOn(today, study.sessions, now),
+      focusedMinutes: stats.focusedMinutesOn(today, study.sessions, now),
       focusMinutesByHour: stats.focusMinutesByHour(study.sessions, now),
-      weekProgress: stats.weekProgress(
-        study.sessions,
-        stats.weekStartOf(now),
-        study.dailyGoalMinutes,
-        now,
-        adjustByDay: study.goalAdjust,
-      ),
       todayHealth: h.today,
       condition: h.condition,
       healthAccess: healthAccess,
@@ -98,7 +92,10 @@ class HomeViewData {
       calendarAccess: calendarAccess,
       changeCount: changeCount,
       todayGoalFactor: study.dailyGoalMinutes > 0 ? study.goalOn(today) / study.dailyGoalMinutes : 1,
-      goalNudge: study.suggestGoals && !study.answeredNudgeOn(today) ? goalNudgeFor(h.condition.score) : null,
+      // 하루 집중 목표를 정했을 때만 물어봐요(목표가 없으면 늘리고 줄일 것도 없어요).
+      goalNudge: study.suggestGoals && study.dailyGoalMinutes > 0 && !study.answeredNudgeOn(today)
+          ? goalNudgeFor(h.condition.score)
+          : null,
       remindersOff: remindersOff,
     );
   }
@@ -116,9 +113,13 @@ class HomeViewData {
 
   /// 이번 주와 다음 주의 빠른 기록.
   final List<Note> notes;
+
+  /// 오늘 분류별로 잰 분(분류 없이 잰 기록은 빠져요). 분류 목표 링에 써요.
   final Map<String, int> studiedMinutes;
+
+  /// 오늘 타이머로 잰 분 전체(분류 없이 잰 것까지).
+  final int focusedMinutes;
   final List<int> focusMinutesByHour;
-  final List<double> weekProgress;
   final DailyHealth todayHealth;
   final ConditionResult condition;
   final FocusWindow? focus;

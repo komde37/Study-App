@@ -287,7 +287,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                           for (var i = 0; i < 7; i++)
                             _countOn(DateTime(_weekStart.year, _weekStart.month, _weekStart.day + i)),
                         ],
-                        progress: data.weekProgress,
                         selectedIndex: _selectedDay,
                         accent: accent,
                         onSelect: (i) => setState(() => _selectedDay = i),

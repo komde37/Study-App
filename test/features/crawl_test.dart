@@ -22,7 +22,7 @@ import '../support/fake_health_source.dart';
 /// 안드로이드와 iOS 모양, 보통 글씨와 큰 글씨(1.3배)에서 각각 돌려요.
 void main() {
   final today = DateTime(2026, 11, 28);
-  const tabs = ['홈', '캘린더', '타이머', '건강', '목표'];
+  const tabs = ['홈', '캘린더', '타이머', '건강', '설정'];
 
   // 테스트 글꼴은 숫자를 정사각형으로 그려서 실제보다 훨씬 넓어요. 앱에 넣은 숫자 글꼴을 실제로 읽어요.
   setUpAll(() async {

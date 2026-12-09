@@ -11,7 +11,7 @@ enum AppTab {
   calendar('캘린더', Icons.calendar_today_outlined, Icons.calendar_today),
   timer('타이머', Icons.timer_outlined, Icons.timer),
   health('건강', Icons.monitor_heart_outlined, Icons.monitor_heart),
-  goal('목표', Icons.flag_outlined, Icons.flag);
+  goal('설정', Icons.settings_outlined, Icons.settings);
 
   const AppTab(this.label, this.icon, this.selectedIcon);
   final String label;
@@ -29,7 +29,7 @@ class AppTabBar extends StatefulWidget {
   final AppTab current;
   final ValueChanged<AppTab>? onSelect;
 
-  /// 빨간 점을 붙일 탭(답하지 않은 목표 제안, 바뀐 일정).
+  /// 빨간 점을 붙일 탭(답하지 않은 집중 목표 제안, 바뀐 일정).
   final Set<AppTab> badges;
 
   /// 탭 화면들을 넘기는 페이지. 없으면 캡슐이 [current]에 머물러요(시안 비교용).

@@ -75,7 +75,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel(RegExp('^지금 할 일, 행정법')));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump();
-    expect(find.text('공부 중'), findsOneWidget);
+    expect(find.text('집중 중'), findsOneWidget);
     expect(c.studyState.running?.taskId, isNotNull);
 
     // 30분 뒤 멈추면 하루 목표 60분 중 50%.
@@ -87,11 +87,11 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
 
-    expect(find.text('공부 중'), findsNothing);
+    expect(find.text('집중 중'), findsNothing);
     await tester.tap(find.byTooltip('타이머'));
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel(RegExp('^행정법 오늘 50%')), findsOneWidget);
-    expect(c.data.weekProgress[5], 0.5); // 토요일
+    expect(c.data.focusedMinutes, 30);
     expect(tester.takeException(), isNull);
   });
 

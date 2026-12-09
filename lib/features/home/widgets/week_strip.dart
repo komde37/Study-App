@@ -15,9 +15,12 @@ class DayCount {
   final int total;
 
   int get left => total - done;
+
+  /// 그날 할 일 완료율(0~1). 할 일이 없으면 0.
+  double get rate => total == 0 ? 0 : done / total;
 }
 
-/// 이번 주 날짜 7개. 한 칸에 요일, 날짜(링은 그날 공부 목표 달성률), 할 일 점이 한눈에 보여요.
+/// 이번 주 날짜 7개. 한 칸에 요일, 날짜(링은 그날 할 일 완료율), 할 일 점이 한눈에 보여요.
 ///
 /// - 요일 글자: 오늘은 굵게. 달이 바뀌는 1일은 요일 대신 "12월"처럼 달을 보여요.
 /// - 점: 남은 할 일은 진한 점, 다 한 할 일은 연한 점(최대 4개, 넘으면 짧은 막대 하나).
@@ -26,7 +29,6 @@ class WeekStrip extends StatelessWidget {
   const WeekStrip({
     super.key,
     required this.weekStart,
-    required this.progress,
     required this.selectedIndex,
     required this.accent,
     required this.onSelect,
@@ -36,7 +38,6 @@ class WeekStrip extends StatelessWidget {
 
   /// 그 주 월요일.
   final DateTime weekStart;
-  final List<double> progress;
   final int selectedIndex;
   final Color accent;
   final ValueChanged<int> onSelect;
@@ -63,7 +64,6 @@ class WeekStrip extends StatelessWidget {
               child: _Day(
                 date: DateTime(weekStart.year, weekStart.month, weekStart.day + i),
                 weekdayName: names[i],
-                progress: i < progress.length ? progress[i] : 0,
                 count: i < counts.length ? counts[i] : const DayCount.none(),
                 selected: i == selectedIndex,
                 isToday: today != null && DateTime(weekStart.year, weekStart.month, weekStart.day + i) == today,
@@ -87,7 +87,6 @@ class _Day extends StatelessWidget {
   const _Day({
     required this.date,
     required this.weekdayName,
-    required this.progress,
     required this.count,
     required this.selected,
     required this.isToday,
@@ -100,7 +99,6 @@ class _Day extends StatelessWidget {
   final Duration fillDuration;
   final DateTime date;
   final String weekdayName;
-  final double progress;
   final DayCount count;
   final bool selected;
   final bool isToday;
@@ -110,8 +108,7 @@ class _Day extends StatelessWidget {
 
   String get _label {
     final tasks = count.total == 0 ? '할 일 없음' : '할 일 ${count.total}개 중 ${count.done}개 완료';
-    return '${date.month}월 ${date.day}일 $weekdayName요일${isToday ? ', 오늘' : ''}, $tasks, '
-        '공부 목표 ${(progress * 100).round()}%';
+    return '${date.month}월 ${date.day}일 $weekdayName요일${isToday ? ', 오늘' : ''}, $tasks';
   }
 
   @override
@@ -157,7 +154,7 @@ class _Day extends StatelessWidget {
                 child: Center(
                   child: ProgressRing(
                     size: 36,
-                    value: progress,
+                    value: count.rate,
                     strokeWidth: 2.5,
                     duration: fillDuration,
                     color: selected ? accent : AppColors.strong,

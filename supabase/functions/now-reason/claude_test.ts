@@ -43,9 +43,9 @@ function fakeFetch(responses: { status: number; body: unknown }[]) {
 }
 
 Deno.test("Claude Haiku 5.5에 생각 끄기, effort low, JSON 모양으로 요청하고 문장을 받아요", async () => {
-  const { fn, requests } = fakeFetch([{ status: 200, body: message('{"reason":"수학 목표까지 80분 남아 지금 풀기 좋아요"}') }]);
+  const { fn, requests } = fakeFetch([{ status: 200, body: message('{"reason":"업무 목표까지 80분 남아 지금 하기 좋아요"}') }]);
   const write = claudeWriter({ apiKey: "test-key", model: "claude-haiku-5-5", fetch: fn });
-  eq(await write(input), { kind: "ok", text: "수학 목표까지 80분 남아 지금 풀기 좋아요" });
+  eq(await write(input), { kind: "ok", text: "업무 목표까지 80분 남아 지금 하기 좋아요" });
 
   strictEqual(requests.length, 1);
   const { url, body, headers } = requests[0];
@@ -58,7 +58,7 @@ Deno.test("Claude Haiku 5.5에 생각 끄기, effort low, JSON 모양으로 요�
   strictEqual(body.system, SYSTEM_PROMPT);
   strictEqual(body.messages.length, 1);
   strictEqual(body.messages[0].role, "user");
-  ok(String(body.messages[0].content).includes("미적분 기출 3회"));
+  ok(String(body.messages[0].content).includes("분기 보고서 초안"));
   // Claude Haiku 5.5는 기본값이 아닌 temperature 등을 받지 않아요.
   for (const key of ["temperature", "top_p", "top_k"]) ok(!(key in body), key);
 });

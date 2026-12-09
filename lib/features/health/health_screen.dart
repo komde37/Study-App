@@ -87,7 +87,7 @@ class _HealthScreenState extends State<HealthScreen> {
                       const ScreenTitle('건강'),
                       const SizedBox(height: 6),
                       Text(
-                        '수면, 운동, 걸음, 회복을 내 평소(최근 4주)와 비교해서 오늘 공부량을 맞춰요.',
+                        '수면, 운동, 걸음, 회복을 내 평소(최근 4주)와 비교해서 오늘 컨디션을 보여 주고, 지금 할 일 고르기에 써요.',
                         style: AppType.text(14, color: AppColors.inkMuted),
                       ),
                       const SizedBox(height: AppSpace.section),

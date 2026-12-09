@@ -94,9 +94,12 @@ class _ReviewFormState extends State<_ReviewForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (studied != null && goal != null)
+        // 타이머를 쓴 날만: 집중한 시간(목표를 정했으면 목표와 함께).
+        if (studied != null && (studied > 0 || (goal ?? 0) > 0))
           Text(
-            '공부 ${Fmt.hoursMinutes(studied.toDouble())} / 목표 ${Fmt.hoursMinutes(goal.toDouble())}',
+            (goal ?? 0) > 0
+                ? '집중 ${Fmt.hoursMinutes(studied.toDouble())} / 목표 ${Fmt.hoursMinutes(goal!.toDouble())}'
+                : '집중 ${Fmt.hoursMinutes(studied.toDouble())}',
             style: AppType.text(15, weight: FontWeight.w700),
           ),
         _Section(

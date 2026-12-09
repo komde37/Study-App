@@ -103,7 +103,7 @@ class _AccountFormState extends State<_AccountForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (why != null) ...[Text(why, style: AppType.text(15, weight: FontWeight.w700)), const SizedBox(height: 8)],
-        _note('이메일로 받은 6자리 코드로 로그인해요. 로그인하면 공부 기록을 다른 폰과 맞추고, AI 이유 문구를 하루 3번 쓸 수 있어요.'),
+        _note('이메일로 받은 6자리 코드로 로그인해요. 로그인하면 일정과 기록을 다른 폰과 맞추고, AI 이유 문구를 하루 3번 쓸 수 있어요.'),
         const SizedBox(height: 16),
         if (!_codeSent) ...[
           AppTextField(
@@ -177,7 +177,7 @@ class _AccountFormState extends State<_AccountForm> {
           child: Text(status, style: AppType.text(15, weight: FontWeight.w700)),
         ),
         const SizedBox(height: 10),
-        _note('시험과 목표 설정, 과목, 할 일, 타이머 기록, 빠른 기록과 회고를 다른 폰과 맞춰요. 고칠 때마다, 앱을 열 때마다 저절로 맞춰요. 건강 기록은 보내지 않아요.'),
+        _note('다가오는 날과 집중 목표 설정, 분류, 할 일, 타이머 기록, 빠른 기록과 회고를 다른 폰과 맞춰요. 고칠 때마다, 앱을 열 때마다 저절로 맞춰요. 건강 기록은 보내지 않아요.'),
         const SizedBox(height: 16),
         AppButton(label: '지금 맞추기', quiet: true, onPressed: a.syncing || _busy ? null : a.requestSync),
         const SizedBox(height: 8),

@@ -104,7 +104,7 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump();
     expect(c.studyState.running?.taskId, c.data.tasks.firstWhere((t) => t.title == '기출 2회독').id);
-    expect(find.text('공부 중'), findsOneWidget);
+    expect(find.text('집중 중'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel(RegExp('타이머 .*누르면 멈춰요')));
     await settle(tester);
     expect(c.studyState.running, isNull);
@@ -163,18 +163,18 @@ void main() {
     addTearDown(tester.view.reset);
     final c = await seed(tester);
     await open(tester, c);
-    await tester.tap(find.byTooltip('목표'));
+    await tester.tap(find.byTooltip('설정'));
     await tester.pumpAndSettle();
 
-    Finder small() => find.descendant(of: find.byType(GlassPanel), matching: find.text('목표'));
+    Finder small() => find.descendant(of: find.byType(GlassPanel), matching: find.text('설정'));
     expect(small(), findsNothing);
-    await tester.drag(find.text('하루 목표'), const Offset(0, -120));
+    await tester.drag(find.text('하루 집중 목표'), const Offset(0, -120));
     await tester.pumpAndSettle();
     expect(small(), findsOneWidget);
     final opacity = tester.widget<Opacity>(find.ancestor(of: small(), matching: find.byType(Opacity)).first);
     expect(opacity.opacity, 1);
 
-    await tester.drag(find.text('하루 목표'), const Offset(0, 300));
+    await tester.drag(find.text('하루 집중 목표'), const Offset(0, 300));
     await tester.pumpAndSettle();
     expect(small(), findsNothing);
   });

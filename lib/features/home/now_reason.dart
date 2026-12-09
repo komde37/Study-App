@@ -10,7 +10,7 @@ import 'home_state.dart';
 /// 무료이고 횟수 제한이 없어요. 고르는 규칙과 같은 사실만 말해요.
 /// "AI로 쓰기"를 누르면 [reasonInput]을 서버(now-reason)로 보내 Claude가 쓴 한 문장으로 바꿔요.
 
-/// 문장 틀. 지금 할 일을 고른 규칙(집중 시간대 → 목표 대비 덜 한 과목, 아니면 가장 가까운 시각)대로 말해요.
+/// 문장 틀. 지금 할 일을 고른 규칙(집중 시간대 → 목표 대비 덜 한 분류, 아니면 가장 가까운 시각)대로 말해요.
 String templateReason(HomeViewData data, StudyTask task) {
   final now = data.now;
   final focus = data.focus;
@@ -34,9 +34,10 @@ String reasonKey(StudyTask task) => '${task.id}|${task.title}|${task.start?.mill
 
 /// 서버(now-reason)로 보내는 값. 서버의 `ReasonInput`과 같은 모양이고, 서버 검사 범위 안으로 맞춰요.
 ///
-/// 보내는 것: 지금 시각·요일, 지금 할 일(과목, 제목, 시작 시각), 과목별 오늘 공부한 분과 목표 분, 집중 시간대,
-/// 시험까지 남은 날, 다음 일정까지 남은 분.
-/// 보내지 않는 것: 건강 기록과 컨디션 점수, 캘린더 일정 제목, 시험 이름, 메모·생각·회고, 계정 정보.
+/// 보내는 것: 지금 시각·요일, 지금 할 일(분류, 제목, 시작 시각), 분류별 오늘 집중한 분과 목표 분, 집중 시간대,
+/// 다가오는 날까지 남은 날, 다음 일정까지 남은 분.
+/// 보내지 않는 것: 건강 기록과 컨디션 점수, 캘린더 일정 제목, 다가오는 날 이름, 메모·생각·회고, 계정 정보.
+/// 칸 이름은 서버와 맞추려고 예전 그대로예요(subject = 분류, examDaysLeft = 다가오는 날까지 남은 날).
 Map<String, Object?> reasonInput(HomeViewData data, StudyTask task) {
   final now = data.now;
   final focus = data.focus;
@@ -46,7 +47,7 @@ Map<String, Object?> reasonInput(HomeViewData data, StudyTask task) {
     'now': Fmt.time(now),
     'weekday': Fmt.weekdayShort(now),
     'task': {
-      'subject': _clip(data.subjectOrNull(task.subjectId)?.name, 20),
+      'subject': _clip(data.subjectOrNull(task.subjectId)?.name, 20, empty: '분류 없음'),
       'title': _clip(task.title, 60),
       'start': start == null ? null : Fmt.time(start),
     },
@@ -85,10 +86,10 @@ int _daysBetween(DateTime from, DateTime to) =>
 /// 'HH:00'. 24시(하루 끝)는 서버가 받는 가장 늦은 23:59로.
 String _hour(int h) => h >= 24 ? '23:59' : '${h.clamp(0, 23).toString().padLeft(2, '0')}:00';
 
-/// 줄바꿈 같은 제어 문자를 빼고 [max]글자로 자른 글. 비면 "과목"(서버는 빈 글을 받지 않아요).
-String _clip(String? s, int max) {
+/// 줄바꿈 같은 제어 문자를 빼고 [max]글자로 자른 글. 비면 [empty](서버는 빈 글을 받지 않아요).
+String _clip(String? s, int max, {String empty = '이름 없음'}) {
   final clean = (s ?? '').replaceAll(RegExp(r'[\u0000-\u001f\u007f]'), ' ').trim();
-  if (clean.isEmpty) return '과목';
+  if (clean.isEmpty) return empty;
   final chars = clean.runes.toList();
   return chars.length <= max ? clean : String.fromCharCodes(chars.take(max)).trim();
 }

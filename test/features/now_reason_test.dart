@@ -63,7 +63,7 @@ void main() {
     expect(templateReason(c.data, nowTask()), '시각을 정한 남은 할 일이 없어서, 시간 없이 적은 할 일부터예요');
   });
 
-  test('집중 시간대에는 그 시간대와 과목의 오늘 목표 대비 공부량을 말해요', () async {
+  test('집중 시간대에는 그 시간대와 분류의 오늘 목표 대비 집중한 양을 말해요', () async {
     now = DateTime(2026, 12, 2, 14, 10);
     await seed(focusHistory: true);
     await repo.addTask(subjectId: law, title: '판례 정리', day: wed);
@@ -107,5 +107,15 @@ void main() {
     await c.refresh();
     final task = reasonInput(c.data, nowTask())['task']! as Map;
     expect(task['title'], '판례 정리 2회독');
+  });
+
+  test('분류 없는 할 일은 "분류 없음"으로 보내요(서버는 빈 분류를 받지 않아요)', () async {
+    now = DateTime(2026, 12, 2, 10);
+    await seed();
+    await repo.addTask(title: '장보기', day: wed, start: DateTime(2026, 12, 2, 9, 30));
+    await c.refresh();
+    final task = reasonInput(c.data, c.data.tasks.firstWhere((t) => t.title == '장보기'))['task']! as Map;
+    expect(task['subject'], '분류 없음');
+    expect(task['title'], '장보기');
   });
 }

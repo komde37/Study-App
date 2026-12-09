@@ -17,7 +17,8 @@ import '../calendar/day_actions.dart' show SlimAction;
 import '../edit/exam_sheet.dart';
 import '../edit/subject_sheet.dart';
 
-/// 목표 탭: 시험 날짜, 하루 목표, 컨디션 제안, 과목별 목표, 포인트 색.
+/// 설정 탭(예전 "목표" 탭): 분류, 다가오는 날, 하루 집중 목표(정할 때만), 포인트 색, 계정과 AI.
+/// 컨디션 제안은 하루 집중 목표를 정했을 때만 보여요(목표가 없으면 늘리고 줄일 것도 없어서요).
 class GoalScreen extends StatelessWidget {
   const GoalScreen({super.key, required this.controller, this.tabBar});
 
@@ -71,7 +72,7 @@ class GoalScreen extends StatelessWidget {
       extendBody: tabBar != null,
       bottomNavigationBar: tabBar,
       body: CollapsingTitle(
-        title: '목표',
+        title: '설정',
         child: SafeArea(
           bottom: false,
           child: Builder(
@@ -86,34 +87,8 @@ class GoalScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const ScreenTitle('목표'),
-                    const SizedBox(height: AppSpace.section),
-                    TileRow(
-                      children: [
-                        _ExamTile(size: grid.big, exam: data.exam, today: today, onTap: () => _editExam(context)),
-                        _DailyGoalTile(size: grid.big, base: base, today: study.goalOn(today)),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpace.gap),
-                    TileRow(
-                      children: [
-                        _NudgeTile(
-                          size: grid.big,
-                          accent: data.accent.color,
-                          score: data.healthPrompt == null ? data.condition.score : null,
-                          nudge: data.goalNudge,
-                          answered: study.goalAdjust[today],
-                          suggestOn: study.suggestGoals,
-                          onAnswer: (accept) => c.answerGoalNudge(accept: accept),
-                        ),
-                        _SuggestTile(
-                          size: grid.big,
-                          on: study.suggestGoals,
-                          onTap: () => c.setSuggestGoals(!study.suggestGoals),
-                        ),
-                      ],
-                    ),
-                    SectionLabel(base == 0 ? '분류별 하루 집중 목표' : '분류별 하루 집중 목표 · 합계 ${Fmt.hoursMinutes(base.toDouble())}'),
+                    const ScreenTitle('설정'),
+                    const SectionLabel('분류'),
                     TileWrap(
                       perRow: 4,
                       slot: grid.small,
@@ -128,6 +103,34 @@ class GoalScreen extends StatelessWidget {
                         AddTile(size: grid.small, label: '분류 추가', onTap: () => _addSubject(context)),
                       ],
                     ),
+                    const SectionLabel('다가오는 날 · 하루 집중 목표'),
+                    TileRow(
+                      children: [
+                        _ExamTile(size: grid.big, exam: data.exam, today: today, onTap: () => _editExam(context)),
+                        _DailyGoalTile(size: grid.big, base: base, today: study.goalOn(today)),
+                      ],
+                    ),
+                    if (base > 0) ...[
+                      const SizedBox(height: AppSpace.gap),
+                      TileRow(
+                        children: [
+                          _NudgeTile(
+                            size: grid.big,
+                            accent: data.accent.color,
+                            score: data.healthPrompt == null ? data.condition.score : null,
+                            nudge: data.goalNudge,
+                            answered: study.goalAdjust[today],
+                            suggestOn: study.suggestGoals,
+                            onAnswer: (accept) => c.answerGoalNudge(accept: accept),
+                          ),
+                          _SuggestTile(
+                            size: grid.big,
+                            on: study.suggestGoals,
+                            onTap: () => c.setSuggestGoals(!study.suggestGoals),
+                          ),
+                        ],
+                      ),
+                    ],
                     const SectionLabel('포인트 색'),
                     TileRow(
                       fill: 4,
@@ -208,7 +211,7 @@ class _AccountSection extends StatelessWidget {
   }
 }
 
-/// 시험 D-day 큰 타일(검은 바탕). 누르면 시험을 고쳐요.
+/// 다가오는 날 D-day 큰 타일(검은 바탕). 누르면 고치거나 지워요.
 class _ExamTile extends StatelessWidget {
   const _ExamTile({required this.size, required this.exam, required this.today, required this.onTap});
   final double size;
@@ -284,7 +287,7 @@ class _DailyGoalTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final diff = today - base;
     final note = base == 0
-        ? '분류마다 목표를 정하면 더해져요'
+        ? '정하지 않아도 돼요. 분류마다 정하면 더해져요'
         : diff == 0
         ? '분류 목표를 더한 값'
         : '오늘은 ${Fmt.hoursMinutes(today.toDouble())} (${diff > 0 ? '+' : '−'}${Fmt.duration(diff.abs().toDouble())})';
@@ -293,7 +296,7 @@ class _DailyGoalTile extends StatelessWidget {
       color: AppColors.tile,
       radius: AppRadius.bigTile,
       padding: AppSpace.bigTilePadding,
-      semanticLabel: '하루 목표 ${Fmt.duration(base.toDouble())}, $note',
+      semanticLabel: base == 0 ? '하루 집중 목표 없음, $note' : '하루 집중 목표 ${Fmt.duration(base.toDouble())}, $note',
       child: ExcludeSemantics(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -302,7 +305,14 @@ class _DailyGoalTile extends StatelessWidget {
               children: [
                 const Icon(Icons.timer_outlined, size: 18, color: AppColors.ink),
                 const SizedBox(width: 6),
-                Text('하루 목표', style: AppType.text(13, weight: FontWeight.w700)),
+                // 좁은 폰 · 큰 글씨에서도 한 줄에 들어가게 줄여요.
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text('하루 집중 목표', style: AppType.text(13, weight: FontWeight.w700)),
+                  ),
+                ),
               ],
             ),
             const Spacer(),
@@ -363,14 +373,14 @@ class _NudgeTile extends StatelessWidget {
 
   String get _body {
     final a = answered;
-    if (nudge == GoalNudge.up) return '평소보다 좋아요. 오늘 목표를 30분 늘릴까요?';
-    if (nudge == GoalNudge.down) return '평소보다 지쳐 보여요. 오늘 목표를 30분 줄일까요?';
-    if (a != null && a > 0) return '오늘 목표를 ${Fmt.duration(a.toDouble())} 늘렸어요.';
-    if (a != null && a < 0) return '오늘 목표를 ${Fmt.duration(-a.toDouble())} 줄였어요.';
-    if (a != null) return '오늘은 목표를 그대로 둬요.';
-    if (!suggestOn) return '제안을 끄면 목표가 늘 그대로예요.';
+    if (nudge == GoalNudge.up) return '평소보다 좋아요. 오늘 집중 목표를 30분 늘릴까요?';
+    if (nudge == GoalNudge.down) return '평소보다 지쳐 보여요. 오늘 집중 목표를 30분 줄일까요?';
+    if (a != null && a > 0) return '오늘 집중 목표를 ${Fmt.duration(a.toDouble())} 늘렸어요.';
+    if (a != null && a < 0) return '오늘 집중 목표를 ${Fmt.duration(-a.toDouble())} 줄였어요.';
+    if (a != null) return '오늘은 집중 목표를 그대로 둬요.';
+    if (!suggestOn) return '제안을 끄면 집중 목표가 늘 그대로예요.';
     if (score == null) return '건강 기록이 쌓이면 컨디션에 맞춰 제안해요.';
-    return '평소와 비슷해서 오늘 목표는 그대로예요.';
+    return '평소와 비슷해서 오늘 집중 목표는 그대로예요.';
   }
 
   @override
@@ -442,7 +452,7 @@ class _NudgeTile extends StatelessWidget {
                         Expanded(
                           child: _SmallButton(
                             label: n == GoalNudge.up ? '늘리기' : '줄이기',
-                            spoken: n == GoalNudge.up ? '오늘 목표 30분 늘리기' : '오늘 목표 30분 줄이기',
+                            spoken: n == GoalNudge.up ? '오늘 집중 목표 30분 늘리기' : '오늘 집중 목표 30분 줄이기',
                             color: AppColors.strong,
                             textColor: AppColors.onStrong,
                             onTap: () => onAnswer(true),
@@ -452,7 +462,7 @@ class _NudgeTile extends StatelessWidget {
                         Expanded(
                           child: _SmallButton(
                             label: '그대로',
-                            spoken: '오늘 목표 그대로 두기',
+                            spoken: '오늘 집중 목표 그대로 두기',
                             color: AppColors.tile,
                             textColor: AppColors.ink,
                             onTap: () => onAnswer(false),
@@ -591,7 +601,7 @@ class _Switch extends StatelessWidget {
   }
 }
 
-/// 과목 하루 목표 작은 타일. 누르면 과목을 고쳐요.
+/// 분류 작은 타일(분류 색 바탕). 하루 집중 목표를 정했으면 목표와 비율도 보여요. 누르면 고쳐요.
 class _SubjectGoalTile extends StatelessWidget {
   const _SubjectGoalTile({required this.size, required this.subject, required this.share, required this.onTap});
   final double size;
@@ -610,7 +620,7 @@ class _SubjectGoalTile extends StatelessWidget {
       radius: AppRadius.smallTile,
       padding: AppSpace.smallTilePadding,
       onTap: onTap,
-      semanticLabel: '${subject.name} 하루 ${Fmt.duration(goal)}, 전체의 $pct%, 고치기',
+      semanticLabel: goal > 0 ? '${subject.name} 하루 ${Fmt.duration(goal)}, 전체의 $pct%, 고치기' : '${subject.name}, 고치기',
       child: ExcludeSemantics(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -622,15 +632,18 @@ class _SubjectGoalTile extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            TileFooter(
-              children: [
-                Text(Fmt.hoursMinutes(goal), style: AppType.number(17)),
-                Text(
-                  '$pct%',
-                  style: AppType.number(12, weight: FontWeight.w500, color: AppColors.inkMuted),
-                ),
-              ],
-            ),
+            if (goal > 0)
+              TileFooter(
+                children: [
+                  Text(Fmt.hoursMinutes(goal), style: AppType.number(17)),
+                  Text(
+                    '$pct%',
+                    style: AppType.number(12, weight: FontWeight.w500, color: AppColors.inkMuted),
+                  ),
+                ],
+              )
+            else
+              Icon(Icons.label_outline_rounded, size: 18, color: p.main),
           ],
         ),
       ),

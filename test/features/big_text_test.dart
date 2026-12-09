@@ -72,7 +72,7 @@ void main() {
     expect(tester.takeException(), isNull, reason: '홈');
     expect(clipped(tester), isEmpty, reason: '홈');
 
-    for (final tab in ['캘린더', '타이머', '건강', '목표']) {
+    for (final tab in ['캘린더', '타이머', '건강', '설정']) {
       await tester.tap(find.byTooltip(tab));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: tab);

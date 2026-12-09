@@ -89,11 +89,12 @@ void main() {
       expect(find.text('내 평소 · 최근 28일'), findsOneWidget);
       expect(tester.takeException(), isNull, reason: '건강 $size');
 
-      await goTo(tester, '목표');
+      await goTo(tester, '설정');
       expect(find.text('D-112'), findsOneWidget);
       expect(find.text('3:00'), findsOneWidget);
-      expect(find.text('분류별 하루 집중 목표 · 합계 3:00'), findsOneWidget);
-      expect(tester.takeException(), isNull, reason: '목표 $size');
+      expect(find.text('분류'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^하루 집중 목표 3시간,')), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: '설정 $size');
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -102,19 +103,19 @@ void main() {
     }
   });
 
-  testWidgets('목표 탭: 컨디션 제안을 받아들이면 오늘 목표만 30분 늘고, 탭의 빨간 점이 사라져요', (tester) async {
+  testWidgets('설정 탭: 컨디션 제안을 받아들이면 오늘 집중 목표만 30분 늘고, 탭의 빨간 점이 사라져요', (tester) async {
     setUpView(tester);
     final (c, _) = await seed(tester);
     await open(tester, c);
     expect(visibleBadges(tester), 1);
 
-    await goTo(tester, '목표');
-    expect(find.text('평소보다 좋아요. 오늘 목표를 30분 늘릴까요?'), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel('오늘 목표 30분 늘리기'));
+    await goTo(tester, '설정');
+    expect(find.text('평소보다 좋아요. 오늘 집중 목표를 30분 늘릴까요?'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('오늘 집중 목표 30분 늘리기'));
     await settle(tester);
     expect(c.data.todayGoal, 210);
     expect(find.text('오늘은 3:30 (+30분)'), findsOneWidget);
-    expect(find.text('오늘 목표를 30분 늘렸어요.'), findsOneWidget);
+    expect(find.text('오늘 집중 목표를 30분 늘렸어요.'), findsOneWidget);
     expect(visibleBadges(tester), 0);
 
     await tester.tap(find.bySemanticsLabel(RegExp('^컨디션 제안')));
@@ -138,11 +139,11 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('목표 탭: 과목 타일을 눌러 목표를 고치면 합계와 비율이 바뀌어요', (tester) async {
+  testWidgets('설정 탭: 분류 타일을 눌러 집중 목표를 고치면 합계와 비율이 바뀌어요', (tester) async {
     setUpView(tester);
     final (c, _) = await seed(tester);
     await open(tester, c);
-    await goTo(tester, '목표');
+    await goTo(tester, '설정');
     expect(find.bySemanticsLabel('행정법 하루 2시간, 전체의 67%, 고치기'), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel(RegExp('^영어 하루')));
@@ -153,7 +154,7 @@ void main() {
     await tester.ensureVisible(find.text('저장'));
     await tester.tap(find.text('저장'));
     await settle(tester);
-    expect(find.text('분류별 하루 집중 목표 · 합계 3:30'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^하루 집중 목표 3시간 30분,')), findsOneWidget);
     expect(find.bySemanticsLabel('행정법 하루 2시간, 전체의 57%, 고치기'), findsOneWidget);
   });
 
@@ -479,7 +480,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel(RegExp('^영어 오늘')));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pump();
-    expect(find.text('공부 중'), findsOneWidget);
+    expect(find.text('집중 중'), findsOneWidget);
     expect(c.studyState.running?.subjectId, isNotNull);
 
     now = now.add(const Duration(minutes: 20));
@@ -490,7 +491,7 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('멈추기'));
     await settle(tester);
-    expect(find.text('공부 중'), findsNothing);
+    expect(find.text('집중 중'), findsNothing);
     expect(c.studyState.running, isNull);
     expect(find.text('0:20'), findsOneWidget, reason: '오늘 기록에 영어 20분');
     expect(tester.takeException(), isNull);

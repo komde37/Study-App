@@ -33,7 +33,7 @@ class TimerScreen extends StatelessWidget {
     final todayTasks = data.tasksOn(today);
     final nowTask = data.nowTask(todayTasks);
     final running = data.running;
-    final studied = data.studiedMinutes.values.fold(0, (a, b) => a + b);
+    final studied = data.focusedMinutes;
     final goal = data.todayGoal;
     final todaySessions = todaySessionsOf(c);
 
@@ -62,7 +62,9 @@ class TimerScreen extends StatelessWidget {
                     ScreenTitle(
                       '타이머',
                       trailing: Semantics(
-                        label: '오늘 ${Fmt.duration(studied.toDouble())} 공부, 목표 ${Fmt.duration(goal.toDouble())}',
+                        label: goal > 0
+                            ? '오늘 ${Fmt.duration(studied.toDouble())} 집중, 목표 ${Fmt.duration(goal.toDouble())}'
+                            : '오늘 ${Fmt.duration(studied.toDouble())} 집중',
                         excludeSemantics: true,
                         child: Text.rich(
                           TextSpan(
@@ -72,10 +74,11 @@ class TimerScreen extends StatelessWidget {
                                 style: AppType.text(13, color: AppColors.inkMuted),
                               ),
                               TextSpan(text: Fmt.hoursMinutes(studied.toDouble()), style: AppType.number(15)),
-                              TextSpan(
-                                text: ' / ${Fmt.hoursMinutes(goal.toDouble())}',
-                                style: AppType.number(13, weight: FontWeight.w500, color: AppColors.inkMuted),
-                              ),
+                              if (goal > 0)
+                                TextSpan(
+                                  text: ' / ${Fmt.hoursMinutes(goal.toDouble())}',
+                                  style: AppType.number(13, weight: FontWeight.w500, color: AppColors.inkMuted),
+                                ),
                             ],
                           ),
                         ),
@@ -300,7 +303,7 @@ class _RunningHeroState extends State<_RunningHero> {
                           Pulse(color: s == null ? AppColors.onStrong : s.palette.tint, size: 7),
                           const SizedBox(width: 6),
                           Text(
-                            '공부 중',
+                            '집중 중',
                             style: AppType.text(13, weight: FontWeight.w700, color: AppColors.onStrongMuted),
                           ),
                         ],
@@ -375,7 +378,7 @@ class _HeroButton extends StatelessWidget {
   }
 }
 
-/// 오늘 공부한 시간 / 오늘 목표 링.
+/// 오늘 집중한 시간. 하루 목표를 정했으면 목표 대비 링, 아니면 시간만.
 class _TodayTile extends StatelessWidget {
   const _TodayTile({required this.size, required this.studied, required this.goal, required this.accent});
   final double size;
@@ -391,12 +394,14 @@ class _TodayTile extends StatelessWidget {
       color: AppColors.tile,
       radius: AppRadius.bigTile,
       padding: AppSpace.bigTilePadding,
-      semanticLabel: '오늘 공부 ${Fmt.duration(studied.toDouble())}, 목표의 ${(p * 100).round()}%',
+      semanticLabel: goal > 0
+          ? '오늘 집중 ${Fmt.duration(studied.toDouble())}, 목표의 ${(p * 100).round()}%'
+          : '오늘 집중 ${Fmt.duration(studied.toDouble())}, 목표 없음',
       child: ExcludeSemantics(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('오늘 공부', style: AppType.text(13, weight: FontWeight.w700)),
+            Text('오늘 집중', style: AppType.text(13, weight: FontWeight.w700)),
             const Spacer(),
             Center(
               child: ProgressRing(
@@ -405,18 +410,23 @@ class _TodayTile extends StatelessWidget {
                 color: accent,
                 trackColor: AppColors.track,
                 strokeWidth: 8,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    CountUp(value: (p * 100).round(), style: AppType.number(17)),
-                    Text('%', style: AppType.number(17)),
-                  ],
-                ),
+                child: goal > 0
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CountUp(value: (p * 100).round(), style: AppType.number(17)),
+                          Text('%', style: AppType.number(17)),
+                        ],
+                      )
+                    : FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(Fmt.hoursMinutes(studied.toDouble()), style: AppType.number(17)),
+                      ),
               ),
             ),
             const Spacer(),
             Text(
-              '${Fmt.hoursMinutes(studied.toDouble())} / ${Fmt.hoursMinutes(goal.toDouble())}',
+              goal > 0 ? '${Fmt.hoursMinutes(studied.toDouble())} / ${Fmt.hoursMinutes(goal.toDouble())}' : '목표 없음',
               style: AppType.number(13, weight: FontWeight.w500, color: AppColors.inkMuted),
             ),
           ],

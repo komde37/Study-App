@@ -21,12 +21,12 @@ class _AiConsent extends StatelessWidget {
 
   static const sent = [
     '지금 시각과 요일',
-    '지금 할 일의 과목 이름, 제목, 시작 시각',
-    '과목별 오늘 공부한 시간과 목표',
-    '집중 시간대, 시험까지 남은 날, 다음 일정까지 남은 시간',
+    '지금 할 일의 분류 이름, 제목, 시작 시각',
+    '분류별 오늘 집중한 시간과 목표(정했을 때)',
+    '집중 시간대, 다가오는 날까지 남은 날, 다음 일정까지 남은 시간',
   ];
 
-  static const notSent = ['건강 기록과 컨디션 점수', '캘린더 일정 제목, 시험 이름', '메모 · 생각 · 회고', '이메일 등 계정 정보'];
+  static const notSent = ['건강 기록과 컨디션 점수', '캘린더 일정 제목, 다가오는 날 이름', '메모 · 생각 · 회고', '이메일 등 계정 정보'];
 
   Widget _list(String title, List<String> items) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,

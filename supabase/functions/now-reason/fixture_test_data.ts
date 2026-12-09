@@ -2,10 +2,10 @@
 export const sample = {
   now: "14:20",
   weekday: "수",
-  task: { subject: "수학", title: "미적분 기출 3회", start: "14:30" },
+  task: { subject: "업무", title: "분기 보고서 초안", start: "14:30" },
   subjects: [
-    { name: "수학", doneMin: 40, goalMin: 120 },
-    { name: "영어", doneMin: 60, goalMin: 60 },
+    { name: "업무", doneMin: 40, goalMin: 120 },
+    { name: "운동", doneMin: 0, goalMin: 0 },
   ],
   focus: { start: "13:00", end: "16:00", inside: true },
   examDaysLeft: 23,

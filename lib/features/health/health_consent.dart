@@ -28,7 +28,7 @@ class _ConsentForm extends StatelessWidget {
 
   static const _rows = <(IconData, String, String)>[
     (Icons.favorite_border_rounded, '읽는 것', '수면, 운동, 걸음, 심박 변이(HRV)'),
-    (Icons.insights_rounded, '쓰는 곳', '컨디션 점수와 오늘 공부량 제안'),
+    (Icons.insights_rounded, '쓰는 곳', '컨디션 점수, 지금 할 일 고르기, 집중 목표 제안(정했을 때만)'),
     (Icons.phone_android_rounded, '보관', '하루 요약만 이 휴대폰에 저장하고 밖으로 보내지 않아요'),
     (Icons.link_off_rounded, '끊기', '건강 탭에서 언제든 끊고, 저장한 요약도 지울 수 있어요'),
   ];

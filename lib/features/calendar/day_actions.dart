@@ -138,7 +138,7 @@ Future<void> openReview(BuildContext context, HomeController c, DateTime day) {
       return (moved: moves.length, reminders: moves.any((m) => m.task.start != null || m.start != null));
     },
     onSaveReview: (text) => c.setReview(day, text),
-    studiedMinutes: isToday ? data.studiedMinutes.values.fold<int>(0, (a, b) => a + b) : null,
+    studiedMinutes: isToday ? data.focusedMinutes : null,
     goalMinutes: isToday ? data.todayGoal : null,
   );
 }

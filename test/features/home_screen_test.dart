@@ -28,11 +28,12 @@ void main() {
   testWidgets('시안과 같은 값이 보여요', (tester) async {
     await pumpAt(tester, const Size(390, 844));
     expect(find.text('컨디션'), findsOneWidget);
-    // 지금 할 일 카드(과목 이름은 위에 따로 있어서 제목에서 빼요)와 시간순 오늘 일정.
-    expect(find.bySemanticsLabel(RegExp('^지금 할 일, 행정법, 행정법 기출 2회독, 14:00 시작')), findsOneWidget);
-    expect(find.text('기출 2회독'), findsOneWidget);
+    // 지금 할 일 카드와 시간순 오늘 일정. 시안도 수험이 아니라 범용 일정(업무 · 개인 · 운동 · 공부)이에요.
+    expect(find.bySemanticsLabel(RegExp('^지금 할 일, 업무, 분기 보고서 초안, 14:00 시작')), findsOneWidget);
+    expect(find.text('택배 반품 접수'), findsOneWidget);
     expect(find.text('오늘 일정'), findsOneWidget);
-    expect(find.bySemanticsLabel('캘린더 일정 편의점 알바, 18:00부터 22:00까지'), findsOneWidget);
+    expect(find.bySemanticsLabel('캘린더 일정 저녁 약속, 18:00부터 21:00까지'), findsOneWidget);
+    expect(find.textContaining('시험'), findsNothing);
     // 수면 막대는 채움 위·아래로 글씨를 두 벌 그려서, 화면 읽기 문구로 하나인지 봐요.
     expect(find.bySemanticsLabel(RegExp('^수면 7:10')), findsOneWidget);
     // 확정 시안의 건강 모듈: 세로 막대 둘, 원 둘, 알약 하나.
@@ -44,29 +45,30 @@ void main() {
     expect(find.text('평소'), findsNWidgets(4));
   });
 
-  testWidgets('일정 제목을 누르면 과목을 골라 그 과목 할 일만 봐요', (tester) async {
+  testWidgets('일정 제목을 누르면 분류를 골라 그 분류의 할 일만 봐요', (tester) async {
     await pumpAt(tester, const Size(390, 844));
-    expect(find.text('편의점 알바'), findsOneWidget);
+    expect(find.text('저녁 약속'), findsOneWidget);
 
     await tester.tap(find.text('오늘 일정'));
     await tester.pumpAndSettle();
     expect(find.text('분류별로 보기'), findsOneWidget);
-    for (final name in ['전체 일정', '행정법', '영어', '국어', '한국사']) {
+    for (final name in ['전체 일정', '업무', '개인', '운동', '공부']) {
       expect(find.text(name), findsWidgets, reason: name);
     }
-    await tester.tap(find.text('영어').last);
+    await tester.tap(find.text('개인').last);
     await tester.pumpAndSettle();
-    expect(find.text('영어 할 일'), findsOneWidget);
-    expect(find.text('영어 단어 Day 23'), findsOneWidget);
-    expect(find.text('편의점 알바'), findsNothing);
+    expect(find.text('개인 할 일'), findsOneWidget);
+    expect(find.text('은행 서류 제출'), findsOneWidget);
+    expect(find.text('택배 반품 접수'), findsNothing);
+    expect(find.text('저녁 약속'), findsNothing);
 
     // 전체 일정을 고르면 돌아가요.
-    await tester.tap(find.text('영어 할 일'));
+    await tester.tap(find.text('개인 할 일'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('전체 일정'));
     await tester.pumpAndSettle();
     expect(find.text('오늘 일정'), findsOneWidget);
-    expect(find.text('편의점 알바'), findsOneWidget);
+    expect(find.text('저녁 약속'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -112,7 +114,7 @@ void main() {
     await pumpAt(tester, const Size(390, 844));
     expect(find.text('3/7'), findsOneWidget);
     // 줄 오른쪽 동그라미가 체크예요(줄을 누르면 고치기).
-    await tester.tap(find.bySemanticsLabel('판례 요약 30개 완료'));
+    await tester.tap(find.bySemanticsLabel('회의 자료 정리 완료'));
     await tester.pumpAndSettle();
     expect(find.text('4/7'), findsOneWidget);
   });

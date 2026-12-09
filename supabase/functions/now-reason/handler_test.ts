@@ -44,13 +44,13 @@ function post(body: unknown, token: string | null = "good-token"): Request {
   return new Request("http://local/now-reason", { method: "POST", headers, body: JSON.stringify(body) });
 }
 
-const ok_ = () => Promise.resolve<WriteResult>({ kind: "ok", text: "수학 목표까지 80분 남아서 지금 풀기 좋아요" });
+const ok_ = () => Promise.resolve<WriteResult>({ kind: "ok", text: "업무 목표까지 80분 남아서 지금 하기 좋아요" });
 
 Deno.test("로그인한 사용자에게 문장과 남은 횟수를 줘요", async () => {
   const { handler, calls } = fake(ok_);
   const res = await handler(post({ input: sample }));
   strictEqual(res.status, 200);
-  eq(await res.json(), { reason: "수학 목표까지 80분 남아서 지금 풀기 좋아요", limit: 3, remaining: 2 });
+  eq(await res.json(), { reason: "업무 목표까지 80분 남아서 지금 하기 좋아요", limit: 3, remaining: 2 });
   eq(calls, { take: 1, refund: 0, write: 1 });
 });
 
@@ -124,11 +124,11 @@ Deno.test("횟수 표에 못 쓰면 Claude를 부르지 않고 500", async () =>
 });
 
 Deno.test("로그에는 사용자가 쓴 내용을 남기지 않아요", async () => {
-  const { handler, logs } = fake(() => Promise.resolve({ kind: "ok", text: "미적분 기출 3회는 진단이 필요해요" }));
+  const { handler, logs } = fake(() => Promise.resolve({ kind: "ok", text: "분기 보고서 초안은 진단이 필요해요" }));
   await handler(post({ input: sample }));
   ok(logs.length > 0);
   for (const line of logs) {
-    ok(!line.includes("미적분"), line);
-    ok(!line.includes("수학"), line);
+    ok(!line.includes("보고서"), line);
+    ok(!line.includes("업무"), line);
   }
 });

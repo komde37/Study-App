@@ -93,7 +93,7 @@ void main() {
   }
 
   Future<void> goGoal(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('목표'));
+    await tester.tap(find.byTooltip('설정'));
     await tester.pumpAndSettle();
   }
 

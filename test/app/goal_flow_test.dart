@@ -64,14 +64,15 @@ void main() {
     expect(c.studyState.goalAdjust[today], 0);
   });
 
-  test('받아들여 줄이면 주간 링도 줄인 목표로 계산해요', () async {
+  test('받아들여 줄이면 오늘 집중 목표가 줄고, 잰 시간은 그대로 쌓여요', () async {
     final (c, _) = await make(lastNight(today, sleepMinutes: 215, hrv: 26));
     await c.answerGoalNudge(accept: true);
     expect(c.data.todayGoal, 150);
     await c.startTimer(subjectId: c.data.subjects.first.id);
     final later = controllerWith(FakeHealthSource(), clock: () => now.add(const Duration(minutes: 75)), db: db);
     await later.refresh();
-    expect(later.data.weekProgress[5], 0.5, reason: '토요일 75분 / 150분');
+    expect(later.data.todayGoal, 150);
+    expect(later.data.focusedMinutes, 75);
   });
 
   test('평소와 비슷하면 제안이 없어요', () async {

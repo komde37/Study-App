@@ -104,7 +104,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final events = data.eventsOn(day);
     final onChanges = data.changeCount > 0 ? widget.onOpenChanges : null;
     // 다음 주는 아직 공부 기록이 없어서 링이 비어 있어요.
-    final progress = _week == 0 ? data.weekProgress : List.filled(7, 0.0);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -165,7 +164,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                 return DayCount(ts.where((t) => t.done).length, ts.length);
                               }(),
                           ],
-                          progress: progress,
                           selectedIndex: _selectedDay,
                           accent: data.accent.color,
                           onSelect: (i) => setState(() => _selectedDay = i),

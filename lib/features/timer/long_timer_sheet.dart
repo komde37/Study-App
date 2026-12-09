@@ -66,7 +66,7 @@ class _LongTimerForm extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          '깜빡하고 안 껐다면 멈춘 시각을 골라 주세요. 그때까지만 공부한 걸로 기록해요.',
+          '깜빡하고 안 껐다면 멈춘 시각을 골라 주세요. 그때까지만 집중한 걸로 기록해요.',
           style: AppType.text(14, color: AppColors.inkMuted).copyWith(height: 1.45),
         ),
         const SizedBox(height: 20),

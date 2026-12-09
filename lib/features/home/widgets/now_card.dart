@@ -167,7 +167,7 @@ class _RunningCardState extends State<RunningCard> {
     return _Card(
       color: main,
       onTap: widget.onStop,
-      semanticLabel: '${s?.name ?? '공부'} 타이머 $text, 누르면 멈춰요',
+      semanticLabel: '${s?.name ?? '집중'} 타이머 $text, 누르면 멈춰요',
       trailing: [_Action(icon: Icons.stop_rounded, label: '멈춤', color: main, onTap: widget.onStop, excluded: true)],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -175,7 +175,7 @@ class _RunningCardState extends State<RunningCard> {
         children: [
           Row(
             children: [
-              _Badge(label: '공부 중', color: main, pulse: true),
+              _Badge(label: '집중 중', color: main, pulse: true),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
