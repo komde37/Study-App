@@ -96,6 +96,16 @@ void main() {
       final late = await repo.tasksBetween(yesterday, yesterday);
       await repo.updateTask(late[2].copyWith(state: TaskState.held));
       await repo.updateTask(late[3].copyWith(state: TaskState.dropped));
+      // 지난주에 못 한 일(캘린더 탭 "지난주 돌아보기").
+      await repo.addTask(
+        title: '지난주에 못 끝낸 아주 긴 이름의 할 일, 세금 신고 서류와 영수증 정리 그리고 은행 방문!',
+        day: DateTime(2026, 11, 18),
+        start: DateTime(2026, 11, 18, 14),
+      );
+      await repo.setWeekReview(
+        DateTime(2026, 11, 23),
+        '수요일 출장으로 운동을 못 함, 다음 주는 아침에 하고 저녁에는 보고서를 마무리하기로 해요. 아주 긴 주간 회고 한 줄!',
+      );
       // 이번 주 할 일(지난주에서 넘어온 것 포함)과 다음 주 할 일도 긴 제목으로.
       for (final (i, day) in [DateTime(2026, 11, 23), DateTime(2026, 11, 16), DateTime(2026, 11, 30)].indexed) {
         await repo.addTask(

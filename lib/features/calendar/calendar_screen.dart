@@ -291,6 +291,31 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         // 날짜 말은 오늘을 기준으로 읽어서, 고른 날과 상관없이 오늘을 넘겨요.
                         onAdd: () => openCapture(context, c, data.today, initialText: _week == 0 ? '이번 주 ' : '다음 주 '),
                       ),
+                      // 주간 회고: 지난주에 못 한 일이 남아 있으면 정리하라고, 금요일부터는 이번 주를 돌아보라고 보여요.
+                      if (_week == 0 && data.lastWeekUndone > 0) ...[
+                        const SizedBox(height: 8),
+                        SlimAction(
+                          icon: Icons.history_rounded,
+                          label: '지난주 못 한 일 ${data.lastWeekUndone}개 · 돌아보기',
+                          onTap: () => openWeekReview(
+                            context,
+                            c,
+                            DateTime(_weekStart.year, _weekStart.month, _weekStart.day - 7),
+                          ),
+                        ),
+                      ],
+                      if (_week == 0 &&
+                          (data.today.weekday >= DateTime.friday || data.weekReviewOn(_weekStart) != null)) ...[
+                        const SizedBox(height: 8),
+                        SlimAction(
+                          icon: Icons.edit_note_rounded,
+                          label: switch (data.weekReviewOn(_weekStart)) {
+                            final r? => '주간 회고 · ${r.body}',
+                            null => '이번 주 돌아보기 · 한 일, 못 한 일, 한 줄',
+                          },
+                          onTap: () => openWeekReview(context, c, _weekStart),
+                        ),
+                      ],
                       if (_week == 0 && data.movedThisWeek.isNotEmpty) ...[
                         const SizedBox(height: AppSpace.section),
                         _MovedWeek(tasks: data.movedThisWeek),

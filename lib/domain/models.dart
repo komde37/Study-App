@@ -200,7 +200,13 @@ enum NoteKind {
   idea('!', '생각'),
 
   /// 하루 회고. 하루에 하나예요.
-  review('', '회고');
+  review('', '회고'),
+
+  /// 주간 회고. 한 주에 하나이고, day는 그 주 월요일이에요.
+  weekReview('', '주간 회고');
+
+  /// 회고(하루 · 주간)는 시간표 · 메모 목록에 나오지 않아요.
+  bool get isReview => this == review || this == weekReview;
 
   const NoteKind(this.mark, this.label);
   final String mark;
@@ -233,6 +239,9 @@ class Note {
 
   /// 하루 회고 기록의 ID. 두 폰에서 같은 날 회고를 적어도 한 줄로 모여요.
   static String reviewId(String dayKey) => 'review.$dayKey';
+
+  /// 주간 회고 기록의 ID([weekKey]는 그 주 월요일). 두 폰에서 적어도 한 줄로 모여요.
+  static String weekReviewId(String weekKey) => 'weekreview.$weekKey';
 }
 
 /// 휴대폰 캘린더의 일정 하나. 반복 일정은 회차마다 하나씩이에요.

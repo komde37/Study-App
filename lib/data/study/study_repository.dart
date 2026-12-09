@@ -18,6 +18,7 @@ class StudyState {
     this.held = const [],
     this.dropped = const [],
     this.weekTasks = const [],
+    this.lastWeekUndone = 0,
     this.notes = const [],
     this.sessions = const [],
     this.goalAdjust = const {},
@@ -43,7 +44,10 @@ class StudyState {
   /// 이번 주 · 다음 주 할 일(날을 정하지 않은 일, day는 그 주 월요일). 지난주까지 못 한 것은 그대로 넘어와요.
   final List<StudyTask> weekTasks;
 
-  /// 이번 주와 다음 주의 빠른 기록(일정 · 메모 · 생각 · 회고), 적은 순서대로.
+  /// 지난주에 못 한(진행 중인, 날이 있는) 할 일 수. 주간 회고에서 다음 주로 · 보류 · 제외를 정해요.
+  final int lastWeekUndone;
+
+  /// 이번 주와 다음 주의 빠른 기록(일정 · 메모 · 생각 · 회고), 적은 순서대로. 지난주 주간 회고도 있어요.
   final List<Note> notes;
 
   /// 최근 28일과 이번 주의 공부 기록.
@@ -154,9 +158,24 @@ class StudyRepository {
               ..orderBy([(t) => OrderingTerm(expression: t.createdAt)]))
             .get();
 
+    final lastWeek = DateTime(weekStart.year, weekStart.month, weekStart.day - 7);
+    final lastWeekEnd = DateTime(weekStart.year, weekStart.month, weekStart.day - 1);
+    final lastUndone =
+        await (_db.select(_db.tasks)..where(
+              (t) =>
+                  t.day.isBetweenValues(dayKey(lastWeek), dayKey(lastWeekEnd)) &
+                  t.state.isNull() &
+                  t.done.equals(false),
+            ))
+            .get();
+
     final notes =
         await (_db.select(_db.notes)
-              ..where((t) => t.day.isBetweenValues(dayKey(weekStart), dayKey(weekEnd)))
+              ..where(
+                (t) =>
+                    t.day.isBetweenValues(dayKey(weekStart), dayKey(weekEnd)) |
+                    (t.kind.equals(NoteKind.weekReview.name) & t.day.equals(dayKey(lastWeek))),
+              )
               ..orderBy([(t) => OrderingTerm(expression: t.createdAt)]))
             .get();
 
@@ -193,6 +212,7 @@ class StudyRepository {
         for (final r in weekly)
           if (visible(r)) _task(r),
       ],
+      lastWeekUndone: lastUndone.where(visible).length,
       notes: [for (final r in notes) ?_note(r)],
       sessions: [
         for (final r in sessions)
@@ -231,6 +251,31 @@ class StudyRepository {
     final kind = NoteKind.values.where((k) => k.name == r.kind).firstOrNull;
     if (kind == null) return null;
     return Note(id: r.id, day: parseDayKey(r.day), kind: kind, body: r.body, start: r.start, end: r.end);
+  }
+
+  /// 주간 회고에 쓰는 [weekStart](월요일) 주의 할 일: 그 주에 날이 있는 할 일(진행 중 · 제외 · 이번 주 할 일)과
+  /// 그 전 주에서 넘어온 못 한 이번 주 할 일. 보류한 것은 빼요. 숨긴 분류의 할 일도 빼요.
+  Future<List<StudyTask>> tasksOfWeek(DateTime weekStart) async {
+    final end = DateTime(weekStart.year, weekStart.month, weekStart.day + 6);
+    final subjects = await (_db.select(_db.subjects)..where((t) => t.archived.equals(false))).get();
+    final rows =
+        await (_db.select(_db.tasks)
+              ..where(
+                (t) =>
+                    (t.day.isBetweenValues(dayKey(weekStart), dayKey(end)) &
+                        (t.state.isNull() | t.state.isIn(['drop', 'week']))) |
+                    (t.state.equals('week') & t.done.equals(false) & t.day.isSmallerThanValue(dayKey(weekStart))),
+              )
+              ..orderBy([
+                (t) => OrderingTerm(expression: t.day),
+                (t) => OrderingTerm(expression: t.start, nulls: NullsOrder.last),
+                (t) => OrderingTerm(expression: t.createdAt),
+              ]))
+            .get();
+    return [
+      for (final r in rows)
+        if (r.subjectId == null || subjects.any((x) => x.id == r.subjectId)) _task(r),
+    ];
   }
 
   /// [from]~[to]일(둘 다 포함)의 빠른 기록(앱 일정 · 메모 · 생각 · 회고). 이번 주 밖도 읽어요.
@@ -487,8 +532,19 @@ class StudyRepository {
   });
 
   /// 하루 회고 한 줄. 비우면 지워요.
-  Future<void> setReview(DateTime day, String body) async {
-    final id = Note.reviewId(dayKey(day));
+  Future<void> setReview(DateTime day, String body) =>
+      _setReviewNote(id: Note.reviewId(dayKey(day)), day: day, kind: NoteKind.review, body: body);
+
+  /// 주간 회고 한 줄([weekStart]는 그 주 월요일). 비우면 지워요.
+  Future<void> setWeekReview(DateTime weekStart, String body) =>
+      _setReviewNote(id: Note.weekReviewId(dayKey(weekStart)), day: weekStart, kind: NoteKind.weekReview, body: body);
+
+  Future<void> _setReviewNote({
+    required String id,
+    required DateTime day,
+    required NoteKind kind,
+    required String body,
+  }) async {
     final text = body.trim();
     if (text.isEmpty) return deleteNote(id);
     final stamp = await _stamp();
@@ -498,7 +554,7 @@ class StudyRepository {
           NotesCompanion.insert(
             id: id,
             day: dayKey(day),
-            kind: NoteKind.review.name,
+            kind: kind.name,
             body: text,
             createdAt: DateTime.now(),
             updatedAt: Value(stamp),

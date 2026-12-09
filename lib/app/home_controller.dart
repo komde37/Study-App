@@ -452,6 +452,31 @@ class HomeController extends ChangeNotifier {
     if (await _askNotifyOnce()) await _replanReminders();
   }
 
+  // 주간 회고: 지난주 할 일처럼 화면에 읽어 두지 않은 할 일도 다뤄서, ID가 아니라 읽어 온 할 일을 받아요.
+
+  /// [weekStart](월요일) 주의 할 일(주간 회고용). 날이 있는 할 일 · 이번 주 할 일 · 제외한 할 일.
+  Future<List<StudyTask>> tasksOfWeek(DateTime weekStart) => study.tasksOfWeek(weekStart);
+
+  /// 다음 주로(>): [weekStart] 주의 날을 정하지 않은 할 일이 돼요(시각 · 일정 연결은 비워요, 알림도 빠져요).
+  Future<void> moveToWeek(List<StudyTask> tasks, DateTime weekStart) async {
+    if (tasks.isEmpty) return;
+    await _change(
+      () => study.updateTasks([
+        for (final t in tasks)
+          t.copyWith(day: weekStart, clearStart: true, clearLink: true, state: TaskState.week, done: false),
+      ]),
+    );
+  }
+
+  /// 할 일의 상태를 바꿔요(주간 회고의 보류 · 제외).
+  Future<void> setTaskState(StudyTask task, TaskState state) =>
+      _change(() => study.updateTask(task.copyWith(state: state)));
+
+  /// 주간 회고에서 정한 것을 되돌려요: 읽어 온 그대로 다시 저장해요.
+  Future<void> restoreTask(StudyTask task) => _change(() => study.updateTask(task));
+
+  Future<void> setWeekReview(DateTime weekStart, String text) => _change(() => study.setWeekReview(weekStart, text));
+
   /// 보류(<): 날짜를 정하지 않고 보류함에 넣어요. 시간표 · 알림 · 지금 할 일에서 빠져요.
   Future<void> holdTask(String id) async {
     final t = _anyTask(id);

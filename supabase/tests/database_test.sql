@@ -171,6 +171,11 @@ on conflict (user_id, id) do update set day = excluded.day, kind = excluded.kind
   start_ms = excluded.start_ms, end_ms = excluded.end_ms, created_ms = excluded.created_ms, deleted = excluded.deleted,
   updated_at = excluded.updated_at;
 select pg_temp.check((select deleted and body is null from public.notes where id = 'n2'), '기록 지움 표시는 내용을 비워요');
+insert into public.notes (user_id, id, day, kind, body, created_ms, updated_at)
+values ('11111111-1111-1111-1111-111111111111', 'weekreview.2026-11-30', '2026-11-30', 'weekReview',
+        '수요일 출장으로 운동을 못 함', 1, 1);
+select pg_temp.check((select kind = 'weekReview' from public.notes where id = 'weekreview.2026-11-30'),
+  '주간 회고가 올라가요');
 
 -- 사용자2는 사용자1의 줄을 보지도 고치지도 못해요.
 set request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';

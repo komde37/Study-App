@@ -157,6 +157,67 @@ Future<void> openReview(BuildContext context, HomeController c, DateTime day) {
   );
 }
 
+/// 주간 회고: [weekStart](월요일) 주의 한 일 · 못 한 일 · 제외한 일을 보고, 못 한 일은 하나씩
+/// 다음 주로(날을 정하지 않은 다음 주 할 일) · 보류 · 제외 중에 정해요. 한 줄 회고는 그 주에 하나예요.
+/// 지난주처럼 화면에 읽어 두지 않은 주도 열 수 있게 할 일을 새로 읽어요.
+Future<void> openWeekReview(BuildContext context, HomeController c, DateTime weekStart) async {
+  final all = await c.tasksOfWeek(weekStart);
+  if (!context.mounted) return;
+  final data = c.data;
+  final thisWeek = DateTime(data.today.year, data.today.month, data.today.day - data.today.weekday + 1);
+  final next = DateTime(weekStart.year, weekStart.month, weekStart.day + 7);
+  // 아직 오지 않은 날의 할 일은 못 한 일이 아니에요. 날을 정하지 않은 일은 늘 셈해요.
+  bool due(StudyTask t) => t.state == TaskState.week || !t.onDay!.isAfter(data.today);
+  final done = [
+    for (final t in all)
+      if (t.done && t.state != TaskState.dropped) t,
+  ];
+  final undone = [
+    for (final t in all)
+      if (!t.done && t.state != TaskState.dropped && due(t)) t,
+  ];
+  final dropped = [
+    for (final t in all)
+      if (t.state == TaskState.dropped) t,
+  ];
+  final total = done.length + undone.length;
+  final title = weekStart == thisWeek
+      ? '이번 주 돌아보기'
+      : weekStart == DateTime(thisWeek.year, thisWeek.month, thisWeek.day - 7)
+      ? '지난주 돌아보기'
+      : '${weekStart.month}월 ${weekStart.day}일 주 돌아보기';
+  return showReviewSheet(
+    context,
+    title: title,
+    period: ReviewPeriod.week,
+    summary: total == 0 ? null : '할 일 $total개 중 ${done.length}개 완료',
+    done: done,
+    undone: undone,
+    dropped: dropped,
+    review: data.weekReviewOn(weekStart)?.body ?? '',
+    onPostponeUndone: () async {
+      // 이 창에서 아직 정하지 않은 못 한 일만 남아 있어요(정한 것은 상태가 바뀌었어요).
+      final left = [
+        for (final t in await c.tasksOfWeek(weekStart))
+          if (!t.done && t.state != TaskState.dropped && due(t)) t,
+      ];
+      await c.moveToWeek(left, next);
+      return (moved: left.length, reminders: left.any((t) => t.start != null));
+    },
+    decide: ReviewDecisions(
+      moveOne: (t) async {
+        await c.moveToWeek([t], next);
+        return '다음 주 할 일';
+      },
+      hold: (t) => c.setTaskState(t, TaskState.held),
+      drop: (t) => c.setTaskState(t, TaskState.dropped),
+      // 이 창에서 제외한 것은 처음 모습 그대로, 전에 제외한 것은 진행 중으로 되돌려요.
+      undoDrop: (t) => c.restoreTask(t.state == TaskState.dropped ? t.copyWith(state: TaskState.open) : t),
+    ),
+    onSaveReview: (text) => c.setWeekReview(weekStart, text),
+  );
+}
+
 /// 회고를 보여 줄 때: 오늘 저녁(18시부터), 지난 날, 또는 이미 적은 날.
 bool showsReview(HomeViewData data, DateTime day) =>
     day.isBefore(data.today) || (day == data.today && data.now.hour >= 18) || data.reviewOn(day) != null;

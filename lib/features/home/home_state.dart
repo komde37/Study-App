@@ -38,6 +38,7 @@ class HomeViewData {
     this.held = const [],
     this.dropped = const [],
     this.weekTasks = const [],
+    this.lastWeekUndone = 0,
     int? focusedMinutes,
   }) : focus = bestFocusWindow(focusMinutesByHour),
        focusedMinutes = focusedMinutes ?? studiedMinutes.values.fold(0, (a, b) => a + b);
@@ -83,6 +84,7 @@ class HomeViewData {
       held: study.held,
       dropped: study.dropped,
       weekTasks: study.weekTasks,
+      lastWeekUndone: study.lastWeekUndone,
       // 앱에서 적은 일정도 고정 약속이라 시간표와 빈 시간 계산에 같이 넣어요.
       events: [...events, for (final n in study.notes) ?n.asEvent],
       notes: study.notes,
@@ -124,6 +126,9 @@ class HomeViewData {
 
   /// 이번 주 · 다음 주 할 일(날을 정하지 않은 일). [weekTasksOf]로 주마다 나눠 봐요.
   final List<StudyTask> weekTasks;
+
+  /// 지난주에 못 한(날이 있는) 할 일 수. 0보다 크면 캘린더 탭에 "지난주 돌아보기"가 보여요.
+  final int lastWeekUndone;
 
   /// [weekStart](월요일) 주의 할 일. 이번 주에는 지난주까지 못 한 것도 넘어와요.
   List<StudyTask> weekTasksOf(DateTime weekStart) {
@@ -204,7 +209,7 @@ class HomeViewData {
     final d = DateTime(day.year, day.month, day.day);
     return [
       for (final n in notes)
-        if (n.day == d && n.kind != NoteKind.review && n.asEvent == null) n,
+        if (n.day == d && !n.kind.isReview && n.asEvent == null) n,
     ];
   }
 
@@ -213,6 +218,10 @@ class HomeViewData {
     final d = DateTime(day.year, day.month, day.day);
     return notes.where((n) => n.kind == NoteKind.review && n.day == d).firstOrNull;
   }
+
+  /// [weekStart](월요일) 주의 주간 회고. 이번 주 · 다음 주와 지난주 것을 읽어 둬요.
+  Note? weekReviewOn(DateTime weekStart) =>
+      notes.where((n) => n.kind == NoteKind.weekReview && n.day == weekStart).firstOrNull;
 
   /// 앱에서 적은 일정의 원래 기록.
   Note? noteOfEvent(CalendarEvent e) =>

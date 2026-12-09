@@ -7,10 +7,45 @@ import '../../design/widgets/sheet.dart';
 import '../../domain/format.dart';
 import '../../domain/models.dart';
 
-/// 하루 회고: 한 일 · 못 한 일 · 한 줄 회고.
+/// 회고를 하루 단위로 하는지, 한 주 단위로 하는지. 옮기는 곳과 문구가 달라요.
+enum ReviewPeriod {
+  /// 하루 회고: 못 한 일은 다음 날 빈 시간으로.
+  day(
+    next: '다음 날로',
+    nextShort: '다음 날',
+    all: '못 한 일 모두 다음 날 빈 시간으로',
+    rest: '모두 다음 날 빈 시간으로',
+    hint: '예: 오후 회의가 길어져 보고서를 못 함, 내일은 아침에',
+  ),
+
+  /// 주간 회고: 못 한 일은 다음 주의 날을 정하지 않은 할 일로.
+  week(
+    next: '다음 주로',
+    nextShort: '다음 주 할 일',
+    all: '못 한 일 모두 다음 주 할 일로',
+    rest: '모두 다음 주 할 일로',
+    hint: '예: 출장으로 운동을 못 함, 다음 주는 아침에',
+  );
+
+  const ReviewPeriod({
+    required this.next,
+    required this.nextShort,
+    required this.all,
+    required this.rest,
+    required this.hint,
+  });
+  final String next;
+  final String nextShort;
+  final String all;
+  final String rest;
+  final String hint;
+}
+
+/// 회고: 한 일 · 못 한 일 · 한 줄 회고(하루 또는 한 주, [period]).
 ///
-/// 완료 체크만으로는 남지 않는 "왜 못 했는지, 내일은 어떻게"를 한 줄로 적어 둬요.
-/// 못 한 일은 불렛저널의 옮기기처럼 하나씩 정해요: 다음 날로(>) · 보류(<) · 제외(–). 모두 한 번에 다음 날로도 돼요.
+/// 완료 체크만으로는 남지 않는 "왜 못 했는지, 다음엔 어떻게"를 한 줄로 적어 둬요.
+/// 못 한 일은 불렛저널의 옮기기처럼 하나씩 정해요: 다음 날(주)로(>) · 보류(<) · 제외(–). 모두 한 번에 옮길 수도 있어요.
+/// [summary]는 맨 위 한 줄(예: 주간 회고의 "할 일 7개 중 5개 완료").
 Future<void> showReviewSheet(
   BuildContext context, {
   required String title,
@@ -23,11 +58,15 @@ Future<void> showReviewSheet(
   ReviewDecisions? decide,
   int? studiedMinutes,
   int? goalMinutes,
+  ReviewPeriod period = ReviewPeriod.day,
+  String? summary,
 }) {
   return showAppSheet<void>(
     context,
     title: title,
     builder: (_) => _ReviewForm(
+      period: period,
+      summary: summary,
       done: done,
       undone: undone,
       dropped: dropped,
@@ -45,7 +84,7 @@ Future<void> showReviewSheet(
 class ReviewDecisions {
   const ReviewDecisions({required this.moveOne, required this.hold, required this.drop, required this.undoDrop});
 
-  /// 다음 날 빈 시간으로. 옮긴 자리(예: "목 14:00", 시간 없으면 "목")를 돌려줘요. 못 옮기면 null.
+  /// 다음 날 빈 시간(주간 회고는 다음 주 할 일)으로. 옮긴 자리(예: "목 14:00", 시간 없으면 "목")를 돌려줘요. 못 옮기면 null.
   final Future<String?> Function(StudyTask task) moveOne;
   final Future<void> Function(StudyTask task) hold;
   final Future<void> Function(StudyTask task) drop;
@@ -72,6 +111,8 @@ class _Dropped extends _Decision {
 
 class _ReviewForm extends StatefulWidget {
   const _ReviewForm({
+    required this.period,
+    this.summary,
     required this.done,
     required this.undone,
     required this.dropped,
@@ -83,6 +124,8 @@ class _ReviewForm extends StatefulWidget {
     this.goalMinutes,
   });
 
+  final ReviewPeriod period;
+  final String? summary;
   final List<StudyTask> done;
   final List<StudyTask> undone;
   final List<StudyTask> dropped;
@@ -160,7 +203,7 @@ class _ReviewFormState extends State<_ReviewForm> {
         setState(() {
           _moved = r;
           for (final t in _undecided) {
-            _decided[t.id] = const _Moved('다음 날');
+            _decided[t.id] = _Moved(widget.period.nextShort);
           }
         });
       }
@@ -178,9 +221,11 @@ class _ReviewFormState extends State<_ReviewForm> {
   Widget build(BuildContext context) {
     final studied = widget.studiedMinutes;
     final goal = widget.goalMinutes;
+    final period = widget.period;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (widget.summary case final summary?) Text(summary, style: AppType.text(15, weight: FontWeight.w700)),
         // 타이머를 쓴 날만: 집중한 시간(목표를 정했으면 목표와 함께).
         if (studied != null && (studied > 0 || (goal ?? 0) > 0))
           Text(
@@ -193,12 +238,12 @@ class _ReviewFormState extends State<_ReviewForm> {
         if (widget.undone.isNotEmpty || widget.dropped.isNotEmpty || widget.done.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text('× 완료 · > 다음 날로 · < 보류 · – 제외', style: AppType.text(13, color: AppColors.inkMuted)),
+            child: Text('× 완료 · > ${period.next} · < 보류 · – 제외', style: AppType.text(13, color: AppColors.inkMuted)),
           ),
         _Section(
           title: '한 일 ${widget.done.length}',
           empty: '아직 완료한 할 일이 없어요',
-          children: [for (final t in widget.done) _Line(mark: '×', state: '완료', task: t, faint: true)],
+          children: [for (final t in widget.done) _Line(mark: '×', state: '완료', task: t, faint: true, note: _when(t))],
         ),
         _Section(
           title: '못 한 일 ${widget.undone.length}',
@@ -213,8 +258,8 @@ class _ReviewFormState extends State<_ReviewForm> {
               child: _moved == null
                   ? AppButton(
                       label: _undecided.length == widget.undone.length
-                          ? '못 한 일 모두 다음 날 빈 시간으로'
-                          : '남은 ${_undecided.length}개 모두 다음 날 빈 시간으로',
+                          ? period.all
+                          : '남은 ${_undecided.length}개 ${period.rest}',
                       quiet: true,
                       onPressed: _busy ? null : _postpone,
                     )
@@ -223,7 +268,7 @@ class _ReviewFormState extends State<_ReviewForm> {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Text(
-                          '${_moved!.moved}개를 다음 날로 옮겼어요.${_moved!.reminders ? ' 알림도 바꿨어요.' : ''}',
+                          '${_moved!.moved}개를 ${period.next} 옮겼어요.${_moved!.reminders ? ' 알림도 바꿨어요.' : ''}',
                           style: AppType.text(14, weight: FontWeight.w700),
                         ),
                       ),
@@ -244,6 +289,7 @@ class _ReviewFormState extends State<_ReviewForm> {
                         task: t,
                         faint: true,
                         strike: true,
+                        note: _when(t),
                         trailing: widget.decide == null
                             ? null
                             : _SmallAction(label: '되돌리기', onTap: _busy ? null : () => _undoDrop(t)),
@@ -251,22 +297,25 @@ class _ReviewFormState extends State<_ReviewForm> {
             ],
           ),
         const FieldLabel('한 줄 회고'),
-        AppTextField(
-          controller: _text,
-          hint: '예: 오후 회의가 길어져 보고서를 못 함, 내일은 아침에',
-          maxLength: 200,
-          onSubmitted: (_) => _save(),
-        ),
+        AppTextField(controller: _text, hint: period.hint, maxLength: 200, onSubmitted: (_) => _save()),
         const SizedBox(height: 20),
         AppButton(label: '저장', onPressed: _save),
       ],
     );
   }
 
+  /// 주간 회고에서는 할 일마다 어느 날 것인지 적어요("수요일", 이번 주 할 일은 "날 없이").
+  String? _when(StudyTask t) {
+    if (widget.period == ReviewPeriod.day) return null;
+    final day = t.onDay;
+    return t.state == TaskState.week || day == null ? '날 없이' : Fmt.weekday(day);
+  }
+
   Widget _undoneLine(StudyTask t) {
     final decide = widget.decide;
+    final period = widget.period;
     return switch (_decided[t.id]) {
-      _Moved(:final to) => _Line(mark: '>', state: '다음 날로', task: t, faint: true, note: '$to로 옮겼어요'),
+      _Moved(:final to) => _Line(mark: '>', state: period.next, task: t, faint: true, note: '$to로 옮겼어요'),
       _Held() => _Line(mark: '<', state: '보류', task: t, faint: true, note: '보류함에 넣었어요'),
       _Dropped() => _Line(
         mark: '–',
@@ -274,12 +323,13 @@ class _ReviewFormState extends State<_ReviewForm> {
         task: t,
         faint: true,
         strike: true,
+        note: _when(t),
         trailing: decide == null ? null : _SmallAction(label: '되돌리기', onTap: _busy ? null : () => _undoDrop(t)),
       ),
       null => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Line(mark: '•', state: '남음', task: t),
+          _Line(mark: '•', state: '남음', task: t, note: _when(t)),
           if (decide != null && _moved == null)
             Padding(
               padding: const EdgeInsets.only(left: 22, bottom: 6),
@@ -288,8 +338,8 @@ class _ReviewFormState extends State<_ReviewForm> {
                 runSpacing: 6,
                 children: [
                   _SmallAction(
-                    label: '다음 날로',
-                    semanticLabel: '${t.title} 다음 날로',
+                    label: period.next,
+                    semanticLabel: '${t.title} ${period.next}',
                     onTap: _busy
                         ? null
                         : () => _decide(t, () async {
@@ -326,7 +376,7 @@ class _ReviewFormState extends State<_ReviewForm> {
   }
 }
 
-/// 못 한 일 아래의 작은 버튼(다음 날로 · 보류 · 제외 · 되돌리기).
+/// 못 한 일 아래의 작은 버튼(다음 날로 · 다음 주로 · 보류 · 제외 · 되돌리기).
 class _SmallAction extends StatelessWidget {
   const _SmallAction({required this.label, required this.onTap, this.semanticLabel});
   final String label;
