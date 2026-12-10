@@ -79,7 +79,7 @@ final _relativeDay = RegExp(r'(^|\s)(오늘|내일|모레)' + _particle);
 final _weekday = RegExp(r'(^|\s)((다음|이번)\s?주(?:는|에)?\s?)?([월화수목금토일])요일' + _particle);
 final _week = RegExp(r'(^|\s)(이번|다음)\s?주' + _particle);
 final _clock = RegExp(r'(\d{1,2}):(\d{2})');
-final _korean = RegExp(r'(오전|오후|아침|저녁|밤|낮)?\s?(\d{1,2})시(?:\s?(반|\d{1,2}분))?');
+final _korean = RegExp(r'(오전|오후|새벽|아침|저녁|밤|낮)?\s?(\d{1,2})시(?:\s?(반|\d{1,2}분))?');
 final _range = RegExp(r'\s*(?:~|-|–|부터)\s*');
 
 /// [line]을 읽어요. [today]는 기준 날(0시가 아니어도 돼요), [subjects]는 (ID, 이름) 목록이에요.
@@ -162,6 +162,9 @@ Capture parseCapture(
         }
       }
     }
+    // "밤 12시"처럼 다음 날로 넘어간 시각이면 그 날의 일이에요.
+    final startDay = DateTime(start.year, start.month, start.day);
+    if (startDay != day) day = startDay;
     // "3시에 학원", "3시까지 보고서": 붙은 조사는 제목에서 빼요(시각은 그대로 시작 시각).
     if (end == null) {
       if (rest.startsWith('에', cutEnd)) {
@@ -215,17 +218,23 @@ Capture parseCapture(
     m = minute == null ? 0 : (minute == '반' ? 30 : int.parse(minute.substring(0, minute.length - 1)));
     meridiem = match.group(1);
     final word = meridiem ?? meridiemHint;
-    final pm = switch (word) {
-      '오후' || '저녁' || '밤' => true,
-      '오전' || '아침' => false,
-      '낮' => h < 6,
-      // 오전·오후 없이 적은 시작은 1~6시만 오후로 봐요. 끝은 시작보다 이르면 오후로 봐요(3시~5시 → 15~17시, 11시~1시 → 11~13시).
-      _ => after != null ? h <= after : (h >= 1 && h <= 6),
-    };
-    if (pm && h < 12) h += 12;
-    if ((word == '오전' || word == '아침') && h == 12) h = 0;
+    if (word == '밤' && (h == 12 || h < 6)) {
+      // "밤 12시", "밤 1시"는 그 날 밤을 넘긴 시각이에요(다음 날 0시 · 1시). 24시 넘게 돌려주면 다음 날이 돼요.
+      h = h == 12 ? 24 : h + 24;
+    } else {
+      final pm = switch (word) {
+        '오후' || '저녁' || '밤' => true,
+        '오전' || '새벽' || '아침' => false,
+        '낮' => h < 6,
+        // 오전·오후 없이 적은 시작은 1~6시만 오후로 봐요. 끝은 시작보다 이르면 오후로 봐요(3시~5시 → 15~17시, 11시~1시 → 11~13시).
+        _ => after != null ? h <= after : (h >= 1 && h <= 6),
+      };
+      if (pm && h < 12) h += 12;
+      if ((word == '오전' || word == '새벽' || word == '아침') && h == 12) h = 0;
+      if (h > 23) return null;
+    }
   }
-  if (h > 23 || m > 59) return null;
+  if (h > 29 || m > 59 || (match.pattern == _clock && h > 23)) return null;
   return (h, m, match.start, match.end, meridiem);
 }
 

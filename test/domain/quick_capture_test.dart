@@ -60,6 +60,22 @@ void main() {
     expect(p('내일 3시까지 보고서 제출'), Capture(text: '보고서 제출', day: d(3), start: d(3, 15)));
   });
 
+  test('새벽은 오전이고, 밤 12시 · 밤 1~5시는 그 날 밤을 넘긴 시각(다음 날)이에요', () {
+    expect(p('새벽 5시 기상'), Capture(text: '기상', day: d(2), start: d(2, 5)));
+    expect(p('새벽 6시 반 운동').start, d(2, 6, 30));
+    expect(p('새벽 12시 30분 출발').start, d(2, 0, 30));
+    expect(p('밤 10시 산책').start, d(2, 22));
+    expect(p('밤 12시 일기 쓰기'), Capture(text: '일기 쓰기', day: d(3), start: d(3)));
+    expect(p('밤 1시 마감'), Capture(text: '마감', day: d(3), start: d(3, 1)));
+    expect(p('내일 밤 12시까지 신청'), Capture(text: '신청', day: d(4), start: d(4)));
+    // 범위는 시작한 날의 일이고, 끝만 다음 날로 넘어가요.
+    expect(p('밤 11시~1시 야간 작업'), Capture(text: '야간 작업', day: d(2), start: d(2, 23), end: d(3, 1)));
+    // 낮 12시 · 오후 12시는 정오, 오전 12시는 0시예요.
+    expect(p('낮 12시 점심').start, d(2, 12));
+    expect(p('오후 12시 점심').start, d(2, 12));
+    expect(p('오전 12시 정리').start, d(2));
+  });
+
   test('범위: 끝이 시작보다 이르면 오후로 봐요', () {
     final c = p('○ 3시~5시 학원');
     expect((c.kind, c.start, c.end, c.text), (CaptureKind.event, d(2, 15), d(2, 17), '학원'));
