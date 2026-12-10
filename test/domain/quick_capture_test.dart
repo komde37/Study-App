@@ -86,6 +86,13 @@ void main() {
     expect((k.day, k.start, k.end, k.text), (d(3), d(3, 14), d(3, 16), '과외'));
   });
 
+  test('"1시간"처럼 걸리는 시간은 시각으로 읽지 않아요', () {
+    expect(p('1시간 운동'), Capture(text: '1시간 운동', day: d(2)));
+    expect(p('하루 2시간 독서'), Capture(text: '하루 2시간 독서', day: d(2)));
+    expect(p('내일 3시 1시간 회의'), Capture(text: '1시간 회의', day: d(3), start: d(3, 15)));
+    expect(p('2시간 뒤 4시 회의'), Capture(text: '2시간 뒤 회의', day: d(2), start: d(2, 16)));
+  });
+
   test('말이 안 되는 시각은 읽지 않아요', () {
     expect(p('25시 드라마').start, isNull);
     expect(p('25시 드라마').text, '25시 드라마');

@@ -79,7 +79,8 @@ final _relativeDay = RegExp(r'(^|\s)(오늘|내일|모레)' + _particle);
 final _weekday = RegExp(r'(^|\s)((다음|이번)\s?주(?:는|에)?\s?)?([월화수목금토일])요일' + _particle);
 final _week = RegExp(r'(^|\s)(이번|다음)\s?주' + _particle);
 final _clock = RegExp(r'(\d{1,2}):(\d{2})');
-final _korean = RegExp(r'(오전|오후|새벽|아침|저녁|밤|낮)?\s?(\d{1,2})시(?:\s?(반|\d{1,2}분))?');
+// "1시간 운동"의 "1시"는 시각이 아니라 걸리는 시간이에요.
+final _korean = RegExp(r'(오전|오후|새벽|아침|저녁|밤|낮)?\s?(\d{1,2})시(?!간)(?:\s?(반|\d{1,2}분))?');
 final _range = RegExp(r'\s*(?:~|-|–|부터)\s*');
 
 /// [line]을 읽어요. [today]는 기준 날(0시가 아니어도 돼요), [subjects]는 (ID, 이름) 목록이에요.
