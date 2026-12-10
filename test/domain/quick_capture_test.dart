@@ -58,6 +58,13 @@ void main() {
     expect(p('내일 9:05 출발').start, d(3, 9, 5));
     // "까지"도 제목에서 빼요(시각은 그대로).
     expect(p('내일 3시까지 보고서 제출'), Capture(text: '보고서 제출', day: d(3), start: d(3, 15)));
+    // "쯤 · 경 · 부터"(와 "쯤에")도 빼요.
+    expect(p('3시쯤 전화'), Capture(text: '전화', day: d(2), start: d(2, 15)));
+    expect(p('3시경 도착').text, '도착');
+    expect(p('내일 3시쯤에 전화'), Capture(text: '전화', day: d(3), start: d(3, 15)));
+    expect(p('7시 반쯤 저녁').text, '저녁');
+    expect(p('15:30쯤 회의').text, '회의');
+    expect(p('3시부터 회의'), Capture(text: '회의', day: d(2), start: d(2, 15)));
   });
 
   test('새벽은 오전이고, 밤 12시 · 밤 1~5시는 그 날 밤을 넘긴 시각(다음 날)이에요', () {

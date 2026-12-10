@@ -82,6 +82,7 @@ final _clock = RegExp(r'(\d{1,2}):(\d{2})');
 // "1시간 운동"의 "1시"는 시각이 아니라 걸리는 시간이에요.
 final _korean = RegExp(r'(오전|오후|새벽|아침|저녁|밤|낮)?\s?(\d{1,2})시(?!간)(?:\s?(반|\d{1,2}분))?');
 final _range = RegExp(r'\s*(?:~|-|–|부터)\s*');
+final _afterTime = RegExp(r'(?:쯤|경)?(?:에|까지|부터)?');
 
 /// [line]을 읽어요. [today]는 기준 날(0시가 아니어도 돼요), [subjects]는 (ID, 이름) 목록이에요.
 /// [defaultKind]는 맨 앞 기호가 없을 때의 종류(적기 창에서 고른 것)예요.
@@ -166,14 +167,8 @@ Capture parseCapture(
     // "밤 12시"처럼 다음 날로 넘어간 시각이면 그 날의 일이에요.
     final startDay = DateTime(start.year, start.month, start.day);
     if (startDay != day) day = startDay;
-    // "3시에 학원", "3시까지 보고서": 붙은 조사는 제목에서 빼요(시각은 그대로 시작 시각).
-    if (end == null) {
-      if (rest.startsWith('에', cutEnd)) {
-        cutEnd += 1;
-      } else if (rest.startsWith('까지', cutEnd)) {
-        cutEnd += 2;
-      }
-    }
+    // "3시에 학원", "3시까지 보고서", "3시부터", "3시쯤(에)", "3시경": 붙은 말은 제목에서 빼요(시각은 그대로 시작 시각).
+    if (end == null) cutEnd = _afterTime.matchAsPrefix(rest, cutEnd)!.end;
     rest = _cut(rest, matchStart, cutEnd);
   }
 
