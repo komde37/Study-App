@@ -96,4 +96,19 @@ void main() {
     // 낱말 속의 "주"는 건드리지 않아요.
     expect(p('이번주말 대청소').week, isFalse);
   });
+
+  test('날 말 뒤의 조사("에", "까지", "은 · 는")도 날로 읽고 제목에서 빼요', () {
+    expect(p('금요일에 회의'), Capture(text: '회의', day: d(4)));
+    expect(p('내일까지 과제 내기'), Capture(text: '과제 내기', day: d(3)));
+    expect(p('오늘은 일찍 자기'), Capture(text: '일찍 자기', day: d(2)));
+    expect(p('다음 주 월요일에 3시 면접'), Capture(text: '면접', day: d(7), start: d(7, 15)));
+    final a = p('이번 주에 장보기');
+    expect((a.week, a.day, a.text), (true, DateTime(2026, 11, 30), '장보기'));
+    final b = p('다음주는 보고서 초안');
+    expect((b.week, b.day, b.text), (true, DateTime(2026, 12, 7), '보고서 초안'));
+    // 다른 말이 붙은 낱말은 그대로예요.
+    expect(p('내일의 할 일 정리'), Capture(text: '내일의 할 일 정리', day: d(2)));
+    expect(p('일요일마다 대청소').day, d(2));
+    expect(p('이번 주말에 대청소').week, isFalse);
+  });
 }

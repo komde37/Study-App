@@ -73,9 +73,11 @@ class Capture {
 const _weekdays = ['월', '화', '수', '목', '금', '토', '일'];
 
 final _symbol = RegExp(r'^\s*([•*○@\-–!])\s*');
-final _relativeDay = RegExp(r'(^|\s)(오늘|내일|모레)(?=\s|$)');
-final _weekday = RegExp(r'(^|\s)((다음|이번)\s?주\s?)?([월화수목금토일])요일(?=\s|$)');
-final _week = RegExp(r'(^|\s)(이번|다음)\s?주(?=\s|$)');
+// 날 말 뒤에 흔히 붙는 조사("금요일에", "내일까지", "이번 주는")는 날 말과 함께 빼요.
+const _particle = r'(?:에|까지|은|는)?(?=\s|$)';
+final _relativeDay = RegExp(r'(^|\s)(오늘|내일|모레)' + _particle);
+final _weekday = RegExp(r'(^|\s)((다음|이번)\s?주\s?)?([월화수목금토일])요일' + _particle);
+final _week = RegExp(r'(^|\s)(이번|다음)\s?주' + _particle);
 final _clock = RegExp(r'(\d{1,2}):(\d{2})');
 final _korean = RegExp(r'(오전|오후|아침|저녁|밤|낮)?\s?(\d{1,2})시(?:\s?(반|\d{1,2}분))?');
 final _range = RegExp(r'\s*(?:~|-|–|부터)\s*');
