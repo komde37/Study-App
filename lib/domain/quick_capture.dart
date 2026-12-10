@@ -155,7 +155,14 @@ Capture parseCapture(String line, {required DateTime today, List<(String, String
         }
       }
     }
-    if (end == null && rest.startsWith('에', cutEnd)) cutEnd += 1;
+    // "3시에 학원", "3시까지 보고서": 붙은 조사는 제목에서 빼요(시각은 그대로 시작 시각).
+    if (end == null) {
+      if (rest.startsWith('에', cutEnd)) {
+        cutEnd += 1;
+      } else if (rest.startsWith('까지', cutEnd)) {
+        cutEnd += 2;
+      }
+    }
     rest = _cut(rest, matchStart, cutEnd);
   }
 
