@@ -112,5 +112,8 @@ void main() {
     expect(p('내일의 할 일 정리'), Capture(text: '내일의 할 일 정리', day: d(2)));
     expect(p('일요일마다 대청소').day, d(2));
     expect(p('이번 주말에 대청소').week, isFalse);
+    // "이번 주는 · 다음 주에" 뒤에 요일이 오면 그 주의 그 요일이고, 앞말도 제목에서 빠져요.
+    expect(p('이번 주는 금요일에 회의'), Capture(text: '회의', day: d(4)));
+    expect(p('다음 주에 수요일 면접'), Capture(text: '면접', day: d(9)));
   });
 }
