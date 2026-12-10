@@ -98,7 +98,7 @@ void main() {
     await tester.tap(find.text('지우기(한 날 기록도 함께)'));
     await settle(tester);
     expect(c.data.habits.map((h) => h.body), ['40분 걷기', '물 마시기']);
-    await tester.tap(find.text('한 날 기록도 모두 지워져요. 한 번 더 누르면 지워요'));
+    await tester.tap(find.text('한 번 더 누르면 기록까지 지워요'));
     await settle(tester);
     expect(c.data.habits.map((h) => h.body), ['40분 걷기']);
 

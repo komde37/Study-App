@@ -57,7 +57,7 @@ class _HabitFormState extends State<_HabitForm> {
         if (widget.initial != null) ...[
           const SizedBox(height: 10),
           AppButton(
-            label: _confirmDelete ? '한 날 기록도 모두 지워져요. 한 번 더 누르면 지워요' : '지우기(한 날 기록도 함께)',
+            label: _confirmDelete ? '한 번 더 누르면 기록까지 지워요' : '지우기(한 날 기록도 함께)',
             danger: true,
             onPressed: () {
               if (_confirmDelete) {
