@@ -23,6 +23,9 @@ class _HabitForm extends StatefulWidget {
 class _HabitFormState extends State<_HabitForm> {
   late final _name = TextEditingController(text: widget.initial?.body ?? '');
 
+  /// 지우기는 한 날 기록까지 모두 지워서 두 번 눌러야 해요(분류 지우기와 같아요).
+  bool _confirmDelete = false;
+
   @override
   void dispose() {
     _name.dispose();
@@ -54,9 +57,15 @@ class _HabitFormState extends State<_HabitForm> {
         if (widget.initial != null) ...[
           const SizedBox(height: 10),
           AppButton(
-            label: '지우기(한 날 기록도 함께)',
+            label: _confirmDelete ? '한 날 기록도 모두 지워져요. 한 번 더 누르면 지워요' : '지우기(한 날 기록도 함께)',
             danger: true,
-            onPressed: () => Navigator.pop(context, const Deleted<String>()),
+            onPressed: () {
+              if (_confirmDelete) {
+                Navigator.pop(context, const Deleted<String>());
+              } else {
+                setState(() => _confirmDelete = true);
+              }
+            },
           ),
         ],
       ],

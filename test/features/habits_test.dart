@@ -93,8 +93,12 @@ void main() {
     expect(c.data.habits.first.body, '40분 걷기');
     expect(c.data.habitDone(walk, mon), isTrue);
 
+    // 지우기는 한 날 기록까지 지워서 두 번 눌러야 해요.
     await tapLabel(tester, '물 마시기, 습관, 이번 주 0일, 고치기');
     await tester.tap(find.text('지우기(한 날 기록도 함께)'));
+    await settle(tester);
+    expect(c.data.habits.map((h) => h.body), ['40분 걷기', '물 마시기']);
+    await tester.tap(find.text('한 날 기록도 모두 지워져요. 한 번 더 누르면 지워요'));
     await settle(tester);
     expect(c.data.habits.map((h) => h.body), ['40분 걷기']);
 
