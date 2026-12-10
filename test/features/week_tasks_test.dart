@@ -113,6 +113,29 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('적기 창에서 종류를 일정으로 바꾸면 "이번 주"는 제목에 남고 오늘 일정이 돼요(그 주 월요일로 가지 않아요)', (tester) async {
+    final handle = tester.ensureSemantics();
+    final c = await open(tester);
+    await tapLabel(tester, '이번 주 할 일 더하기');
+    final field = find.byType(TextField);
+    await tester.enterText(field, '이번 주 회식');
+    await tester.pump();
+    expect(find.textContaining('이번 주 · 날짜 없이'), findsOneWidget);
+    await tester.tap(find.text('○ 일정'));
+    await tester.pump();
+    expect(find.textContaining('날짜 없이'), findsNothing);
+    expect(find.text('오늘 · 시간 없이 · 일정'), findsOneWidget);
+    await tester.tap(find.text('적기'));
+    await settle(tester);
+    await closeSheet(tester);
+
+    final dinner = c.data.notes.firstWhere((n) => n.body == '이번 주 회식');
+    expect((dinner.kind, dinner.day), (NoteKind.event, wed));
+    expect(c.data.weekTasks.where((t) => t.title.contains('회식')), isEmpty);
+    expect(tester.takeException(), isNull);
+    handle.dispose();
+  });
+
   testWidgets('이번 주 할 일을 고치며 시각을 정하면 그날 그 시각 할 일이 되고 알림도 잡혀요', (tester) async {
     final c = await open(tester);
     await tester.runAsync(() async {
