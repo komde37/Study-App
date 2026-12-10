@@ -166,8 +166,10 @@ Future<void> openWeekReview(BuildContext context, HomeController c, DateTime wee
   final data = c.data;
   final thisWeek = DateTime(data.today.year, data.today.month, data.today.day - data.today.weekday + 1);
   final next = DateTime(weekStart.year, weekStart.month, weekStart.day + 7);
-  // 아직 오지 않은 날의 할 일은 못 한 일이 아니에요. 날을 정하지 않은 일은 늘 셈해요.
-  bool due(StudyTask t) => t.state == TaskState.week || !t.onDay!.isAfter(data.today);
+  // 아직 오지 않은 날의 할 일은 못 한 일이 아니에요. 날을 정하지 않은 일은 이번 주 · 다음 주에서는 셈하고,
+  // 지난 주에서는 빼요(못 한 것은 이미 이번 주 할 일로 넘어와 있어요. "지난주 못 한 일 N개"와도 같아요).
+  final past = weekStart.isBefore(thisWeek);
+  bool due(StudyTask t) => t.state == TaskState.week ? !past : !t.onDay!.isAfter(data.today);
   final done = [
     for (final t in all)
       if (t.done && t.state != TaskState.dropped) t,

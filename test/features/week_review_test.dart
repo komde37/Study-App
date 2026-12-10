@@ -148,4 +148,26 @@ void main() {
     expect(tester.takeException(), isNull);
     handle.dispose();
   });
+
+  testWidgets('지난주 돌아보기에는 이번 주로 저절로 넘어온 날 없는 할 일이 다시 나오지 않아요(줄의 수와 같아요)', (tester) async {
+    final handle = tester.ensureSemantics();
+    final c = await open(tester, DateTime(2026, 11, 30, 9));
+    await tester.runAsync(() async {
+      await c.study.addTask(title: '여권 갱신', day: DateTime(2026, 11, 23), state: TaskState.week);
+      final done = await c.study.addTask(title: '이사 견적', day: DateTime(2026, 11, 23), state: TaskState.week);
+      await c.study.setTaskDone(done, true);
+      await c.refresh();
+    });
+    await tester.pumpAndSettle();
+    // 못 한 것은 이번 주 할 일로 넘어와 있어요.
+    expect(find.bySemanticsLabel(RegExp(r'^여권 갱신, 남음, 지난주에서 넘어옴')), findsOneWidget);
+    await tapLabel(tester, '지난주 못 한 일 1개 · 돌아보기');
+    expect(find.text('할 일 2개 중 1개 완료'), findsOneWidget);
+    expect(find.bySemanticsLabel('세금 신고, 남음, 수요일'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^여권 갱신, 남음, 날 없이')), findsNothing);
+    // 지난주에 한 일은 그대로 한 일에 나와요.
+    expect(find.bySemanticsLabel(RegExp(r'^이사 견적, 완료')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    handle.dispose();
+  });
 }
