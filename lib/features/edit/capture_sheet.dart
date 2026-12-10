@@ -72,8 +72,12 @@ class _CaptureFormState extends State<_CaptureForm> {
     super.dispose();
   }
 
-  Capture get _capture =>
-      parseCapture(_text.text, today: widget.day, subjects: [for (final s in widget.subjects) (s.id, s.name)]);
+  Capture get _capture => parseCapture(
+    _text.text,
+    today: widget.day,
+    subjects: [for (final s in widget.subjects) (s.id, s.name)],
+    defaultKind: _kind,
+  );
 
   /// 맨 앞 기호가 있으면 그 종류, 없으면 고른 종류.
   CaptureKind _kindOf(Capture c) => c.kind ?? _kind;

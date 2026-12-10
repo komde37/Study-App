@@ -83,7 +83,13 @@ final _korean = RegExp(r'(오전|오후|아침|저녁|밤|낮)?\s?(\d{1,2})시(?
 final _range = RegExp(r'\s*(?:~|-|–|부터)\s*');
 
 /// [line]을 읽어요. [today]는 기준 날(0시가 아니어도 돼요), [subjects]는 (ID, 이름) 목록이에요.
-Capture parseCapture(String line, {required DateTime today, List<(String, String)> subjects = const []}) {
+/// [defaultKind]는 맨 앞 기호가 없을 때의 종류(적기 창에서 고른 것)예요.
+Capture parseCapture(
+  String line, {
+  required DateTime today,
+  List<(String, String)> subjects = const [],
+  CaptureKind defaultKind = CaptureKind.task,
+}) {
   var rest = line.trim();
   final base = DateTime(today.year, today.month, today.day);
 
@@ -122,9 +128,10 @@ Capture parseCapture(String line, {required DateTime today, List<(String, String
     }
   }
 
-  // "이번 주 · 다음 주"(요일 없이): 그 주 월요일에 날짜 없는 할 일로.
+  // "이번 주 · 다음 주"(요일 없이): 그 주 월요일에 날짜 없는 할 일로. 날을 정하지 않은 주는 할 일에만 있어서,
+  // 일정 · 메모 · 생각이면 이 말을 제목에 그대로 두고 기준 날에 적어요(지난 월요일로 가지 않게).
   var week = false;
-  if (!dated) {
+  if (!dated && (kind ?? defaultKind) == CaptureKind.task) {
     final w = _week.firstMatch(rest);
     if (w != null) {
       final monday = DateTime(base.year, base.month, base.day - base.weekday + 1);
