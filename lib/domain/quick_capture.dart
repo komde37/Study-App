@@ -172,11 +172,13 @@ Capture parseCapture(
     rest = _cut(rest, matchStart, cutEnd);
   }
 
+  // 이름이 겹치면("영어" · "영어회화") 가장 길게 맞는 분류예요. 길이가 같으면 목록 앞쪽.
   String? subjectId;
+  var matched = 0;
   for (final (id, name) in subjects) {
-    if (name.isNotEmpty && rest.contains(name)) {
+    if (name.length > matched && rest.contains(name)) {
       subjectId = id;
-      break;
+      matched = name.length;
     }
   }
 

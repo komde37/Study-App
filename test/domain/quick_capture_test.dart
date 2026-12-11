@@ -106,11 +106,15 @@ void main() {
     expect(p('9:75 오타').start, isNull);
   });
 
-  test('과목 이름이 있으면 그 과목', () {
+  test('분류 이름이 있으면 그 분류', () {
     const subjects = [('law', '행정법'), ('eng', '영어')];
     expect(p('행정법 기출 2회독', subjects: subjects).subjectId, 'law');
     expect(p('내일 영어 단어', subjects: subjects).subjectId, 'eng');
     expect(p('국어 문법', subjects: subjects).subjectId, isNull);
+    // 이름이 겹치면 가장 길게 맞는 분류예요(목록 순서와 상관없이).
+    const overlap = [('eng', '영어'), ('talk', '영어회화')];
+    expect(p('영어회화 숙제', subjects: overlap).subjectId, 'talk');
+    expect(p('영어 단어', subjects: overlap).subjectId, 'eng');
   });
 
   test('"이번 주 · 다음 주"만 적으면 그 주의 날짜 없는 할 일이에요(그 주 월요일에 묶어요)', () {
