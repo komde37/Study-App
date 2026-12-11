@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart' show TextInputFormatter;
 import 'package:material_ui/material_ui.dart';
 
 import '../motion.dart';
@@ -84,6 +85,7 @@ class AppTextField extends StatelessWidget {
     this.textInputAction,
     this.keyboardType,
     this.autofillHints,
+    this.inputFormatters,
   });
 
   final TextEditingController controller;
@@ -99,6 +101,9 @@ class AppTextField extends StatelessWidget {
   /// 이메일, 메일로 받은 코드처럼 키보드가 채워 줄 수 있는 값.
   final Iterable<String>? autofillHints;
 
+  /// 넣은 글을 거르는 규칙. 글자 수 제한([maxLength])보다 먼저 걸러요.
+  final List<TextInputFormatter>? inputFormatters;
+
   @override
   Widget build(BuildContext context) {
     return TextField(
@@ -108,6 +113,7 @@ class AppTextField extends StatelessWidget {
       keyboardType: keyboardType,
       autofillHints: autofillHints,
       autofocus: autofocus,
+      inputFormatters: inputFormatters,
       maxLength: maxLength,
       onChanged: onChanged,
       onSubmitted: onSubmitted,

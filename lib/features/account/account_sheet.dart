@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/account_controller.dart';
@@ -126,6 +127,8 @@ class _AccountFormState extends State<_AccountForm> {
             hint: '6자리 코드',
             autofocus: true,
             maxLength: 6,
+            // 메일에서 복사한 코드에 빈칸("123 456")이 섞여도 6자리로 잘리기 전에 숫자만 남겨요.
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             keyboardType: TextInputType.number,
             autofillHints: const [AutofillHints.oneTimeCode],
             textInputAction: TextInputAction.done,

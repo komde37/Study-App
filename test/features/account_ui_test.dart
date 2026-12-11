@@ -127,8 +127,12 @@ void main() {
     await tapText(tester, '로그인');
     expect(find.text('코드가 맞지 않거나 시간이 지났어요. 새 코드를 받아 주세요'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), FakeAccountService.code);
+    // 메일에서 복사하면 앞뒤 빈칸이나 사이 띄어쓰기("123 456")가 따라와요. 숫자만 남겨서 받아요.
+    const code = FakeAccountService.code;
+    await tester.enterText(find.byType(TextField), '');
+    await tester.enterText(find.byType(TextField), ' ${code.substring(0, 3)} ${code.substring(3)} ');
     await tester.pump();
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, code);
     await tapText(tester, '로그인');
     expect(account!.signedIn, isTrue);
 
