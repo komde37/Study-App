@@ -6,6 +6,7 @@ import '../../design/tokens.dart';
 import '../../domain/models.dart';
 import '../../domain/study_stats.dart';
 import '../db/database.dart';
+import '../db/text_limits.dart';
 import '../sync/sync_keys.dart';
 
 /// 앱 데이터 한 묶음: 다가오는 날, 분류, 이번 주 할 일, 보류함, 최근 4주 집중 기록.
@@ -327,7 +328,12 @@ class StudyRepository {
     final stamp = await _stamp();
     await _db.batch((b) {
       b.insertAllOnConflictUpdate(_db.settings, [
-        SettingsCompanion.insert(key: _examName, value: name.trim(), updatedAt: Value(stamp), dirty: const Value(true)),
+        SettingsCompanion.insert(
+          key: _examName,
+          value: TextLimits.clip(name.trim(), TextLimits.settingValue),
+          updatedAt: Value(stamp),
+          dirty: const Value(true),
+        ),
         SettingsCompanion.insert(
           key: _examDate,
           value: dayKey(date),
@@ -368,7 +374,7 @@ class StudyRepository {
     final stamp = await _stamp();
     final s = Subject(
       id: _newId(),
-      name: name.trim(),
+      name: TextLimits.clip(name.trim(), TextLimits.subjectName),
       paletteIndex: paletteIndex ?? count % SubjectPalettes.all.length,
       dailyGoalMinutes: dailyGoalMinutes,
     );
@@ -391,7 +397,7 @@ class StudyRepository {
     final stamp = await _stamp();
     await (_db.update(_db.subjects)..where((t) => t.id.equals(s.id))).write(
       SubjectsCompanion(
-        name: Value(s.name.trim()),
+        name: Value(TextLimits.clip(s.name.trim(), TextLimits.subjectName)),
         paletteIndex: Value(s.paletteIndex),
         dailyGoalMinutes: Value(s.dailyGoalMinutes),
         updatedAt: Value(stamp),
@@ -430,7 +436,7 @@ class StudyRepository {
           TasksCompanion.insert(
             id: id,
             subjectId: Value(subjectId),
-            title: title.trim(),
+            title: TextLimits.clip(title.trim(), TextLimits.taskTitle),
             day: dayKey(day),
             start: Value(start),
             state: Value(state.stored),
@@ -449,7 +455,7 @@ class StudyRepository {
     await (_db.update(_db.tasks)..where((r) => r.id.equals(t.id))).write(
       TasksCompanion(
         subjectId: Value(t.subjectId),
-        title: Value(t.title.trim()),
+        title: Value(TextLimits.clip(t.title.trim(), TextLimits.taskTitle)),
         day: t.onDay == null ? const Value.absent() : Value(dayKey(t.onDay!)),
         start: Value(t.start),
         done: Value(t.done),
@@ -502,7 +508,7 @@ class StudyRepository {
             id: id,
             day: dayKey(day),
             kind: kind.name,
-            body: body.trim(),
+            body: TextLimits.clip(body.trim(), TextLimits.noteBody),
             start: Value(start),
             end: Value(end),
             createdAt: DateTime.now(),
@@ -518,7 +524,7 @@ class StudyRepository {
       NotesCompanion(
         day: Value(dayKey(n.day)),
         kind: Value(n.kind.name),
-        body: Value(n.body.trim()),
+        body: Value(TextLimits.clip(n.body.trim(), TextLimits.noteBody)),
         start: Value(n.start),
         end: Value(n.end),
         updatedAt: Value(stamp),
@@ -547,7 +553,7 @@ class StudyRepository {
     required NoteKind kind,
     required String body,
   }) async {
-    final text = body.trim();
+    final text = TextLimits.clip(body.trim(), TextLimits.noteBody);
     if (text.isEmpty) return deleteNote(id);
     final stamp = await _stamp();
     await _db

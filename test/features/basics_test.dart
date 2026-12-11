@@ -193,6 +193,38 @@ void main() {
     expect(find.text('다음 날 빈 시간 · 내일 14:00'), findsOneWidget);
   });
 
+  testWidgets('빠르게 적기: 메모로 길게 적고 할 일로 바꾸면 60자까지라고 알려 주고 적지 않아요(그대로 두면 저장이 실패해요)', (tester) async {
+    final (c, _) = await seed(tester);
+    await open(tester, c);
+    await tapLabel(tester, RegExp('^빠르게 적기'));
+    await tester.tap(find.text('– 메모'));
+    await tester.pump();
+    final long = '가' * 80;
+    await tester.enterText(find.byType(TextField), long);
+    await tester.pump();
+    expect(find.text('오늘 · 메모'), findsOneWidget);
+
+    await tester.tap(find.text('• 할 일'));
+    await tester.pump();
+    expect(find.text('할 일은 60자까지예요 · 지금 80자'), findsOneWidget);
+    expect(tester.widget<AppButton>(find.widgetWithText(AppButton, '적기')).onPressed, isNull);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester);
+    expect(find.textContaining('적었어요'), findsNothing);
+
+    // 메모로 돌리면 그대로 적어요.
+    await tester.tap(find.text('– 메모'));
+    await tester.pump();
+    await tester.tap(find.text('적기'));
+    await settle(tester);
+    expect(find.textContaining('적었어요(1)'), findsOneWidget);
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    expect(c.data.tasks.map((t) => t.title), ['기출 2회독', '판례 정리']);
+    expect(c.data.notes.single.body, long);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('앱에서 적은 일정은 시간표에서 눌러 고치고 지울 수 있어요(휴대폰 캘린더 일정은 그대로)', (tester) async {
     final (c, repo) = await seed(tester);
     await tester.runAsync(() async {

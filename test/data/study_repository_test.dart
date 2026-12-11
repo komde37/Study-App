@@ -46,6 +46,29 @@ void main() {
     expect(s.tasks.first.start, t(28, 14));
   });
 
+  test('칸이 받는 길이(UTF-16)를 넘는 글은 저장할 때 잘라요. 이모지 묶음 중간은 자르지 않아요', () async {
+    // 👨‍👩‍👧는 보이는 글자 하나지만 Dart 길이로는 8이에요. 입력 칸(보이는 글자 60자)은 통과해도 표(60)는 넘어서,
+    // 자르지 않으면 저장이 실패하고 적은 할 일이 사라져요.
+    const family = '👨‍👩‍👧';
+    final law = await repo.addSubject(name: '가' * 25);
+    final id = await repo.addTask(title: family * 20, day: DateTime(2026, 11, 28));
+    await repo.addNote(kind: NoteKind.note, day: DateTime(2026, 11, 28), body: '나' * 250);
+    await repo.setReview(DateTime(2026, 11, 28), '🙂' * 150);
+    await repo.setExam('🏳️‍🌈' * 40, DateTime(2027, 3, 20));
+    var s = await repo.load(t(28, 9));
+    expect(s.subjects.single.name, '가' * 20);
+    expect(s.tasks.single.title, family * 7);
+    expect(s.notes.map((n) => n.body), ['나' * 200, '🙂' * 100]);
+    expect(s.exam!.name, '🏳️‍🌈' * 33);
+
+    await repo.updateTask(s.tasks.single.copyWith(title: '라' * 70));
+    await repo.updateSubject(Subject(id: law.id, name: '마' * 30, paletteIndex: 0, dailyGoalMinutes: 60));
+    s = await repo.load(t(28, 9));
+    expect(s.tasks.single.id, id);
+    expect(s.tasks.single.title, '라' * 60);
+    expect(s.subjects.single.name, '마' * 20);
+  });
+
   test('할 일 체크, 고치기, 지우기', () async {
     final law = await repo.addSubject(name: '행정법');
     final id = await repo.addTask(subjectId: law.id, title: '판례', day: DateTime(2026, 11, 28));

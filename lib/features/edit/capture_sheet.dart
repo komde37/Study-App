@@ -84,10 +84,16 @@ class _CaptureFormState extends State<_CaptureForm> {
 
   String? _subjectOf(Capture c) => _subjectPicked ? _subjectId : (c.subjectId ?? _subjectId);
 
+  /// 종류마다 적을 수 있는 글자 수(저장하는 칸과 같아요: 할 일 제목 60, 그 밖은 200).
+  static int _limitOf(CaptureKind kind) => kind == CaptureKind.task ? 60 : 200;
+
+  /// 메모로 길게 적고 할 일로 바꾸면 칸의 글자 수 제한이 줄어도 이미 적은 글은 남아요. 그때는 적지 않아요.
+  static bool _tooLong(Capture c, CaptureKind kind) => c.text.characters.length > _limitOf(kind);
+
   Future<void> _save() async {
     final c = _capture;
-    if (c.text.isEmpty || _saving) return;
     final kind = _kindOf(c);
+    if (c.text.isEmpty || _saving || _tooLong(c, kind)) return;
     setState(() => _saving = true);
     try {
       await widget.onSave(c, kind, kind == CaptureKind.task ? _subjectOf(c) : null);
@@ -140,6 +146,7 @@ class _CaptureFormState extends State<_CaptureForm> {
     final c = _capture;
     final kind = _kindOf(c);
     final subjectId = _subjectOf(c);
+    final tooLong = _tooLong(c, kind);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -148,7 +155,7 @@ class _CaptureFormState extends State<_CaptureForm> {
           focusNode: _focus,
           hint: '예: 내일 3시 치과 · 보고서 초안 · ! 떠오른 생각',
           autofocus: true,
-          maxLength: kind == CaptureKind.task ? 60 : 200,
+          maxLength: _limitOf(kind),
           textInputAction: TextInputAction.done,
           onChanged: (_) => setState(() {}),
           onSubmitted: (_) => _save(),
@@ -159,6 +166,14 @@ class _CaptureFormState extends State<_CaptureForm> {
           alignment: Alignment.topLeft,
           child: c.text.isEmpty
               ? Text('맨 앞에 • 할 일  ○ 일정  – 메모  ! 생각', style: AppType.text(13, color: AppColors.inkMuted))
+              : tooLong
+              ? Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    '${kind == CaptureKind.task ? '할 일은 ' : ''}${_limitOf(kind)}자까지예요 · 지금 ${c.text.characters.length}자',
+                    style: AppType.text(13, weight: FontWeight.w700, color: AppColors.alert),
+                  ),
+                )
               : Semantics(
                   liveRegion: true,
                   child: Text(
@@ -215,7 +230,7 @@ class _CaptureFormState extends State<_CaptureForm> {
           ),
         ],
         const SizedBox(height: 20),
-        AppButton(label: '적기', onPressed: c.text.isEmpty || _saving ? null : _save),
+        AppButton(label: '적기', onPressed: c.text.isEmpty || tooLong || _saving ? null : _save),
         if (_last != null)
           Padding(
             padding: const EdgeInsets.only(top: 10),
