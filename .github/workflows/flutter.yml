@@ -63,9 +63,6 @@ jobs:
     name: 안드로이드 APK 빌드
     needs: check
     runs-on: ubuntu-latest
-    # 직접 실행했을 때 APK를 Releases에 올리려면 쓰기 권한이 필요해요.
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
@@ -80,7 +77,6 @@ jobs:
       # 같은 서명 키를 계속 써야 새 APK를 지우지 않고 덮어 설치할 수 있어요.
       # 테스트용 키라 저장소에는 넣지 않고 Actions 캐시에만 둬요.
       - name: 테스트 서명 키 가져오기
-        id: keystore
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
@@ -120,35 +116,3 @@ jobs:
           name: schedule-planner-apk
           path: build/app/outputs/flutter-apk/schedule-planner.apk
           retention-days: 14
-      # 팀에 나눠줄 APK는 Actions 탭에서 "Run workflow"로 직접 실행해서 만들어요.
-      # 그러면 Releases에 APK 파일 하나가 그대로 올라가요(압축 없음, 14일 만료 없음).
-      # 저장소가 비공개라, 저장소 권한이 있는 GitHub 계정으로 로그인해야 받을 수 있어요.
-      - name: Releases에 APK 올리기(직접 실행했을 때만)
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          KEY_FROM_CACHE: ${{ steps.keystore.outputs.cache-hit }}
-          BRANCH: ${{ github.ref_name }}
-          RUN: ${{ github.run_number }}
-        run: |
-          SHORT=${GITHUB_SHA::7}
-          FP=$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey \
-            | grep -m1 'SHA256:' | sed 's/.*SHA256: *//')
-          if [ "$KEY_FROM_CACHE" = "true" ]; then
-            KEY_NOTE="이전 빌드와 같은 키(캐시에서 가져옴). 이전 APK 위에 덮어 깔 수 있어요."
-          else
-            KEY_NOTE="새로 만든 키. 이전 APK를 깐 폰은 지우고 다시 깔아야 해요(앱 안 기록도 지워져요)."
-          fi
-          {
-            echo "- 빌드 번호: $RUN-$SHORT"
-            echo "- 브랜치: \`$BRANCH\`"
-            echo "- 커밋: $GITHUB_SHA"
-            echo "- 서명 키: $KEY_NOTE"
-            echo "- 서명 키 SHA-256: \`$FP\`"
-            echo
-            echo "아래 Assets의 \`schedule-planner.apk\`를 휴대폰에서 받아 열고, \"출처를 알 수 없는 앱\" 설치를 허용해요."
-          } > release-notes.md
-          gh release create "apk-$RUN" build/app/outputs/flutter-apk/schedule-planner.apk \
-            --target "$GITHUB_SHA" --prerelease \
-            --title "일정 플래너 APK · 빌드 $RUN-$SHORT" \
-            --notes-file release-notes.md
