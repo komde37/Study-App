@@ -49,3 +49,10 @@ app.*.map.json
 
 # 로컬 스크린샷 도구
 test_screens/
+
+# OS 브랜치(안드로이드 · iOS)에서 flutter가 만드는 파일. 브랜치를 main으로 바꿔도 남아 있어서 여기서도 빼요.
+/android/local.properties
+**/GeneratedPluginRegistrant.*
+/ios/Flutter/Generated.xcconfig
+/ios/Flutter/ephemeral/
+/ios/Flutter/flutter_export_environment.sh

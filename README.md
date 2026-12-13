@@ -8,57 +8,64 @@
 
 ## 저장소 구성
 
-이 `main` 브랜치는 **안드로이드와 iOS를 모두 담은 전체 프로젝트**예요. 앱 코드는 `lib/` 하나라서 두 OS에서 기능과 움직임이 같고, OS별 설정만 `android/`와 `ios/`에 따로 있어요.
+앱 코드는 `lib/` 하나라서 두 OS에서 기능과 움직임이 같아요. OS별 파일만 브랜치를 나눠 담았어요.
+
+| 브랜치 | 담은 것 | 받는 것 |
+| --- | --- | --- |
+| `main` | 두 OS 공통 부분(앱 코드, 테스트, 서버, 문서) | — |
+| `안드로이드` | `main` + `android/` | APK: [안드로이드 빌드 목록](https://github.com/komde37/Study-App/actions/workflows/flutter.yml?query=branch%3A%EC%95%88%EB%93%9C%EB%A1%9C%EC%9D%B4%EB%93%9C)의 맨 위 |
+| `iOS` | `main` + `ios/` | Xcode 프로젝트: [iOS 브랜치 ZIP](https://github.com/komde37/Study-App/archive/refs/heads/iOS.zip) |
+
+공통 부분은 `main`에서 고치고, 각 OS 브랜치에 `main`을 합쳐(merge) 가져가요. OS 브랜치에서는 그 OS 폴더만 고쳐요.
 
 | 폴더 | 내용 |
 | --- | --- |
 | `lib/` | 앱 코드(Dart): 화면, 움직임, 계산, 데이터 |
-| `test/` | 테스트 291개: 계산 로직, 화면, 움직임, 전부 눌러 보기, 다시 그리기 횟수 |
-| `android/` | 안드로이드 앱 설정. 결과물은 APK |
-| `ios/` | iOS 앱(Xcode 프로젝트). 자세한 안내는 [`ios/README.md`](ios/README.md) |
+| `test/` | 테스트 324개: 계산 로직, 화면, 움직임, 전부 눌러 보기, 다시 그리기 횟수 |
+| `android/` | 안드로이드 앱 설정(`안드로이드` 브랜치). 결과물은 APK |
+| `ios/` | iOS 앱, Xcode 프로젝트(`iOS` 브랜치). 자세한 안내는 [`ios/README.md`](https://github.com/komde37/Study-App/blob/iOS/ios/README.md) |
 | `supabase/` | 계정 · 동기화 · AI 이유 문구 서버(선택). 설정 순서는 [`supabase/README.md`](supabase/README.md) |
 | `docs/motion/` | 안드로이드 화면(360×780)으로 찍은 움직임과 화면 |
 | `docs/motion/ios/` | iPhone 화면(393×852, iOS 모양)으로 찍은 움직임과 화면 |
-| `.github/workflows/flutter.yml` | 코드 검사, 테스트, APK 빌드 |
-
-한 OS만 필요하면 플랫폼 브랜치를 써요. 둘 다 그대로 남아 있고, 이번에 합칠 때의 `lib/`·`test/`는 `main`과 같아요.
-
-- `1차초안-안드로이드`: 안드로이드 전용. APK만 있고 Xcode·iOS 파일은 없어요.
-- `1차초안-iOS`: iOS 전용. Xcode 프로젝트만 있고 `android/` 폴더와 APK 빌드는 없어요.
+| `.github/workflows/flutter.yml` | 코드 검사와 테스트(세 브랜치 모두), APK 빌드(`안드로이드` 브랜치) |
 
 ## 안드로이드: 휴대폰에 바로 깔아 보기 (APK)
 
-개발 환경 없이도 GitHub가 APK를 만들어 줘요(`main`에 올릴 때와 PR마다). 저장소가 비공개라, 저장소 권한이 있는 GitHub 계정으로 로그인해야 받을 수 있어요.
+`안드로이드` 브랜치에 올릴 때마다 GitHub가 APK를 만들어요. 개발 환경은 필요 없어요. 저장소가 비공개라, 저장소 권한이 있는 GitHub 계정으로 로그인해야 받을 수 있어요.
 
-1. 저장소의 Actions 탭에서 가장 최근 "Flutter 검사" 실행(`main`)을 열어요.
-2. 아래 Artifacts의 `schedule-planner-apk`를 내려받아 압축을 풀어요.
+1. [안드로이드 빌드 목록](https://github.com/komde37/Study-App/actions/workflows/flutter.yml?query=branch%3A%EC%95%88%EB%93%9C%EB%A1%9C%EC%9D%B4%EB%93%9C)을 열어요. 맨 위가 가장 최근 빌드예요.
+2. 맨 위 실행을 열고, 아래 Artifacts의 `schedule-planner-apk`를 내려받아 압축을 풀어요.
 3. `schedule-planner.apk`를 휴대폰으로 옮겨 열고, "출처를 알 수 없는 앱" 설치를 허용해요.
 
-받는 곳은 1차·2차안 때와 같아요. 3차안부터 이름만 바뀌었어요: `study-planner-apk` › `app-release.apk` → `schedule-planner-apk` › `schedule-planner.apk`. Artifacts는 만든 지 14일이 지나면 지워져요.
+2차안까지는 `main`의 실행에서 `study-planner-apk` › `app-release.apk`로 받았어요. Artifacts는 만든 지 14일이 지나면 지워져요.
 
 깐 앱이 어느 빌드인지는 건강 탭 › "기록은 폰 안에서만" › 개인정보 처리 안내 맨 아래의 "빌드 번호"(Actions 실행 번호-커밋)로 알 수 있어요.
 
-테스트용 서명이라 플레이 스토어에는 올릴 수 없어요. 서명 키는 GitHub Actions 캐시에 두는데, 캐시는 브랜치마다 따로라서 **`main`에서 처음 만든 APK는 PR(`1차초안-안드로이드`)에서 받은 APK와 서명 키가 달라요.** 이전 APK를 깐 폰이면 "앱이 설치되지 않았습니다"로 막히니, 이전 앱을 지우고 다시 깔아요(앱 안 기록도 같이 지워져요). 그 뒤로는 `main`의 키를 계속 써요. 다만 7일 넘게 빌드가 없으면 캐시가 지워져 키가 새로 만들어질 수 있어요. 계속 쓰려면 나중에 서명 키를 저장소 비밀값(Secrets)으로 옮겨요.
+테스트용 서명이라 플레이 스토어에는 올릴 수 없어요. 서명 키는 GitHub Actions 캐시에 두고, `안드로이드` 브랜치 빌드는 `main`에서 2차·3차안 APK를 만들 때 쓴 키를 그대로 가져와요. 그래서 그 APK 위에 지우지 않고 덮어 깔 수 있어요. 다만 7일 넘게 빌드가 없으면 캐시가 지워져 키가 새로 만들어질 수 있어요. 그러면 "앱이 설치되지 않았습니다"로 막히니 이전 앱을 지우고 다시 깔아야 해요(앱 안 기록도 같이 지워져요). 계속 쓰려면 나중에 서명 키를 저장소 비밀값(Secrets)으로 옮겨요.
 
 ## iOS: Xcode에서 시연하기 (Mac)
 
-자세한 순서와 처음 열 때 알아 둘 것은 [`ios/README.md`](ios/README.md)에 있어요. 요약하면:
+Xcode 프로젝트는 `iOS` 브랜치에 있어요. 자세한 순서와 처음 열 때 알아 둘 것은 그 브랜치의 [`ios/README.md`](https://github.com/komde37/Study-App/blob/iOS/ios/README.md)에 있어요. 요약하면:
 
 ```
-git clone https://github.com/komde37/Study-App.git schedule-planner
+git clone -b iOS https://github.com/komde37/Study-App.git schedule-planner
 cd schedule-planner
 ./ios/xcode_demo.sh        # 준비하고 Xcode에서 ios/Runner.xcworkspace 열기
 ./ios/xcode_demo.sh sim    # 또는 시뮬레이터에서 바로 실행
 ```
 
+git 없이 받으려면 [iOS 브랜치 ZIP](https://github.com/komde37/Study-App/archive/refs/heads/iOS.zip)을 받아 풀고, 그 폴더에서 `bash ios/xcode_demo.sh`를 실행해요.
+
 Xcode에서 Runner → Signing & Capabilities → Team을 고른 뒤 ▶ Run을 눌러요.
 
 ## 개발 환경에서 실행
 
+`main`에는 `android/`·`ios/`가 없어서 검사와 테스트만 돼요. 폰에서 돌리거나 APK를 만들 땐 그 OS 브랜치에서 해요.
+
 ```
 flutter pub get
-flutter run                      # 연결된 안드로이드 폰·에뮬레이터나 iOS 시뮬레이터·iPhone에서 실행
-flutter build apk --release      # APK 만들기 → build/app/outputs/flutter-apk/app-release.apk
+flutter run                      # (OS 브랜치) 연결된 안드로이드 폰·에뮬레이터나 iOS 시뮬레이터·iPhone에서 실행
+flutter build apk --release      # (안드로이드 브랜치) APK 만들기 → build/app/outputs/flutter-apk/app-release.apk
 flutter test                     # 계산 로직, 화면, 움직임, 전부 눌러 보기, 다시 그리기 횟수 테스트
 flutter analyze                  # 코드 검사
 ```
