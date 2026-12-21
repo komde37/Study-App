@@ -32,17 +32,92 @@ class ScreenTitle extends StatelessWidget {
 
 /// 타일 묶음 위의 작은 이름(예: "내 평소 · 최근 4주").
 class SectionLabel extends StatelessWidget {
-  const SectionLabel(this.text, {super.key});
+  const SectionLabel(this.text, {super.key, this.action});
   final String text;
 
+  /// 이름 오른쪽 끝의 작은 버튼(예: [SectionAction] "＋ 추가"). 묶음 안 타일 수와 상관없이 늘 같은 자리예요.
+  final Widget? action;
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: AppSpace.section + 4, bottom: 8),
-    child: Text(
+  Widget build(BuildContext context) {
+    final label = Text(
       text,
       style: AppType.text(13, weight: FontWeight.w700, color: AppColors.inkMuted),
-    ),
-  );
+    );
+    final a = action;
+    if (a == null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: AppSpace.section + 4, bottom: 8),
+        child: label,
+      );
+    }
+    // 버튼은 누르는 곳이 44 높이라서, 위아래 여백을 덜어 이름 글자 위치를 다른 묶음과 맞춰요.
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpace.section + 4 - 14),
+      child: Row(
+        children: [
+          Expanded(child: label),
+          a,
+        ],
+      ),
+    );
+  }
+}
+
+/// 묶음 이름 옆의 작은 버튼. 보이는 알약은 낮지만 누르는 곳은 44 높이예요.
+class SectionAction extends StatelessWidget {
+  const SectionAction({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.semanticLabel,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String semanticLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      button: true,
+      label: semanticLabel,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+          child: Center(
+            widthFactor: 1,
+            child: Material(
+              color: AppColors.tile,
+              shape: const StadiumBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, size: 18, color: AppColors.ink),
+                      const SizedBox(width: 4),
+                      Text(label, style: AppType.text(13, weight: FontWeight.w700)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// 타일 한 줄. [fill]칸보다 타일이 적으면 [slot] 폭의 빈 칸으로 채워 왼쪽부터 놓여요.
@@ -146,43 +221,6 @@ class NoteTile extends StatelessWidget {
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 점선 대신 옅은 회색 바탕에 +가 있는 작은 타일.
-class AddTile extends StatelessWidget {
-  const AddTile({super.key, required this.size, required this.label, required this.onTap});
-  final double size;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return SquareTile(
-      size: size,
-      color: AppColors.tile,
-      radius: AppRadius.smallTile,
-      padding: 6,
-      onTap: onTap,
-      semanticLabel: label,
-      child: ExcludeSemantics(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.add_rounded, size: 26, color: AppColors.ink),
-            const SizedBox(height: 4),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                maxLines: 1,
-                style: AppType.text(12, weight: FontWeight.w700, color: AppColors.inkMuted),
-              ),
-            ),
-          ],
         ),
       ),
     );
