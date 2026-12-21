@@ -22,15 +22,18 @@ enum SampleKind {
 }
 
 class HealthSample {
-  const HealthSample(this.kind, this.start, this.end, [this.value = 0]);
+  const HealthSample(this.kind, this.start, this.end, [this.value = 0, this.source = '']);
 
   final SampleKind kind;
   final DateTime start;
   final DateTime end;
   final double value;
 
+  /// 기록을 쓴 앱. 안드로이드는 패키지 이름이고, 시간별 걸음 합계는 여러 앱이 ", "로 이어져요. 모르면 빈 글자.
+  final String source;
+
   @override
-  String toString() => 'HealthSample($kind, $start–$end, $value)';
+  String toString() => 'HealthSample($kind, $start–$end, $value, $source)';
 }
 
 /// 하루치 기록.
