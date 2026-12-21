@@ -12,8 +12,9 @@ import 'reminder_scheduler.dart';
 /// 안드로이드는 "정확한 알람" 권한 없이 쓰는 방식이라 몇 분 늦을 수 있어요.
 ///
 /// 할 일 알림에는 시작 · 연기 · 완료 버튼이 있어요. 시작은 앱을 열고, 연기 · 완료는 앱을 열지 않고
-/// [reminderActionInBackground]가 처리해요. 연기는 카톡 답장처럼 적는 칸이 열려요("30분 뒤", "4시", "내일").
-/// 안드로이드 알림 버튼은 셋까지 보여서, 답장 칸을 따로 두지 않고 연기에 붙였어요.
+/// [reminderActionInBackground]가 처리해요. 연기는 카톡 답장처럼 적을 수 있어요("30분 뒤", "4시", "내일").
+/// 안드로이드 알림 버튼은 셋까지 보여서 답장 칸을 연기에 붙였고(바로 고르는 답: 30분 뒤 · 1시간 뒤 · 내일),
+/// iOS는 넷까지 보여서 한 번에 미루는 연기 옆에 "적어서 미루기"를 따로 붙였어요.
 class DeviceReminderScheduler implements ReminderScheduler {
   DeviceReminderScheduler({FlutterLocalNotificationsPlugin? plugin})
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
@@ -33,6 +34,20 @@ class DeviceReminderScheduler implements ReminderScheduler {
 
   @visibleForTesting
   static AndroidNotificationDetails get taskChannel => _taskChannel;
+
+  /// iOS 할 일 알림의 동작: 시작 · 연기 · 적어서 미루기 · 완료. iOS는 넷까지 보여 줘서
+  /// 한 번에 미루는 연기를 그대로 두고, 적는 칸은 따로 붙였어요.
+  @visibleForTesting
+  static List<DarwinNotificationAction> get iosTaskActions => [
+    DarwinNotificationAction.plain(
+      ReminderAction.start.id,
+      ReminderAction.start.label,
+      options: {DarwinNotificationActionOption.foreground},
+    ),
+    DarwinNotificationAction.plain(ReminderAction.postpone.id, ReminderAction.postpone.label),
+    DarwinNotificationAction.text(ReminderAction.replyId, '적어서 미루기', buttonTitle: '보내기', placeholder: replyHint),
+    DarwinNotificationAction.plain(ReminderAction.done.id, ReminderAction.done.label),
+  ];
 
   static final _taskChannel = AndroidNotificationDetails(
     'task_start',
@@ -85,25 +100,7 @@ class DeviceReminderScheduler implements ReminderScheduler {
           requestAlertPermission: false,
           requestBadgePermission: false,
           requestSoundPermission: false,
-          notificationCategories: [
-            DarwinNotificationCategory(
-              _taskCategory,
-              actions: [
-                DarwinNotificationAction.plain(
-                  ReminderAction.start.id,
-                  ReminderAction.start.label,
-                  options: {DarwinNotificationActionOption.foreground},
-                ),
-                DarwinNotificationAction.text(
-                  ReminderAction.postpone.id,
-                  ReminderAction.postpone.label,
-                  buttonTitle: '미루기',
-                  placeholder: replyHint,
-                ),
-                DarwinNotificationAction.plain(ReminderAction.done.id, ReminderAction.done.label),
-              ],
-            ),
-          ],
+          notificationCategories: [DarwinNotificationCategory(_taskCategory, actions: iosTaskActions)],
         ),
       ),
       onDidReceiveNotificationResponse: _onResponse,

@@ -21,6 +21,19 @@ void main() {
     expect(actions[2].inputs, isEmpty);
   });
 
+  test('iOS는 한 번에 미루는 연기를 그대로 두고 "적어서 미루기"를 따로 붙여요(처리는 연기와 같아요)', () {
+    final actions = DeviceReminderScheduler.iosTaskActions;
+    expect(actions.map((a) => a.identifier), [
+      ReminderAction.start.id,
+      ReminderAction.postpone.id,
+      ReminderAction.replyId,
+      ReminderAction.done.id,
+    ]);
+    expect(actions.map((a) => a.type.name), ['plain', 'plain', 'text', 'plain']);
+    expect(ReminderAction.fromId(ReminderAction.replyId), ReminderAction.postpone);
+    expect(ReminderAction.fromId(ReminderAction.postpone.id), ReminderAction.postpone);
+  });
+
   test('바로 고르는 답과 안내 예시는 모두 읽을 수 있는 답이에요', () {
     final now = DateTime(2026, 12, 2, 15, 55);
     final examples = [
