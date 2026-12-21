@@ -106,6 +106,79 @@ void main() {
       expect(t?.id, 'eng');
     });
 
+    // 2026-12-21 팀 확인: 시작 시각이 지났는데 아무것도 안 하면, 다음 일정 시각이 되어도 이전 할 일이 남았어요.
+    test('지난 할 일은 다음 할 일 시각이 되면 넘어가요(30분이 안 지났어도)', () {
+      final tasks = [StudyTask(id: 'a', title: 'A', start: at(10)), StudyTask(id: 'b', title: 'B', start: at(10, 20))];
+      StudyTask? pick(DateTime now) =>
+          pickNowTask(tasks: tasks, events: const [], now: now, focus: null, progressBySubject: const {});
+      expect(pick(at(10, 19))?.id, 'a');
+      expect(pick(at(10, 20))?.id, 'b');
+    });
+
+    test('다음 일정(앱 일정 · 캘린더 일정)이 시작돼도 지난 할 일은 넘어가요', () {
+      final meeting = CalendarEvent(id: 'm', title: '회의', start: at(10, 15), end: at(11));
+      final t = pickNowTask(
+        tasks: [
+          StudyTask(id: 'a', title: 'A', start: at(10)),
+          StudyTask(id: 'b', title: 'B', start: at(11, 30)),
+        ],
+        events: [meeting],
+        now: at(10, 16),
+        focus: null,
+        progressBySubject: const {},
+      );
+      expect(t?.id, 'b');
+    });
+
+    test('다음 일정이 없으면 시작하고 30분까지 지금 할 일', () {
+      final tasks = [StudyTask(id: 'a', title: 'A', start: at(10)), StudyTask(id: 'b', title: 'B', start: at(11))];
+      StudyTask? pick(DateTime now) =>
+          pickNowTask(tasks: tasks, events: const [], now: now, focus: null, progressBySubject: const {});
+      expect(pick(at(10, 29))?.id, 'a');
+      expect(pick(at(10, 30))?.id, 'b');
+    });
+
+    test('놓친 할 일만 남으면 가장 오래된 것이 아니라 가장 최근에 놓친 것', () {
+      final t = pickNowTask(
+        tasks: [
+          StudyTask(id: 'a', title: 'A', start: at(9)),
+          StudyTask(id: 'b', title: 'B', start: at(13)),
+        ],
+        events: const [],
+        now: at(15),
+        focus: null,
+        progressBySubject: const {},
+      );
+      expect(t?.id, 'b');
+    });
+
+    test('놓친 할 일보다 시간 없이 적은 할 일이 먼저', () {
+      final t = pickNowTask(
+        tasks: [
+          StudyTask(id: 'a', title: 'A', start: at(9)),
+          StudyTask(id: 'n', title: 'N', day: day),
+        ],
+        events: const [],
+        now: at(15),
+        focus: null,
+        progressBySubject: const {},
+      );
+      expect(t?.id, 'n');
+    });
+
+    test('isMissedNow: 다음 일정이 시작됐거나 30분이 지났으면 놓친 할 일', () {
+      final a = StudyTask(id: 'a', title: 'A', start: at(10));
+      final b = StudyTask(id: 'b', title: 'B', start: at(10, 20));
+      final untimed = StudyTask(id: 'n', title: 'N', day: day);
+      bool missed(StudyTask t, DateTime now) => isMissedNow(t, tasks: [a, b, untimed], events: const [], now: now);
+      expect(missed(a, at(10, 19)), isFalse);
+      expect(missed(a, at(10, 20)), isTrue);
+      expect(missed(b, at(10, 49)), isFalse);
+      expect(missed(b, at(10, 50)), isTrue);
+      expect(missed(untimed, at(23)), isFalse);
+      expect(missed(a.copyWith(done: true), at(23)), isFalse);
+    });
+
     test('다 했으면 null', () {
       expect(
         pickNowTask(tasks: const [], events: const [], now: day, focus: null, progressBySubject: const {}),

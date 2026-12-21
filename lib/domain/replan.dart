@@ -1,4 +1,5 @@
 import 'models.dart';
+import 'now_task.dart';
 
 /// 계획이 틀어졌을 때 할 일을 다시 놓는 규칙.
 ///
@@ -15,9 +16,6 @@ const dayCloseHour = 23;
 
 /// 빈 시간 후보 간격.
 const slotStep = Duration(minutes: 30);
-
-/// 시작 시각이 이만큼 지났는데 안 한 할 일은 "밀린 할 일"이에요("지금 할 일" 고르기와 같은 기준).
-const overdueAfter = Duration(minutes: 30);
 
 /// 막힌 시간 하나.
 class Busy {
@@ -148,13 +146,15 @@ TaskMove postponeToNextDay(
   return TaskMove(task: task, day: next, start: slot);
 }
 
-/// 오늘의 밀린 할 일: 시작 시각이 [overdueAfter] 넘게 지났는데 안 한 할 일. 시작 시각 순서.
-List<StudyTask> overdueToday(List<StudyTask> tasks, DateTime now) {
+/// 오늘의 밀린 할 일: 안 한 할 일 중 "지금 할 일"일 수 있는 시간이 지난 것. 시작 시각 순서.
+///
+/// "지금 할 일" 고르기와 같은 기준([isMissedNow])이에요. 시작하고 [nowGrace]가 지났거나,
+/// 그 전에 다음 일정(다른 할 일, 앱 일정, 캘린더 일정)이 시작됐으면 밀린 할 일이에요.
+List<StudyTask> overdueToday(List<StudyTask> tasks, DateTime now, {required List<CalendarEvent> events}) {
   final today = _dayOf(now);
-  final cutoff = now.subtract(overdueAfter);
   return [
     for (final t in tasks)
-      if (!t.done && t.start != null && t.onDay == today && t.start!.isBefore(cutoff)) t,
+      if (t.onDay == today && isMissedNow(t, tasks: tasks, events: events, now: now)) t,
   ]..sort((a, b) => a.start!.compareTo(b.start!));
 }
 
@@ -166,7 +166,7 @@ List<TaskMove> replanRemaining({
   required List<CalendarEvent> events,
 }) {
   final today = _dayOf(now);
-  final late = overdueToday(tasks, now);
+  final late = overdueToday(tasks, now, events: events);
   final ids = {for (final t in late) t.id};
   final placed = [
     for (final t in tasks)

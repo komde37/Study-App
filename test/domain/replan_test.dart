@@ -151,6 +151,22 @@ void main() {
       expect(moves.every((m) => m.day == thu(0) && m.moved.movedFrom == wed(0)), isTrue);
     });
 
+    test('30분이 안 됐어도 다음 일정이 시작된 지난 할 일은 밀린 할 일', () {
+      // 10:00 a, 10:20 b. 10:21에는 b가 지금 할 일이고 a는 밀렸어요("지금 할 일" 고르기와 같은 기준).
+      final tasks = [task('a', wed(10)), task('b', wed(10, 20))];
+      expect([for (final t in overdueToday(tasks, wed(10, 21), events: const [])) t.id], ['a']);
+      final moves = replanRemaining(now: wed(10, 21), tasks: tasks, events: const []);
+      expect([for (final m in moves) m.task.id], ['a']);
+      // 앱 일정 · 캘린더 일정이 시작돼도 마찬가지예요.
+      final meeting = event('회의', wed(13, 15), wed(14));
+      expect(
+        [
+          for (final t in overdueToday([task('c', wed(13))], wed(13, 16), events: [meeting])) t.id,
+        ],
+        ['c'],
+      );
+    });
+
     test('밀린 할 일이 없으면 아무것도 안 해요', () {
       expect(replanRemaining(now: wed(8), tasks: [task('a', wed(9))], events: const []), isEmpty);
     });
