@@ -596,7 +596,7 @@ class HomeController extends ChangeNotifier {
 
   /// 알림 버튼(시작 · 연기 · 완료)을 앱이 켜져 있을 때 눌렀거나, 시작 버튼으로 앱을 열었을 때.
   /// 앱이 꺼져 있을 때와 같은 규칙([applyReminderAction])으로 처리하고 화면을 새로 읽어요.
-  Future<void> handleReminderAction(ReminderAction action, String taskId) async {
+  Future<void> handleReminderAction(ReminderAction action, String taskId, [String? reply]) async {
     try {
       await applyReminderAction(
         action: action,
@@ -605,6 +605,7 @@ class HomeController extends ChangeNotifier {
         calendar: calendar,
         reminders: reminders,
         now: clock(),
+        reply: reply,
       );
     } catch (e, st) {
       debugPrint('알림 버튼을 처리하지 못했어요: $e\n$st');

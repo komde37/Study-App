@@ -18,4 +18,13 @@ abstract interface class ReminderScheduler {
 
   /// 백그라운드에서 일정 변경을 찾았을 때 바로 띄우는 알림.
   Future<void> showScheduleChanged(int count);
+
+  /// 할 일 알림의 "연기"에 적은 답을 어떻게 처리했는지 알려요. [retry]면 읽지 못한 답이라
+  /// 시작 · 연기 · 완료 버튼을 다시 붙여 한 번 더 물어요.
+  Future<void> showReplyResult({
+    required String taskId,
+    required String title,
+    required String body,
+    bool retry = false,
+  });
 }
