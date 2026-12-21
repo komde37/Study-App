@@ -25,7 +25,7 @@ String templateReason(HomeViewData data, StudyTask task) {
   if (start == null) return '시각을 정한 남은 할 일이 없어서, 시간 없이 적은 할 일부터예요';
   final at = Fmt.time(start);
   if (start.isAfter(now)) return '$at에 시작하는 가장 가까운 할 일이에요';
-  if (!start.isBefore(now.subtract(const Duration(minutes: 30)))) return '$at에 시작하기로 한 할 일이에요';
+  if (!data.isMissed(task)) return '$at에 시작하기로 한 할 일이에요';
   return '$at에 하려던 할 일이 아직 남았어요';
 }
 
