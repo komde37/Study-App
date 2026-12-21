@@ -70,6 +70,125 @@ void main() {
     expect(source.reads.length, 4);
   });
 
+  test('기록이 없던 날도 한 시간 뒤 다시 읽어요(삼성 헬스가 지난 기록을 나중에 넘겨줘도 들어와요)', () async {
+    // 삼성 헬스 동기화를 켜기 전에 연결해서, 처음 읽을 때는 아무것도 없어요.
+    final everyday = source.samples;
+    source.samples = [];
+    final sync = syncWith(source, db);
+    var snap = await sync.sync(t(28, 14, 10));
+    expect(snap.history, isEmpty);
+
+    // 동기화를 켜자 지난 4주 기록이 Health Connect로 넘어와요.
+    source.samples = everyday;
+    snap = await sync.sync(t(28, 14, 40));
+    expect(snap.today.sleepMinutes, 430);
+
+    // 한 시간이 지나면 비어 있던 지난날도 다시 읽어서 평소 기준이 생겨요.
+    snap = await sync.sync(t(28, 15, 20));
+    expect(source.reads.last.$1, sleepWindowOf(DateTime(2026, 10, 31)).start);
+    expect(snap.history.length, 28);
+    expect(snap.condition.buildingBaseline, isFalse);
+
+    // 다 채워진 날은 다시 읽지 않아요.
+    await sync.sync(t(28, 16, 30));
+    expect(source.reads.last.$1, sleepWindowOf(DateTime(2026, 11, 27)).start);
+  });
+
+  test('허용한 항목이 바뀌면 처음부터 다시 읽어요(나중에 수면을 허용해도 지난 수면이 들어와요)', () async {
+    source.granted = {HealthItem.steps};
+    final sync = syncWith(source, db);
+    var snap = await sync.sync(t(28, 14, 10));
+    expect(snap.history.length, 28, reason: '걸음은 있어요');
+    expect(snap.history.where((d) => d.sleepMinutes != null), isEmpty);
+
+    // Health Connect에서 수면과 운동도 허용했어요. 30분 뒤라도 처음부터 다시 읽어요.
+    source.granted = {HealthItem.steps, HealthItem.sleep, HealthItem.workout};
+    snap = await sync.sync(t(28, 14, 40));
+    expect(source.reads.last.$1, sleepWindowOf(DateTime(2026, 10, 31)).start);
+    expect(snap.history.where((d) => d.sleepMinutes == 430).length, 28);
+    expect(snap.history.first.workoutMinutes, 35);
+
+    // 그대로면 다시 처음부터 읽지 않아요.
+    await sync.sync(t(28, 14, 50));
+    expect(source.reads.last.$1, sleepWindowOf(DateTime(2026, 11, 27)).start);
+
+    // 운동 허용을 끊으면 저장해 둔 운동도 비워요.
+    source.granted = {HealthItem.steps, HealthItem.sleep};
+    snap = await sync.sync(t(28, 15));
+    expect(snap.history.where((d) => d.workoutMinutes != null), isEmpty);
+  });
+
+  test('이전 판에서 비어 있게 저장된 날이 있으면 업데이트 뒤 처음 열 때 처음부터 다시 읽어요', () async {
+    // 이전 판: 첫 연결 때 비어 있던 4주가 정해진 날로 저장돼 있어요. 허용 항목은 적어 두지 않았어요.
+    final store = HealthStore(db);
+    await store.save([for (var i = 28; i >= 2; i--) DayRecord(day: DateTime(2026, 11, 28 - i))], t(26, 9));
+    final snap = await syncWith(source, db).sync(t(28, 14, 10));
+    expect(source.reads.single.$1, sleepWindowOf(DateTime(2026, 10, 31)).start);
+    expect(snap.history.length, 28);
+  });
+
+  test('읽다가 실패하면 허용 항목을 적지 않아서 다음에 다시 처음부터 읽어요', () async {
+    final sync = syncWith(source, db);
+    source.readError = StateError('rate limit');
+    await expectLater(sync.sync(t(28, 14, 10)), throwsStateError);
+    expect(await HealthStore(db).loadGrants(), isNull);
+
+    source.readError = null;
+    await sync.sync(t(28, 14, 12));
+    expect(source.reads.last.$1, sleepWindowOf(DateTime(2026, 10, 31)).start);
+    expect(await HealthStore(db).loadGrants(), 'hrv,sleep,steps,workout');
+  });
+
+  test('연결 확인: 처음부터 다시 읽고, 항목마다 기록 있는 날과 기록을 쓴 앱을 알려 줘요', () async {
+    const samsung = 'com.sec.android.app.shealth';
+    source.samples = [
+      for (final s in steadyLife(lastDay: d28))
+        if (s.kind != SampleKind.hrv)
+          HealthSample(
+            s.kind,
+            s.start,
+            s.end,
+            s.value,
+            s.kind == SampleKind.steps ? '$samsung, com.google.android.apps.fitness' : samsung,
+          ),
+    ];
+    source.granted = {HealthItem.sleep, HealthItem.steps, HealthItem.workout};
+    final sync = syncWith(source, db);
+    await sync.sync(t(28, 14, 10));
+
+    final check = await sync.check(t(28, 14, 20));
+    expect(source.reads.last.$1, sleepWindowOf(DateTime(2026, 10, 31)).start, reason: '처음부터 다시 읽어요');
+    expect(check.dayCount, 29);
+    expect(check.daysWithData[HealthItem.sleep], 29);
+    expect(check.daysWithData[HealthItem.steps], 29);
+    expect(check.daysWithData[HealthItem.workout], 28, reason: '오늘 운동은 저녁 7시라 아직이에요');
+    expect(check.daysWithData[HealthItem.hrv], 0);
+    expect(check.sources[HealthItem.sleep], {samsung});
+    expect(check.sources[HealthItem.steps], {samsung, 'com.google.android.apps.fitness'});
+    expect(check.missing, [HealthItem.hrv]);
+    expect(check.anyData, isTrue);
+    expect(check.snapshot.today.sleepMinutes, 430);
+  });
+
+  test('연결 확인: iOS처럼 허용 여부를 모르면 빠진 항목 없이 기록만 알려 줘요', () async {
+    source.granted = null;
+    source.samples = [];
+    final check = await syncWith(source, db).check(t(28, 14, 20));
+    expect(check.granted, isNull);
+    expect(check.missing, isEmpty);
+    expect(check.anyData, isFalse);
+    expect(check.daysWithData.values.every((n) => n == 0), isTrue);
+  });
+
+  test('연결을 끊으면 적어 둔 허용 항목도 지워요', () async {
+    await syncWith(source, db).sync(t(28, 14, 10));
+    final store = HealthStore(db);
+    expect(await store.loadGrants(), isNotNull);
+    await store.clear();
+    expect(await store.loadGrants(), isNull);
+    expect(await store.load(DateTime(2026, 1, 1), d28), isEmpty);
+  });
+
   test('저장된 값은 건강앱 없이도 바로 보여요', () async {
     final sync = syncWith(source, db);
     await sync.sync(t(28, 14, 10));

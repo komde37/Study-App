@@ -51,6 +51,19 @@ class HealthStore {
   Future<void> deleteBefore(DateTime day) =>
       (_db.delete(_db.healthDays)..where((t) => t.day.isSmallerThanValue(dayKey(day)))).go();
 
+  static const _grantsKey = 'health.grants';
+
+  /// 마지막으로 처음부터 다 읽었을 때 허용돼 있던 항목. 이 폰에만 두고 서버로 올리지 않아요.
+  Future<String?> loadGrants() async =>
+      (await (_db.select(_db.settings)..where((t) => t.key.equals(_grantsKey))).getSingleOrNull())?.value;
+
+  Future<void> saveGrants(String value) => _db
+      .into(_db.settings)
+      .insertOnConflictUpdate(SettingsCompanion.insert(key: _grantsKey, value: value, dirty: const Value(false)));
+
   /// 건강앱 연결을 끊으면 저장해 둔 하루 요약도 지워요.
-  Future<void> clear() => _db.delete(_db.healthDays).go();
+  Future<void> clear() async {
+    await _db.delete(_db.healthDays).go();
+    await (_db.delete(_db.settings)..where((t) => t.key.equals(_grantsKey))).go();
+  }
 }

@@ -26,9 +26,9 @@ class SupabaseSyncRemote implements SyncRemote {
   Future<void> upsert(String table, List<Map<String, Object?>> rows) async {
     if (rows.isEmpty) return;
     final userId = _userId;
-    await _client
-        .from(table)
-        .upsert([for (final r in rows) {...r, 'user_id': userId}], onConflict: _conflict[table]);
+    await _client.from(table).upsert([
+      for (final r in rows) {...r, 'user_id': userId},
+    ], onConflict: _conflict[table]);
   }
 
   @override
