@@ -135,15 +135,25 @@ TaskMove postponeToNextDay(
   final today = _dayOf(now);
   final from = task.onDay ?? today;
   final base = from.isBefore(today) ? today : from;
-  final next = DateTime(base.year, base.month, base.day + 1);
+  return postponeToDay(task, DateTime(base.year, base.month, base.day + 1), events: events, tasks: tasks);
+}
+
+/// [day]로, 원래 시각에 가장 가까운 빈 시간으로 옮겨요(알림 답장 "금요일"처럼 날만 정했을 때).
+/// 시각이 없던 할 일이나 그 날 빈 시간이 없으면 시간 없이 옮겨요.
+TaskMove postponeToDay(
+  StudyTask task,
+  DateTime day, {
+  required List<CalendarEvent> events,
+  required List<StudyTask> tasks,
+}) {
   final start = task.start;
-  if (start == null) return TaskMove(task: task, day: next);
+  if (start == null) return TaskMove(task: task, day: day);
   final slot = freeSlot(
-    day: next,
-    busy: busyOn(next, events: events, tasks: tasks, except: {task.id}),
-    prefer: DateTime(next.year, next.month, next.day, start.hour, start.minute),
+    day: day,
+    busy: busyOn(day, events: events, tasks: tasks, except: {task.id}),
+    prefer: DateTime(day.year, day.month, day.day, start.hour, start.minute),
   );
-  return TaskMove(task: task, day: next, start: slot);
+  return TaskMove(task: task, day: day, start: slot);
 }
 
 /// 오늘의 밀린 할 일: 안 한 할 일 중 "지금 할 일"일 수 있는 시간이 지난 것. 시작 시각 순서.

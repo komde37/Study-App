@@ -85,3 +85,6 @@ int reminderIdOf(String taskId) {
   final id = h & 0x7fffffff;
   return id <= scheduleChangedNotificationId ? id + 2 : id;
 }
+
+/// 알림에 적은 답을 처리한 결과 알림의 번호. 할 일마다 하나라서, 다시 답하면 앞의 결과 알림을 바꿔요.
+int replyResultIdOf(String taskId) => reminderIdOf('reply:$taskId');
