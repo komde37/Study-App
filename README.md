@@ -21,7 +21,7 @@
 | 폴더 | 내용 |
 | --- | --- |
 | `lib/` | 앱 코드(Dart): 화면, 움직임, 계산, 데이터 |
-| `test/` | 테스트 324개: 계산 로직, 화면, 움직임, 전부 눌러 보기, 다시 그리기 횟수 |
+| `test/` | 테스트 363개: 계산 로직, 화면, 움직임, 전부 눌러 보기, 다시 그리기 횟수 |
 | `android/` | 안드로이드 앱 설정(`안드로이드` 브랜치). 결과물은 APK |
 | `ios/` | iOS 앱, Xcode 프로젝트(`iOS` 브랜치). 자세한 안내는 [`ios/README.md`](https://github.com/komde37/Study-App/blob/iOS/ios/README.md) |
 | `supabase/` | 계정 · 동기화 · AI 이유 문구 서버(선택). 설정 순서는 [`supabase/README.md`](supabase/README.md) |
