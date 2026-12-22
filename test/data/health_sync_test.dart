@@ -78,13 +78,18 @@ void main() {
     var snap = await sync.sync(t(28, 14, 10));
     expect(snap.history, isEmpty);
 
-    // 동기화를 켜자 지난 4주 기록이 Health Connect로 넘어와요.
-    source.samples = everyday;
+    // 동기화를 켜자 오늘 기록이 먼저 넘어와요.
+    source.samples = [
+      for (final s in everyday)
+        if (s.end.isAfter(t(28, 0))) s,
+    ];
     snap = await sync.sync(t(28, 14, 40));
     expect(snap.today.sleepMinutes, 430);
+    expect(snap.history, isEmpty);
 
-    // 한 시간이 지나면 비어 있던 지난날도 다시 읽어서 평소 기준이 생겨요.
-    snap = await sync.sync(t(28, 15, 20));
+    // 지난 4주 기록은 그 뒤에 넘어왔어요. 한 시간이 지나면 비어 있던 지난날도 다시 읽어서 평소 기준이 생겨요.
+    source.samples = everyday;
+    snap = await sync.sync(t(28, 15, 50));
     expect(source.reads.last.$1, sleepWindowOf(DateTime(2026, 10, 31)).start);
     expect(snap.history.length, 28);
     expect(snap.condition.buildingBaseline, isFalse);
@@ -92,6 +97,41 @@ void main() {
     // 다 채워진 날은 다시 읽지 않아요.
     await sync.sync(t(28, 16, 30));
     expect(source.reads.last.$1, sleepWindowOf(DateTime(2026, 11, 27)).start);
+  });
+
+  test('기록이 하나도 없다가 지난 4주가 한꺼번에 넘어오면, 한 시간을 기다리지 않고 바로 다 읽어요', () async {
+    final everyday = source.samples;
+    source.samples = [];
+    final sync = syncWith(source, db);
+    await sync.sync(t(28, 14, 10));
+
+    source.samples = everyday;
+    final snap = await sync.sync(t(28, 14, 20));
+    expect(snap.history.length, 28);
+    expect(snap.condition.buildingBaseline, isFalse);
+  });
+
+  test('걸음만 있다가 수면이 나중에 넘어오기 시작하면, 지난 수면도 처음부터 다시 읽어요', () async {
+    // 처음 연결할 때는 삼성 헬스가 걸음만 넘기고 있었어요. 그래서 비어 있는 날은 없어요.
+    final all = source.samples;
+    source.samples = [
+      for (final s in all)
+        if (s.kind == SampleKind.steps) s,
+    ];
+    final sync = syncWith(source, db);
+    final before = await sync.sync(t(28, 14));
+    expect(before.history.every((d) => d.sleepMinutes == null), isTrue);
+
+    // 삼성 헬스에서 수면도 켰어요. 지난 수면까지 한꺼번에 넘어와요.
+    source.samples = all;
+    final after = await sync.sync(t(28, 14, 20));
+    expect(after.history.length, 28);
+    expect(after.history.every((d) => d.sleepMinutes == 430), isTrue);
+
+    // 한 번 채운 뒤에는 다시 필요한 날만 읽어요.
+    source.reads.clear();
+    await sync.sync(t(28, 14, 30));
+    expect(source.reads.single.$1, isNot(DateTime(2026, 10, 30, 18)));
   });
 
   test('허용한 항목이 바뀌면 처음부터 다시 읽어요(나중에 수면을 허용해도 지난 수면이 들어와요)', () async {

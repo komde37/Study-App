@@ -176,6 +176,14 @@ void main() {
       expect(reminders.replyResults.single.$3, startsWith('옮겼어요 · '));
     });
 
+    test('이미 지난 때를 적으면 옮기지 않고, 지났다고 알리며 다시 물어요', () async {
+      final before = await reload();
+      expect(await press(ReminderAction.postpone, reply: '오늘 3시'), isNull);
+      expect((await reload()).start, before.start);
+      expect(reminders.replyResults.single.$3, startsWith('"오늘 3시" — 이미 지난 때예요'));
+      expect(reminders.replyResults.single.$4, isTrue);
+    });
+
     test('읽지 못한 답이면 아무것도 바꾸지 않고, 버튼이 있는 알림으로 다시 물어요', () async {
       expect(await press(ReminderAction.postpone, reply: '저녁에'), isNull);
       final t = await reload();
