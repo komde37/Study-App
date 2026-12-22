@@ -24,6 +24,13 @@ class FakeHealthSource implements HealthSource {
   HealthAccess state;
   HealthAccess afterRequest;
   List<HealthSample> samples;
+
+  /// 허용한 항목. 연결돼 있을 때만 뜻이 있어요. null이면 iOS처럼 알 수 없어요.
+  /// 허용하지 않은 항목의 기록은 Health Connect처럼 읽어도 나오지 않아요.
+  Set<HealthItem>? granted = HealthItem.values.toSet();
+
+  /// [requestAccess] 뒤에 허용될 항목. null이면 [granted]를 그대로 둬요.
+  Set<HealthItem>? grantedAfterRequest;
   Object? readError;
 
   int requestCount = 0;
@@ -34,9 +41,17 @@ class FakeHealthSource implements HealthSource {
   Future<HealthAccess> access() async => state;
 
   @override
+  Future<Set<HealthItem>?> grantedItems() async {
+    final g = granted;
+    if (g == null) return null;
+    return state == HealthAccess.granted ? {...g} : const {};
+  }
+
+  @override
   Future<HealthAccess> requestAccess() async {
     requestCount++;
     state = afterRequest;
+    granted = grantedAfterRequest ?? granted;
     return state;
   }
 
@@ -57,9 +72,10 @@ class FakeHealthSource implements HealthSource {
     reads.add((start, end));
     final error = readError;
     if (error != null) throw error;
+    final g = granted;
     return [
       for (final s in samples)
-        if (s.end.isAfter(start) && s.start.isBefore(end)) s,
+        if (s.end.isAfter(start) && s.start.isBefore(end) && (g == null || g.contains(healthItemOf(s.kind)))) s,
     ];
   }
 }

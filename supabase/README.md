@@ -89,8 +89,8 @@ CLI는 Node.js가 있으면 `npx supabase`로 바로 쓸 수 있어요.
 | 오늘 다 씀 | `429 {"error": "quota", "limit": 3, "remaining": 0}` |
 | Claude 거절·오류·문장 검사 걸림 | `502 {"error": "refused" \| "failed" \| "unusable", ...}` (횟수를 돌려줘요) |
 
-`input`의 모양은 `functions/now-reason/logic.ts`의 `ReasonInput`이에요. 지금 시각·요일, 지금 할 일(과목, 제목, 시작
-시각), 과목별 오늘 공부한 분과 목표 분, 집중 시간대, 시험까지 남은 날, 다음 일정까지 남은 분만 받아요. 그 밖의 값은
+`input`의 모양은 `functions/now-reason/logic.ts`의 `ReasonInput`이에요. 지금 시각·요일, 지금 할 일(분류, 제목, 시작
+시각), 분류별 오늘 집중한 분과 목표 분, 집중 시간대, 다가오는 날까지 남은 날, 다음 일정까지 남은 분만 받아요. 그 밖의 값은
 버려서 Claude에 가지 않아요. 받은 문장이 60자를 넘거나 진단·질병·치료 같은 말이 있으면 쓰지 않아요.
 
 ### delete-account

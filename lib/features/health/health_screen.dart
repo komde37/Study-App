@@ -13,6 +13,7 @@ import '../../domain/condition_score.dart';
 import '../../domain/format.dart';
 import '../home/widgets/big_tiles.dart';
 import '../home/widgets/small_tiles.dart';
+import 'health_check_sheet.dart';
 import 'health_consent.dart';
 import 'privacy_screen.dart';
 
@@ -178,6 +179,14 @@ class _HealthScreenState extends State<HealthScreen> {
                               icon: Icons.watch_outlined,
                               title: '워치가 없으면',
                               body: '회복(HRV)은 워치가 있어야 기록돼요. 없으면 수면과 활동만으로 컨디션을 계산해요.',
+                            )
+                          else if (access == HealthAccess.granted)
+                            NoteTile(
+                              size: grid.big,
+                              icon: Icons.fact_check_outlined,
+                              title: '연결 확인',
+                              body: '기록이 안 보이면 눌러서 허용한 항목과 넘어온 기록을 확인해요.',
+                              onTap: () => showHealthCheck(context, c),
                             )
                           else
                             NoteTile(

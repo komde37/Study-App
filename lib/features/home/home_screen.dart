@@ -313,6 +313,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                               task: nowTask,
                               subject: nowTask == null ? null : data.subjectOrNull(nowTask.subjectId),
                               isFocusTime: data.nowIsFocusTime,
+                              missed: nowTask != null && data.isMissed(nowTask),
                               onStart: nowTask == null
                                   ? null
                                   : (c == null

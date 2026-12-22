@@ -5,6 +5,7 @@ import 'package:study_planner/app/home_controller.dart';
 import 'package:study_planner/data/health/health_source.dart';
 import 'package:study_planner/data/study/study_repository.dart';
 import 'package:study_planner/design/tokens.dart';
+import 'package:study_planner/domain/health_days.dart';
 import 'package:study_planner/domain/models.dart';
 
 import '../support/fake_health_source.dart';
@@ -415,6 +416,79 @@ void main() {
     expect(find.text('연결하기'), findsOneWidget);
     expect(find.text('건강앱 연결 끊기'), findsNothing);
     expect(find.text('내 평소 · 기록 모으는 중'), findsOneWidget);
+  });
+
+  testWidgets('건강 탭: 연결 확인에서 허용한 항목과 넘어온 기록을 보여 주고, 빠진 항목을 허용하면 다시 확인해요', (tester) async {
+    // 좁은 폰(344)과 큰 글씨(1.3배)는 crawl_test가 이 창까지 열어서 봐요(숫자 글꼴을 실제로 읽어야 해서요).
+    setUpView(tester);
+    final (c, source) = await seed(tester);
+    const samsung = 'com.sec.android.app.shealth';
+    source.samples = [
+      for (final s in source.samples)
+        HealthSample(s.kind, s.start, s.end, s.value, s.kind == SampleKind.hrv ? 'com.example.watch' : samsung),
+    ];
+    source.granted = {HealthItem.sleep, HealthItem.steps, HealthItem.workout};
+    await tester.runAsync(c.refresh);
+    await open(tester, c);
+    await goTo(tester, '건강');
+
+    expect(find.text('삼성 헬스를 쓰면'), findsNothing);
+    await tester.ensureVisible(find.text('연결 확인'));
+    await tester.tap(find.text('연결 확인'));
+    await tester.pump();
+    expect(find.text('Health Connect에서 지난 29일을 읽는 중이에요'), findsOneWidget);
+    await settle(tester);
+
+    expect(find.text('14:10에 지난 29일을 다시 읽었어요.'), findsOneWidget);
+    expect(find.text('29일 중 29일 기록 · 삼성 헬스'), findsNWidgets(2), reason: '수면, 걸음');
+    expect(find.text('29일 중 28일 기록 · 삼성 헬스'), findsOneWidget, reason: '오늘 운동은 저녁이라 아직');
+    expect(find.bySemanticsLabel('회복(HRV), 허용 안 됨'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    source.grantedAfterRequest = HealthItem.values.toSet();
+    await tester.ensureVisible(find.text('빠진 항목 허용하기'));
+    await tester.tap(find.text('빠진 항목 허용하기'));
+    await settle(tester);
+    expect(source.requestCount, 1);
+    expect(find.text('빠진 항목 허용하기'), findsNothing);
+    expect(find.bySemanticsLabel('회복(HRV), 29일 중 29일 기록 · com.example.watch'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // 다시 읽은 기록이 홈에도 바로 들어가요.
+    expect(c.data.todayHealth.hrv, 78);
+  });
+
+  testWidgets('건강 탭: Health Connect에 기록이 하나도 없으면 삼성 헬스 동기화를 확인하라고 알려 줘요', (tester) async {
+    setUpView(tester);
+    final (c, source) = await seed(tester);
+    source.samples = [];
+    await open(tester, c);
+    await goTo(tester, '건강');
+    await tester.ensureVisible(find.text('연결 확인'));
+    await tester.tap(find.text('연결 확인'));
+    await settle(tester);
+
+    expect(find.text('기록 없음'), findsNWidgets(4));
+    expect(find.textContaining('삼성 헬스 › 설정 › Health Connect에서 동기화가 켜져 있는지'), findsOneWidget);
+    expect(find.text('빠진 항목 허용하기'), findsNothing);
+  });
+
+  testWidgets('건강 탭: 연결 확인에서 읽지 못하면 오류와 다시 확인하기를 보여 줘요', (tester) async {
+    setUpView(tester);
+    final (c, source) = await seed(tester);
+    await open(tester, c);
+    await goTo(tester, '건강');
+    source.readError = StateError('rate limit');
+    await tester.ensureVisible(find.text('연결 확인'));
+    await tester.tap(find.text('연결 확인'));
+    await settle(tester);
+    expect(find.text('건강앱에서 읽지 못했어요. 잠시 뒤 다시 해 주세요.'), findsOneWidget);
+    expect(find.textContaining('rate limit'), findsOneWidget);
+
+    source.readError = null;
+    await tester.tap(find.text('다시 확인하기'));
+    await settle(tester);
+    expect(find.text('29일 중 29일 기록'), findsNWidgets(3));
   });
 
   testWidgets('타이머 탭: 오늘 기록을 눌러 잘못 잰 기록을 지워요(두 번 눌러야 지워요)', (tester) async {

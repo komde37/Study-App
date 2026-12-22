@@ -48,13 +48,14 @@ void main() {
 
   Future<StudyTask> reload() async => (await study.load(now)).tasks.firstWhere((t) => t.id == taskId);
 
-  Future<TaskMove?> press(ReminderAction action, {String? id}) => applyReminderAction(
+  Future<TaskMove?> press(ReminderAction action, {String? id, String? reply}) => applyReminderAction(
     action: action,
     taskId: id ?? taskId,
     study: study,
     calendar: calendar,
     reminders: reminders,
     now: now,
+    reply: reply,
   );
 
   test('알림 버튼 ID는 안드로이드와 iOS가 같고, 모르는 ID는 무시해요', () {
@@ -126,5 +127,81 @@ void main() {
     final t = c.data.tasks.firstWhere((t) => t.id == taskId);
     expect((t.onDay, t.start), (thu, DateTime(2026, 12, 3, 14)));
     expect(c.data.movedThisWeek.map((t) => t.title), ['판례 정리']);
+  });
+
+  group('연기에 답장처럼 적기', () {
+    test('"30분 뒤": 지금부터 30분 뒤로 옮기고, 그 시각에 다시 울리고, 어떻게 했는지 알려 줘요', () async {
+      final move = await press(ReminderAction.postpone, reply: '30분 뒤');
+      expect(move?.start, DateTime(2026, 12, 2, 16, 25));
+      final t = await reload();
+      expect((t.onDay, t.start, t.movedFrom), (wed, DateTime(2026, 12, 2, 16, 25), null));
+      expect(reminders.scheduled.map((r) => (r.taskId, r.at)), [(taskId, DateTime(2026, 12, 2, 16, 25))]);
+      expect(reminders.replyResults, [(taskId, '판례 정리', '옮겼어요 · 16:25', false)]);
+    });
+
+    test('"내일 9시": 적은 그 시각으로', () async {
+      await press(ReminderAction.postpone, reply: '내일 9시');
+      final t = await reload();
+      expect((t.onDay, t.start, t.movedFrom), (thu, DateTime(2026, 12, 3, 9), wed));
+      expect(reminders.replyResults.last.$3, '옮겼어요 · 내일 9:00');
+    });
+
+    test('"목요일": 날만 적으면 그 날 원래 시각 근처 빈 시간으로(버튼 연기와 같은 방식)', () async {
+      await press(ReminderAction.postpone, reply: '목요일로 미뤄줘');
+      // 목 16시는 학원, 17시는 스터디 → 14시.
+      expect((await reload()).start, DateTime(2026, 12, 3, 14));
+      expect(reminders.replyResults.last.$3, '옮겼어요 · 내일 14:00');
+    });
+
+    test('"완료" · "시작"을 적어도 버튼과 같아요', () async {
+      await press(ReminderAction.postpone, reply: '시작');
+      final running = (await study.load(now)).running;
+      expect(running?.taskId, taskId);
+      expect(reminders.replyResults.last.$3, '타이머를 시작했어요');
+
+      await study.stopTimer(now.add(const Duration(minutes: 1)));
+      await press(ReminderAction.postpone, reply: '다 했어');
+      expect((await reload()).done, isTrue);
+      expect(reminders.replyResults.last.$3, '완료로 표시했어요');
+    });
+
+    test('빈 답은 버튼 연기와 같아요(확인 알림 없이). "연기"라고 적으면 같은 자리로 옮기고 답해 줘요', () async {
+      await press(ReminderAction.postpone, reply: '  ');
+      expect((await reload()).start, DateTime(2026, 12, 3, 14));
+      expect(reminders.replyResults, isEmpty);
+
+      await press(ReminderAction.postpone, reply: '연기');
+      // 목 14시 → 금 같은 시각.
+      expect((await reload()).start, DateTime(2026, 12, 4, 14));
+      expect(reminders.replyResults.single.$3, startsWith('옮겼어요 · '));
+    });
+
+    test('이미 지난 때를 적으면 옮기지 않고, 지났다고 알리며 다시 물어요', () async {
+      final before = await reload();
+      expect(await press(ReminderAction.postpone, reply: '오늘 3시'), isNull);
+      expect((await reload()).start, before.start);
+      expect(reminders.replyResults.single.$3, startsWith('"오늘 3시" — 이미 지난 때예요'));
+      expect(reminders.replyResults.single.$4, isTrue);
+    });
+
+    test('읽지 못한 답이면 아무것도 바꾸지 않고, 버튼이 있는 알림으로 다시 물어요', () async {
+      expect(await press(ReminderAction.postpone, reply: '저녁에'), isNull);
+      final t = await reload();
+      expect((t.onDay, t.start), (wed, DateTime(2026, 12, 2, 16)));
+      expect(reminders.replyResults.single, (taskId, '판례 정리', '"저녁에" — 읽지 못했어요. 예: 30분 뒤 · 4시 · 내일 · 완료', true));
+    });
+
+    test('앱이 켜져 있을 때 적은 답도 컨트롤러가 같은 규칙으로 처리해요', () async {
+      final c = controllerWith(
+        FakeHealthSource(state: HealthAccess.granted),
+        clock: () => now,
+        db: db,
+        calendar: calendar,
+        reminders: reminders,
+      );
+      await c.refresh();
+      await c.handleReminderAction(ReminderAction.postpone, taskId, '1시간 뒤');
+      expect(c.data.tasks.firstWhere((t) => t.id == taskId).start, DateTime(2026, 12, 2, 16, 55));
+    });
   });
 }

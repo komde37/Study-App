@@ -104,6 +104,38 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // 2026-12-21 팀 확인: 시작 시각이 지났는데 아무것도 안 하면, 다음 일정 시각이 되어도 이전 할 일이 남았어요.
+  testWidgets('지난 할 일은 다음 할 일 시각이 되면 지금 카드에서 넘어가고, 밀린 할 일로 가요', (tester) async {
+    var now = DateTime(2026, 11, 28, 10, 19);
+    final controller = controllerWith(FakeHealthSource(), clock: () => now);
+    final day = DateTime(2026, 11, 28);
+    await controller.study.addTask(title: '보고서 쓰기', day: day, start: DateTime(2026, 11, 28, 10));
+    await controller.study.addTask(title: '메일 답장', day: day, start: DateTime(2026, 11, 28, 10, 20));
+    await controller.refresh();
+    tester.view.physicalSize = const Size(360, 780) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(StudyPlannerApp(controller: controller));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel(RegExp('^지금 할 일, 보고서 쓰기, 10:00 시작')), findsOneWidget);
+    expect(find.textContaining('밀린 할 일'), findsNothing);
+
+    now = DateTime(2026, 11, 28, 10, 20);
+    await controller.refresh();
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel(RegExp('^지금 할 일, 메일 답장, 10:20 시작')), findsOneWidget);
+    expect(find.text('밀린 할 일 1개 · 빈 시간에 다시 놓기'), findsOneWidget);
+
+    // 남은 게 놓친 할 일뿐이면 가장 최근에 놓친 것을 "지남"으로 보여요.
+    now = DateTime(2026, 11, 28, 11);
+    await controller.refresh();
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel(RegExp('^지난 할 일, 메일 답장, 10:20 시작이었어요')), findsOneWidget);
+    expect(find.text('지남'), findsOneWidget);
+    expect(find.text('밀린 할 일 2개 · 빈 시간에 다시 놓기'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('흰 바탕이라 상태 표시줄과 탐색 막대 아이콘을 검게 그려요', (tester) async {
     await pumpAt(tester, const Size(390, 844));
     expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.dark);

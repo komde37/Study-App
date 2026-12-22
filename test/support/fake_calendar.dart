@@ -86,4 +86,15 @@ class FakeReminders implements ReminderScheduler {
 
   @override
   Future<void> showScheduleChanged(int count) async => changedShown.add(count);
+
+  /// 알림에 적은 답을 처리한 결과 알림: (할 일, 제목, 본문, 버튼을 다시 붙였는지).
+  final replyResults = <(String, String, String, bool)>[];
+
+  @override
+  Future<void> showReplyResult({
+    required String taskId,
+    required String title,
+    required String body,
+    bool retry = false,
+  }) async => replyResults.add((taskId, title, body, retry));
 }

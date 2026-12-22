@@ -88,21 +88,32 @@ class GoalScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const ScreenTitle('설정'),
-                    const SectionLabel('분류'),
-                    TileWrap(
-                      perRow: 4,
-                      slot: grid.small,
-                      children: [
-                        for (final s in data.subjects)
-                          _SubjectGoalTile(
-                            size: grid.small,
-                            subject: s,
-                            share: base == 0 ? 0 : s.dailyGoalMinutes / base,
-                            onTap: () => _editSubject(context, s),
-                          ),
-                        AddTile(size: grid.small, label: '분류 추가', onTap: () => _addSubject(context)),
-                      ],
+                    // 추가 버튼은 분류가 몇 개든 이름 옆 같은 자리에 있어요(칸 끝에 두면 넷째마다 새 줄로 밀려나요).
+                    SectionLabel(
+                      '분류',
+                      action: SectionAction(
+                        icon: Icons.add_rounded,
+                        label: '추가',
+                        semanticLabel: '분류 추가',
+                        onTap: () => _addSubject(context),
+                      ),
                     ),
+                    if (data.subjects.isEmpty)
+                      Text('아직 분류가 없어요. 할 일을 나눠 보고 싶을 때 추가해요.', style: AppType.text(13, color: AppColors.inkMuted))
+                    else
+                      TileWrap(
+                        perRow: 4,
+                        slot: grid.small,
+                        children: [
+                          for (final s in data.subjects)
+                            _SubjectGoalTile(
+                              size: grid.small,
+                              subject: s,
+                              share: base == 0 ? 0 : s.dailyGoalMinutes / base,
+                              onTap: () => _editSubject(context, s),
+                            ),
+                        ],
+                      ),
                     const SectionLabel('다가오는 날 · 하루 집중 목표'),
                     TileRow(
                       children: [
@@ -132,18 +143,19 @@ class GoalScreen extends StatelessWidget {
                       ),
                     ],
                     const SectionLabel('포인트 색'),
-                    TileRow(
-                      fill: 4,
-                      slot: grid.small,
+                    Row(
                       children: [
-                        for (final a in AccentColor.values)
-                          _AccentTile(
-                            size: grid.small,
-                            color: a.color,
-                            name: _accentNames[a]!,
-                            selected: a == data.accent,
-                            onTap: () => c.setAccent(a),
+                        for (final (i, a) in AccentColor.values.indexed) ...[
+                          if (i > 0) const SizedBox(width: AppSpace.gap),
+                          Expanded(
+                            child: _AccentChip(
+                              color: a.color,
+                              name: _accentNames[a]!,
+                              selected: a == data.accent,
+                              onTap: () => c.setAccent(a),
+                            ),
                           ),
+                        ],
                       ],
                     ),
                     // 서버가 있는 빌드에서만: 로그인 · 동기화, AI 이유 문구 동의.
@@ -315,31 +327,40 @@ class _DailyGoalTile extends StatelessWidget {
                 ),
               ],
             ),
-            const Spacer(),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              // 과목 목표를 바꾸면 합계가 위아래로 바뀌어요.
-              child: Swap(
-                value: base,
-                alignment: Alignment.centerLeft,
-                child: base == 0
-                    ? Text('없음', style: AppType.text(30, weight: FontWeight.w800))
-                    : Text(Fmt.hoursMinutes(base.toDouble()), style: AppType.number(34)),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Swap(
-              value: note,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                note,
-                style: AppType.text(
-                  13,
-                  weight: diff == 0 ? FontWeight.w400 : FontWeight.w700,
-                  color: AppColors.inkMuted,
-                ),
-                maxLines: 2,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    // 과목 목표를 바꾸면 합계가 위아래로 바뀌어요.
+                    child: Swap(
+                      value: base,
+                      alignment: Alignment.centerLeft,
+                      child: base == 0
+                          ? Text('없음', style: AppType.text(30, weight: FontWeight.w800))
+                          : Text(Fmt.hoursMinutes(base.toDouble()), style: AppType.number(34)),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  // 좁은 폰 · 큰 글씨에서 세 줄이 되면 중간에 자르지 않고 통째로 줄여요.
+                  Flexible(
+                    child: Swap(
+                      value: note,
+                      alignment: Alignment.centerLeft,
+                      child: FitParagraph(
+                        note,
+                        style: AppType.text(
+                          13,
+                          weight: diff == 0 ? FontWeight.w400 : FontWeight.w700,
+                          color: AppColors.inkMuted,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -653,16 +674,9 @@ class _SubjectGoalTile extends StatelessWidget {
   }
 }
 
-/// 포인트 색 고르기 작은 타일.
-class _AccentTile extends StatelessWidget {
-  const _AccentTile({
-    required this.size,
-    required this.color,
-    required this.name,
-    required this.selected,
-    required this.onTap,
-  });
-  final double size;
+/// 포인트 색 고르기: 색 원과 이름이 나란한 얇은 가로 칸.
+class _AccentChip extends StatelessWidget {
+  const _AccentChip({required this.color, required this.name, required this.selected, required this.onTap});
   final Color color;
   final String name;
   final bool selected;
@@ -670,27 +684,49 @@ class _AccentTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SquareTile(
-      size: size,
-      color: AppColors.background,
-      borderColor: selected ? AppColors.strong : AppColors.tile,
-      radius: AppRadius.smallTile,
-      padding: AppSpace.smallTilePadding,
-      onTap: onTap,
+    return Semantics(
+      container: true,
+      button: true,
       selected: selected,
-      semanticLabel: '포인트 색 $name',
-      child: ExcludeSemantics(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-              child: selected ? const Icon(Icons.check_rounded, size: 18, color: AppColors.onStrong) : null,
+      label: '포인트 색 $name',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Pressable(
+        scale: 0.97,
+        child: Material(
+          color: AppColors.background,
+          shape: RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.circular(AppRadius.smallTile),
+            side: BorderSide(color: selected ? AppColors.strong : AppColors.tile, width: 2),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox(
+              height: 48,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                      child: selected ? const Icon(Icons.check_rounded, size: 15, color: AppColors.onStrong) : null,
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(name, maxLines: 1, style: AppType.text(14, weight: FontWeight.w700)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            Text(name, style: AppType.text(12, weight: FontWeight.w700)),
-          ],
+          ),
         ),
       ),
     );
