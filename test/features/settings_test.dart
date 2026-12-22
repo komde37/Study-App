@@ -1,7 +1,11 @@
+import 'dart:ui' show Tristate;
+
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:study_planner/app/app.dart';
 import 'package:study_planner/data/health/health_source.dart';
+import 'package:study_planner/design/tokens.dart';
 
 import '../support/fake_health_source.dart';
 
@@ -110,5 +114,88 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('오늘 집중 25분, 목표 없음'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('설정 탭: 분류 추가는 분류가 몇 개든 "분류" 이름 옆 같은 자리에 있어요', (tester) async {
+    setUpView(tester);
+    final c = controllerWith(FakeHealthSource(), clock: () => now);
+    await tester.runAsync(c.refresh);
+    await tester.pumpWidget(StudyPlannerApp(controller: c));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('설정'));
+    await tester.pumpAndSettle();
+
+    double addY() => tester.getCenter(find.bySemanticsLabel('분류 추가')).dy;
+    final labelY = tester.getCenter(find.text('분류')).dy;
+    expect((addY() - labelY).abs(), lessThan(12), reason: '분류 이름과 한 줄');
+    expect(find.text('아직 분류가 없어요. 할 일을 나눠 보고 싶을 때 추가해요.'), findsOneWidget);
+    final first = addY();
+
+    // 넷째 분류를 더해 한 줄이 꽉 차도 추가 버튼은 움직이지 않아요(새 줄로 밀려나지 않아요).
+    for (final name in ['업무', '운동', '가족', '취미']) {
+      await tester.tap(find.bySemanticsLabel('분류 추가'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), name);
+      await tester.pump();
+      await tester.tap(find.text('저장'));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+      expect(addY(), first, reason: '$name 추가 뒤');
+    }
+    expect(c.data.subjects.length, 4);
+    expect(find.text('아직 분류가 없어요. 할 일을 나눠 보고 싶을 때 추가해요.'), findsNothing);
+    // 분류 칸은 첫 줄에 넷이 다 들어가요.
+    final ys = {
+      for (final n in ['업무', '운동', '가족', '취미']) tester.getCenter(find.bySemanticsLabel('$n, 고치기')).dy,
+    };
+    expect(ys.length, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('설정 탭: 포인트 색은 색 원과 이름이 나란한 얇은 한 줄이에요', (tester) async {
+    setUpView(tester);
+    final c = controllerWith(FakeHealthSource(), clock: () => now);
+    await tester.runAsync(c.refresh);
+    await tester.pumpWidget(StudyPlannerApp(controller: c));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('설정'));
+    await tester.pumpAndSettle();
+
+    final rects = [
+      for (final n in ['파랑', '빨강', '보라']) tester.getRect(find.bySemanticsLabel('포인트 색 $n')),
+    ];
+    for (final r in rects) {
+      expect(r.height, inInclusiveRange(44, 52), reason: '누르기 쉬운 높이(44 이상)에서 얇게');
+      expect(r.width, greaterThan(r.height * 1.6), reason: '가로로 긴 칸');
+      expect(r.center.dy, rects.first.center.dy, reason: '한 줄');
+    }
+    // 이름은 색 원 오른쪽에 있어요.
+    final circleRow = tester.getRect(find.text('빨강'));
+    expect(circleRow.center.dy, closeTo(rects[1].center.dy, 2));
+
+    await tester.tap(find.bySemanticsLabel('포인트 색 보라'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(c.data.accent, AccentColor.purple);
+    expect(tester.getSemantics(find.bySemanticsLabel('포인트 색 보라')).flagsCollection.isSelected, Tristate.isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('설정 탭: 좁은 폰(344) · 큰 글씨(1.3배)에서도 하루 집중 목표 안내가 중간에 잘리지 않아요', (tester) async {
+    tester.view.physicalSize = const Size(344, 740) * 3;
+    tester.view.devicePixelRatio = 3;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final c = controllerWith(FakeHealthSource(), clock: () => now);
+    await tester.runAsync(c.refresh);
+    await tester.pumpWidget(StudyPlannerApp(controller: c));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('설정'));
+    await tester.pumpAndSettle();
+
+    final note = tester.renderObject<RenderParagraph>(find.text('정하지 않아도 돼요. 분류마다 정하면 더해져요'));
+    expect(note.didExceedMaxLines, isFalse);
+    expect(note.size.height + 0.5, greaterThanOrEqualTo(note.getMaxIntrinsicHeight(note.size.width)));
   });
 }

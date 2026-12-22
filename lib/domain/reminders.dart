@@ -11,8 +11,12 @@ enum ReminderAction {
   final String id;
   final String label;
 
+  /// iOS 알림의 "적어서 미루기"(글자 입력 동작). 처리는 [postpone]과 같아요(적은 말을 읽어요).
+  /// iOS는 버튼을 넷까지 보여 줘서 한 번에 미루는 [postpone]을 그대로 두고 이 동작을 따로 붙였어요.
+  static const replyId = 'postpone_reply';
+
   /// 알림에서 받은 동작 ID. 버튼이 아닌 알림 자체를 눌렀거나 모르는 ID면 null.
-  static ReminderAction? fromId(String? id) => values.where((a) => a.id == id).firstOrNull;
+  static ReminderAction? fromId(String? id) => id == replyId ? postpone : values.where((a) => a.id == id).firstOrNull;
 }
 
 /// 휴대폰에 예약해 둘 알림 하나.
@@ -85,3 +89,6 @@ int reminderIdOf(String taskId) {
   final id = h & 0x7fffffff;
   return id <= scheduleChangedNotificationId ? id + 2 : id;
 }
+
+/// 알림에 적은 답을 처리한 결과 알림의 번호. 할 일마다 하나라서, 다시 답하면 앞의 결과 알림을 바꿔요.
+int replyResultIdOf(String taskId) => reminderIdOf('reply:$taskId');

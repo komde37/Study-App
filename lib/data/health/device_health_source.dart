@@ -45,22 +45,44 @@ class DeviceHealthSource implements HealthSource {
         case null:
           return HealthAccess.unsupported;
       }
-      // 사용자가 일부만 허용할 수 있어서 하나씩 물어봐요. 하나라도 있으면 읽을 수 있어요.
-      for (final group in [HealthDataType.SLEEP_SESSION, HealthDataType.WORKOUT, HealthDataType.STEPS, _hrv]) {
-        if (await _health.hasPermissions([group]) == true) return HealthAccess.granted;
-      }
-      return HealthAccess.needsPermission;
+      // 사용자가 일부만 허용할 수 있어요. 하나라도 있으면 읽을 수 있어요.
+      return (await _grantedOnAndroid()).isEmpty ? HealthAccess.needsPermission : HealthAccess.granted;
     }
     // iOS는 읽기 허용 여부를 알려 주지 않아요. 권한 창을 이미 봤는지만 알 수 있어요.
     final status = await _health.getRequestStatusForAuthorization(_allTypes, permissions: _readOnly(_allTypes));
     return status == HealthAuthorizationRequestStatus.unnecessary ? HealthAccess.granted : HealthAccess.needsPermission;
   }
 
+  /// 항목마다 허용 여부를 물어볼 때 쓰는 종류. 수면 단계는 수면 세션과 같은 권한이에요.
+  static HealthDataType _permissionType(HealthItem item) => switch (item) {
+    HealthItem.sleep => HealthDataType.SLEEP_SESSION,
+    HealthItem.workout => HealthDataType.WORKOUT,
+    HealthItem.steps => HealthDataType.STEPS,
+    HealthItem.hrv => _hrv,
+  };
+
+  Future<Set<HealthItem>> _grantedOnAndroid() async => {
+    for (final item in HealthItem.values)
+      if (await _health.hasPermissions([_permissionType(item)]) == true) item,
+  };
+
+  @override
+  Future<Set<HealthItem>?> grantedItems() async {
+    if (!Platform.isAndroid) return null;
+    await _ready();
+    if (await _health.getHealthConnectSdkStatus() != HealthConnectSdkStatus.sdkAvailable) return const {};
+    return _grantedOnAndroid();
+  }
+
   @override
   Future<HealthAccess> requestAccess() async {
     await _ready();
     final current = await access();
-    if (current == HealthAccess.needsPermission) {
+    final missing =
+        current == HealthAccess.granted &&
+        Platform.isAndroid &&
+        (await _grantedOnAndroid()).length < HealthItem.values.length;
+    if (current == HealthAccess.needsPermission || missing) {
       await _health.requestAuthorization(_allTypes, permissions: _readOnly(_allTypes));
     }
     return access();
@@ -86,7 +108,7 @@ class DeviceHealthSource implements HealthSource {
     final points = await _health.getHealthDataFromTypes(types: _rawTypes, startTime: start, endTime: end);
     final samples = <HealthSample>[
       for (final p in points)
-        if (_kindOf(p.type) case final kind?) HealthSample(kind, p.dateFrom, p.dateTo, _numeric(p.value)),
+        if (_kindOf(p.type) case final kind?) HealthSample(kind, p.dateFrom, p.dateTo, _numeric(p.value), p.sourceName),
     ];
     samples.addAll(await _hourlySteps(start, end));
     return samples;
@@ -101,7 +123,9 @@ class DeviceHealthSource implements HealthSource {
         types: const [HealthDataType.STEPS],
         interval: 3600,
       );
-      return [for (final p in points) HealthSample(SampleKind.steps, p.dateFrom, p.dateTo, _numeric(p.value))];
+      return [
+        for (final p in points) HealthSample(SampleKind.steps, p.dateFrom, p.dateTo, _numeric(p.value), p.sourceName),
+      ];
     } on HealthException catch (e) {
       // 걸음 권한만 허용하지 않았으면 걸음 없이 나머지로 계산해요.
       if (e.errorCode == HealthErrorCode.permissionDenied) return const [];

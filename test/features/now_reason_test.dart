@@ -76,7 +76,9 @@ void main() {
     now = DateTime(2026, 12, 2, 14, 10);
     await seed(
       focusHistory: true,
-      events: [CalendarEvent(id: 'e', title: '병원 예약', start: DateTime(2026, 12, 2, 15, 40), end: DateTime(2026, 12, 2, 16))],
+      events: [
+        CalendarEvent(id: 'e', title: '병원 예약', start: DateTime(2026, 12, 2, 15, 40), end: DateTime(2026, 12, 2, 16)),
+      ],
     );
     await repo.addTask(subjectId: law, title: '판례 정리', day: wed, start: DateTime(2026, 12, 2, 14, 30));
     await c.refresh();

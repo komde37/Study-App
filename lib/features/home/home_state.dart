@@ -239,8 +239,8 @@ class HomeViewData {
   Note? noteOfEvent(CalendarEvent e) =>
       e.fromApp ? notes.where((n) => '${Note.appEventPrefix}${n.id}' == e.id).firstOrNull : null;
 
-  /// 오늘 시작 시각이 지났는데 안 한 할 일(다시 배치할 것).
-  List<StudyTask> get overdue => replan.overdueToday(tasks, now);
+  /// 오늘 "지금 할 일"일 수 있는 시간이 지났는데 안 한 할 일(다시 배치할 것). [isMissedNow]와 같은 기준.
+  List<StudyTask> get overdue => replan.overdueToday(tasks, now, events: events);
 
   /// 이번 주에 다른 날로 옮긴 할 일(처음 날 순서). 주간 기록 "수 → 목 | 완료".
   List<StudyTask> get movedThisWeek {
@@ -310,6 +310,9 @@ class HomeViewData {
 
   StudyTask? nowTask(List<StudyTask> currentTasks) =>
       pickNowTask(tasks: currentTasks, events: events, now: now, focus: focus, progressBySubject: progressBySubject);
+
+  /// 놓친 할 일인지(시작하고 30분이 지났거나 다음 일정이 시작됐는데 안 했어요). 지금 할 일 카드에 "지남"으로 보여요.
+  bool isMissed(StudyTask task) => isMissedNow(task, tasks: tasks, events: events, now: now);
 
   bool get nowIsFocusTime => focus?.containsHour(now.hour) ?? false;
 }

@@ -13,6 +13,7 @@ import '../../../domain/models.dart';
 ///
 /// 왼쪽에 과목 · 제목 · 시작 시각, 오른쪽에 시작 · 완료 · 미루기 버튼이 늘 보여요(펼치는 단계 없음).
 /// 할 일이 없으면 회색 카드로 "오늘 할 일을 추가해요" 같은 말을 보여요.
+/// 놓친 할 일만 남았으면([missed]) 그중 가장 최근 것을 "지남" 표시로 보여요. 지금 시작하거나 미룰 수 있어요.
 class NowCard extends StatelessWidget {
   const NowCard({
     super.key,
@@ -20,6 +21,7 @@ class NowCard extends StatelessWidget {
     required this.subject,
     required this.emptyText,
     this.isFocusTime = false,
+    this.missed = false,
     this.onStart,
     this.onDone,
     this.onPostpone,
@@ -29,6 +31,7 @@ class NowCard extends StatelessWidget {
   final StudyTask? task;
   final Subject? subject;
   final bool isFocusTime;
+  final bool missed;
   final VoidCallback? onStart;
   final VoidCallback? onDone;
   final VoidCallback? onPostpone;
@@ -71,10 +74,10 @@ class NowCard extends StatelessWidget {
       color: main,
       onTap: onStart,
       semanticLabel: [
-        '지금 할 일',
+        missed ? '지난 할 일' : '지금 할 일',
         ?s?.name,
         t.title,
-        if (start != null) '${Fmt.time(start)} 시작',
+        if (start != null) missed ? '${Fmt.time(start)} 시작이었어요' : '${Fmt.time(start)} 시작',
         if (isFocusTime) '집중이 잘 되는 시간',
       ].join(', '),
       trailing: [
@@ -88,7 +91,7 @@ class NowCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              _Badge(label: '지금', color: main),
+              _Badge(label: missed ? '지남' : '지금', color: main),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(

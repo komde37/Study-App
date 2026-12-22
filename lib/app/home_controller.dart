@@ -281,6 +281,29 @@ class HomeController extends ChangeNotifier {
     }
   }
 
+  /// 건강 탭 "연결 확인": 오늘 포함 29일을 처음부터 다시 읽고, 허용한 항목과 넘어온 기록을 돌려줘요.
+  /// 읽지 못하면 그 오류를 그대로 던져요(확인 창이 보여 줘요).
+  Future<HealthCheck> checkHealth() async {
+    try {
+      final result = await health.check(clock());
+      _snapshot = result.snapshot;
+      _failed = false;
+      return result;
+    } finally {
+      _rebuild();
+    }
+  }
+
+  /// "연결 확인"에서 빠진 항목을 허용해 달라고 묻고, 다시 확인해요.
+  Future<HealthCheck> allowMissingHealthItems() async {
+    try {
+      _access = await health.source.requestAccess();
+    } catch (e) {
+      debugPrint('건강 권한을 요청하지 못했어요: $e');
+    }
+    return checkHealth();
+  }
+
   /// 건강 기록 읽기에 동의했는지. 아직이면 권한을 묻기 전에 동의 창을 먼저 보여 줘요.
   bool get healthConsent => _study.healthConsent;
 
@@ -573,7 +596,7 @@ class HomeController extends ChangeNotifier {
 
   /// 알림 버튼(시작 · 연기 · 완료)을 앱이 켜져 있을 때 눌렀거나, 시작 버튼으로 앱을 열었을 때.
   /// 앱이 꺼져 있을 때와 같은 규칙([applyReminderAction])으로 처리하고 화면을 새로 읽어요.
-  Future<void> handleReminderAction(ReminderAction action, String taskId) async {
+  Future<void> handleReminderAction(ReminderAction action, String taskId, [String? reply]) async {
     try {
       await applyReminderAction(
         action: action,
@@ -582,6 +605,7 @@ class HomeController extends ChangeNotifier {
         calendar: calendar,
         reminders: reminders,
         now: clock(),
+        reply: reply,
       );
     } catch (e, st) {
       debugPrint('알림 버튼을 처리하지 못했어요: $e\n$st');
