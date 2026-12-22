@@ -12,6 +12,8 @@ import 'health_store.dart';
 /// - 기록이 하나도 없던 날은 [emptyRecheck]마다 다시 읽어요. 연결한 뒤에 삼성 헬스 동기화를 켜서
 ///   지난 기록이 나중에 Health Connect로 넘어와도 들어와요.
 /// - 허용한 항목이 바뀌면(나중에 수면을 허용하는 등) 처음부터 다시 읽어요.
+/// - 저장된 날 어디에도 없던 항목이 새로 읽히면(걸음만 넘어오다가 수면도 넘어오는 등) 처음부터 다시 읽어요.
+///   그 항목의 지난 기록도 같이 넘어왔을 수 있어요.
 /// - 평소 기준에 쓰지 않는 오래된 요약(오늘 포함 29일보다 전)은 지워요.
 class HealthSync {
   HealthSync({required this.source, required this.store});
@@ -41,15 +43,9 @@ class HealthSync {
         if (app.trim().isNotEmpty) sources[healthItemOf(s.kind)]!.add(app.trim());
       }
     }
-    bool has(DayRecord d, HealthItem item) => switch (item) {
-      HealthItem.sleep => d.sleepMinutes != null,
-      HealthItem.workout => d.workoutMinutesByHour?.any((m) => m > 0) ?? false,
-      HealthItem.steps => d.stepsByHour != null,
-      HealthItem.hrv => d.hrv != null,
-    };
     return HealthCheck(
       granted: r.granted,
-      daysWithData: {for (final item in HealthItem.values) item: r.fresh.where((d) => has(d, item)).length},
+      daysWithData: {for (final item in HealthItem.values) item: r.fresh.where((d) => _has(d, item)).length},
       sources: sources,
       dayCount: r.fresh.length,
       readAt: now,
@@ -66,12 +62,9 @@ class HealthSync {
     final stored = await store.load(days.first, days.last);
     final records = {for (final e in stored.entries) e.key: e.value.record};
 
-    final earliest = fromStart || grantsChanged
-        ? days.first
-        : days.where((d) => _needsRead(d, stored[d], now)).firstOrNull;
     var samples = const <HealthSample>[];
     var fresh = const <DayRecord>[];
-    if (earliest != null) {
+    Future<void> readFrom(DateTime earliest) async {
       samples = await source.read(sleepWindowOf(earliest).start, now);
       fresh = buildDayRecords(
         firstDay: earliest,
@@ -81,6 +74,17 @@ class HealthSync {
         tracksWorkouts:
             earliest != days.first && records.values.any((r) => r.workoutMinutesByHour?.any((m) => m > 0) ?? false),
       );
+    }
+
+    final earliest = fromStart || grantsChanged
+        ? days.first
+        : days.where((d) => _needsRead(d, stored[d], now)).firstOrNull;
+    if (earliest != null) {
+      await readFrom(earliest);
+      final appeared = HealthItem.values.any(
+        (item) => !records.values.any((r) => _has(r, item)) && fresh.any((r) => _has(r, item)),
+      );
+      if (appeared && earliest != days.first) await readFrom(days.first);
       await store.save(fresh, now);
       for (final r in fresh) {
         records[r.day] = r;
@@ -91,6 +95,13 @@ class HealthSync {
     await store.deleteBefore(days.first);
     return (snapshot: _snapshot(days, records, now), granted: granted, samples: samples, fresh: fresh);
   }
+
+  static bool _has(DayRecord d, HealthItem item) => switch (item) {
+    HealthItem.sleep => d.sleepMinutes != null,
+    HealthItem.workout => d.workoutMinutesByHour?.any((m) => m > 0) ?? false,
+    HealthItem.steps => d.stepsByHour != null,
+    HealthItem.hrv => d.hrv != null,
+  };
 
   static bool _needsRead(DateTime day, StoredDay? stored, DateTime now) {
     if (stored == null) return true;

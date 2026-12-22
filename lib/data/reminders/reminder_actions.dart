@@ -76,6 +76,9 @@ Future<replan.TaskMove?> applyReminderAction({
       case (_, ReplyUnknown()):
         result = '"${reply!.trim()}" — 읽지 못했어요. 예: 30분 뒤 · 4시 · 내일 · 완료';
         retry = true;
+      case (_, ReplyPast()):
+        result = '"${reply!.trim()}" — 이미 지난 때예요. 예: 30분 뒤 · 4시 · 내일 · 완료';
+        retry = true;
       case (_, ReplyNextDay()) || (_, null):
         move = replan.postponeToNextDay(task, now: now, events: await fixed(day(reminderWindowDays + 1)), tasks: near);
         await study.updateTask(move.moved);

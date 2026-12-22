@@ -60,6 +60,7 @@ void main() {
     expect(read('금요일'), ReplyMove(day: DateTime(2026, 12, 4)));
     expect(read('금요일 오전 10시'), ReplyMove(day: DateTime(2026, 12, 4), start: DateTime(2026, 12, 4, 10)));
     expect(read('다음 주 월요일'), ReplyMove(day: DateTime(2026, 12, 7)));
+    expect(read('다음 주'), ReplyMove(day: DateTime(2026, 12, 7)));
   });
 
   test('"10분만 · 1시간만 미뤄줘"처럼 "만"을 붙여도 그만큼 뒤로', () {
@@ -78,6 +79,45 @@ void main() {
     expect(read('12월 2일 8시'), ReplyMove(day: wed, start: DateTime(2026, 12, 2, 20)));
     expect(read('12월 2일'), const ReplyUnknown());
     expect(read('2월 30일'), const ReplyUnknown());
+  });
+
+  test('지난 때로는 옮기지 않아요: "오늘 3시"(15:55에)는 지났다고 답하고, "오늘 8시"는 저녁 8시', () {
+    for (final t in ['오늘 3시', '오늘 오전 9시', '12월 2일 3시', '이번 주 월요일']) {
+      expect(read(t), const ReplyPast(), reason: t);
+    }
+    expect(read('오늘 8시'), ReplyMove(day: wed, start: DateTime(2026, 12, 2, 20)));
+    expect(read('0분 뒤'), const ReplyUnknown());
+    // 날을 정하지 않은 말이라 어느 날로 옮길지 몰라요(지난 월요일로 보내지 않아요).
+    expect(read('이번 주'), const ReplyUnknown());
+  });
+
+  test('말을 다 읽지 못하면 일부만 보고 옮기지 않아요', () {
+    for (final t in ['내일은 안 돼', '내일 말고 모레', '4시 말고 5시', '내일 회의 끝나고', '내일 아침', '3시 5시', '안 했어', '완료 못 했어']) {
+      expect(read(t), const ReplyUnknown(), reason: t);
+    }
+  });
+
+  test('날 · 시각 뒤에 흔히 붙는 말은 있어도 읽어요', () {
+    expect(read('4시로'), ReplyMove(day: wed, start: DateTime(2026, 12, 2, 16)));
+    expect(read('4시 반으로 미뤄줘'), ReplyMove(day: wed, start: DateTime(2026, 12, 2, 16, 30)));
+    expect(read('17:30으로'), ReplyMove(day: wed, start: DateTime(2026, 12, 2, 17, 30)));
+    expect(read('금요일에 할게'), ReplyMove(day: DateTime(2026, 12, 4)));
+    expect(read('내일 9시에 할게요'), ReplyMove(day: thu, start: DateTime(2026, 12, 3, 9)));
+  });
+
+  test('"하루 뒤 · 3일 뒤 · 일주일 뒤 · 내일모레"는 그 날로', () {
+    expect(read('하루 뒤'), ReplyMove(day: thu));
+    expect(read('하루만 미뤄줘'), ReplyMove(day: thu));
+    expect(read('이틀 뒤'), ReplyMove(day: DateTime(2026, 12, 4)));
+    expect(read('3일 후에'), ReplyMove(day: DateTime(2026, 12, 5)));
+    expect(read('일주일 뒤로'), ReplyMove(day: DateTime(2026, 12, 9)));
+    expect(read('내일모레'), ReplyMove(day: DateTime(2026, 12, 4)));
+  });
+
+  test('시작 · 완료를 흔히 적는 다른 말', () {
+    expect(read('시작해'), const ReplyStart());
+    expect(read('시작하자'), const ReplyStart());
+    expect(read('다 끝냈어'), const ReplyDone());
   });
 
   test('읽지 못하는 답', () {
